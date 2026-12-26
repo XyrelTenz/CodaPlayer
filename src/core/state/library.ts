@@ -1,0 +1,253 @@
+import { Picker, Storage, batch, computed, signal } from "nsh";
+import {
+  INITIAL_SEARCH_HISTORY,
+  INITIAL_TRACKS,
+  RECENT_PLAYED_IDS,
+} from "../data/catalog";
+import type { ArtVariant, Playlist, Track } from "../types/music";
+import { formatHoursMinutes } from "../utils/format";
+import { showToast } from "./ui";
+
+const STORAGE_LIBRARY_KEY = "codaplayer.library.v1";
+
+export const tracks = signal<Track[]>(INITIAL_TRACKS);
+export const recentPlayedIds = signal<string[]>(RECENT_PLAYED_IDS);
+export const likedIds = signal<string[]>([]);
+export const playlists = signal<Playlist[]>([]);
+export const downloadedIds = signal<string[]>([]);
+
+export const searchQuery = signal("");
+export const searchHistory = signal<string[]>(INITIAL_SEARCH_HISTORY);
+export const activeSearchFilter = signal<string | null>(null);
+
+export const totalPlays = signal(64);
+export const totalListenedSeconds = signal(3 * 3600 + 33 * 60); // "3h 33m"
+
+export const trackMap = computed(() => {
+  const map = new Map<string, Track>();
+  for (const t of tracks()) map.set(t.id, t);
+  return map;
+});
+
+export function getTrack(id: string): Track | undefined {
+  return trackMap().get(id);
+}
+
+export const recentTracks = computed<Track[]>(() => {
+  const map = trackMap();
+  return recentPlayedIds()
+    .map((id) => map.get(id))
+    .filter((t): t is Track => Boolean(t));
+});
+
+export const mostPlayedTracks = computed<Track[]>(() => {
+  return [...tracks()].sort((a, b) => b.plays - a.plays).slice(0, 8);
+});
+
+export const likedTracks = computed<Track[]>(() => {
+  const map = trackMap();
+  return likedIds()
+    .map((id) => map.get(id))
+    .filter((t): t is Track => Boolean(t));
+});
+
+export const localTracks = computed<Track[]>(() => tracks().filter((t) => t.isLocal));
+
+export const formattedListenedTime = computed(() =>
+  formatHoursMinutes(totalListenedSeconds()),
+);
+
+export function isLiked(trackId: string): boolean {
+  return likedIds().includes(trackId);
+}
+
+export function toggleLike(trackId: string) {
+  const existed = likedIds().includes(trackId);
+  likedIds.update((ids) =>
+    existed ? ids.filter((id) => id !== trackId) : [trackId, ...ids],
+  );
+  showToast(existed ? "Removed from Liked songs" : "Saved to Liked songs");
+  persistLibrary();
+}
+
+export function toggleDownload(trackId: string) {
+  const existed = downloadedIds().includes(trackId);
+  downloadedIds.update((ids) =>
+    existed ? ids.filter((id) => id !== trackId) : [...ids, trackId],
+  );
+  showToast(existed ? "Removed download" : "Saved for offline listening");
+  persistLibrary();
+}
+
+export function recordPlay(trackId: string) {
+  batch(() => {
+    recentPlayedIds.update((ids) => [trackId, ...ids.filter((id) => id !== trackId)]);
+    tracks.update((list) =>
+      list.map((t) => (t.id === trackId ? { ...t, plays: t.plays + 1 } : t)),
+    );
+    totalPlays.update((n) => n + 1);
+  });
+  persistLibrary();
+}
+
+export function createPlaylist(name: string, description = "") {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const next: Playlist = {
+    id: `pl-${Date.now()}`,
+    name: trimmed,
+    description: description.trim() || "Custom playlist",
+    trackIds: [],
+    createdAt: Date.now(),
+  };
+  playlists.update((list) => [next, ...list]);
+  showToast(`Created "${trimmed}"`);
+  persistLibrary();
+}
+
+export function addTrackToPlaylist(playlistId: string, trackId: string) {
+  playlists.update((list) =>
+    list.map((pl) =>
+      pl.id === playlistId && !pl.trackIds.includes(trackId)
+        ? { ...pl, trackIds: [...pl.trackIds, trackId] }
+        : pl,
+    ),
+  );
+  const pl = playlists().find((p) => p.id === playlistId);
+  if (pl) showToast(`Added to ${pl.name}`);
+  persistLibrary();
+}
+
+export function addSearchHistory(term: string) {
+  const trimmed = term.trim();
+  if (!trimmed) return;
+  searchHistory.update((list) =>
+    [trimmed, ...list.filter((i) => i.toLowerCase() !== trimmed.toLowerCase())].slice(0, 8),
+  );
+  persistLibrary();
+}
+
+export function removeSearchHistory(term: string) {
+  searchHistory.update((list) => list.filter((i) => i !== term));
+  persistLibrary();
+}
+
+export function resetLocalStats() {
+  totalPlays.set(0);
+  totalListenedSeconds.set(0);
+  showToast("Local listening stats cleared");
+  persistLibrary();
+}
+
+const LOCAL_VARIANTS: ArtVariant[] = [
+  "indigoWave",
+  "cyanEclipse",
+  "amberMist",
+  "emeraldGlow",
+  "violetRain",
+  "nightRoad",
+];
+
+function stripExt(name: string): string {
+  return name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").trim();
+}
+
+export async function importLocalAudioFiles(mode: "files" | "folder") {
+  try {
+    const picked =
+      mode === "folder"
+        ? await Picker.pickFolder({ limit: 50 })
+        : await Picker.pickFiles({
+            multiple: true,
+            limit: 50,
+            filters: [
+              {
+                name: "Audio files",
+                extensions: ["mp3", "m4a", "wav", "aac", "flac", "ogg"],
+              },
+            ],
+          });
+
+    if (!picked || picked.length === 0) return;
+
+    const audioExts = /\.(mp3|m4a|wav|aac|flac|ogg|opus)$/i;
+    const added: Track[] = [];
+    for (const f of picked) {
+      if (!audioExts.test(f.name)) continue;
+      const base = stripExt(f.name);
+      const parts = base.split(" - ");
+      const artist = parts.length > 1 ? parts[0].trim() : "Local File";
+      const title = parts.length > 1 ? parts.slice(1).join(" - ").trim() : base;
+      added.push({
+        id: `local-${Date.now()}-${added.length}`,
+        title: title || f.name,
+        artist,
+        album: f.relativePath ? f.relativePath.split("/")[0] : "From device",
+        duration: 210,
+        genre: "Local",
+        moods: ["Chill"],
+        plays: 0,
+        artVariant: LOCAL_VARIANTS[added.length % LOCAL_VARIANTS.length],
+        accentColors: ["#38bdf8", "#1e293b", "#172536"],
+        audioUrl: f.file ? URL.createObjectURL(f.file) : undefined,
+        isLocal: true,
+        fileSizeBytes: f.size,
+        sourceLabel: f.relativePath || f.name,
+      });
+    }
+
+    if (added.length === 0) {
+      showToast("No supported audio files found");
+      return;
+    }
+
+    tracks.update((list) => [...added, ...list]);
+    showToast(`Imported ${added.length} local ${added.length === 1 ? "track" : "tracks"}`);
+  } catch {
+    showToast("Picker unavailable on this platform");
+  }
+}
+
+export function persistLibrary() {
+  const payload = {
+    likedIds: likedIds(),
+    playlists: playlists(),
+    downloadedIds: downloadedIds(),
+    searchHistory: searchHistory(),
+    totalPlays: totalPlays(),
+    totalListenedSeconds: Math.floor(totalListenedSeconds()),
+    recentPlayedIds: recentPlayedIds().slice(0, 20),
+  };
+  Storage.setItem(STORAGE_LIBRARY_KEY, JSON.stringify(payload)).catch(() => {});
+}
+
+export async function hydrateLibrary() {
+  try {
+    const raw = await Storage.getItem(STORAGE_LIBRARY_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw) as Partial<{
+      likedIds: string[];
+      playlists: Playlist[];
+      downloadedIds: string[];
+      searchHistory: string[];
+      totalPlays: number;
+      totalListenedSeconds: number;
+      recentPlayedIds: string[];
+    }>;
+    batch(() => {
+      if (Array.isArray(saved.likedIds)) likedIds.set(saved.likedIds);
+      if (Array.isArray(saved.playlists)) playlists.set(saved.playlists);
+      if (Array.isArray(saved.downloadedIds)) downloadedIds.set(saved.downloadedIds);
+      if (Array.isArray(saved.searchHistory)) searchHistory.set(saved.searchHistory);
+      if (typeof saved.totalPlays === "number") totalPlays.set(saved.totalPlays);
+      if (typeof saved.totalListenedSeconds === "number") {
+        totalListenedSeconds.set(saved.totalListenedSeconds);
+      }
+      if (Array.isArray(saved.recentPlayedIds) && saved.recentPlayedIds.length > 0) {
+        recentPlayedIds.set(saved.recentPlayedIds);
+      }
+    });
+  } catch {
+    // ignore
+  }
+}
