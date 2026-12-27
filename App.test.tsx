@@ -62,7 +62,9 @@ test("morphs top-center pill into Now Playing, Lyrics, Queue, and More menu", as
 
   await app.press("id:mini-player-open");
   await app.waitFor("id:now-playing-view");
-  await app.wait(620);
+  await app.wait(650);
+  expect(app.shows("id:np-flower")).toBe(true);
+  await app.wait(1050);
 
   const np = app.layout("id:now-playing-view");
   expect(np!.width).toBe(1280);
@@ -88,7 +90,7 @@ test("morphs top-center pill into Now Playing, Lyrics, Queue, and More menu", as
   await app.press("id:card-recent-waste-of-time");
   await app.press("id:mini-lyrics");
   await app.waitFor("id:now-playing-view");
-  await app.wait(620);
+  await app.wait(1700);
   expect(app.shows("id:lyrics-list")).toBe(true);
   expect(app.texts()).toContain("Late night static humming down the wire");
 });
@@ -138,7 +140,7 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
 
   await compact.press("id:mini-player-open");
   await compact.waitFor("id:now-playing-view");
-  await compact.wait(620);
+  await compact.wait(1700);
   expect(compact.layout("id:now-playing-view")!.width).toBe(480);
   await compact.press("id:np-more-btn");
   const cMore = compact.layout("id:more-popup-menu");
