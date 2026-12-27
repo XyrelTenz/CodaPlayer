@@ -9,11 +9,11 @@ An OLED-dark desktop music player built with **NSH** and **Rust**.
 
 | Home | Now Playing (Lyrics) |
 | --- | --- |
-| ![Home](docs/screenshots/home.jpg) | ![Now Playing Lyrics](docs/screenshots/now-playing-lyrics.jpg) |
+| ![Home](previews/screenshots/home.jpg) | ![Now Playing Lyrics](previews/screenshots/now-playing-lyrics.jpg) |
 
 | Now Playing (Queue) | Library |
 | --- | --- |
-| ![Now Playing Queue](docs/screenshots/now-playing-queue.jpg) | ![Library](docs/screenshots/library.png) |
+| ![Now Playing Queue](previews/screenshots/now-playing-queue.jpg) | ![Library](previews/screenshots/library.png) |
 
 ## Run it
 
