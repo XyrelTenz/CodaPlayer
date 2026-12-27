@@ -39,6 +39,7 @@ async fn get_state() -> &'static NativeState {
                 .expect("Failed to build HTTP client");
 
             let innertube = InnerTube::new(http.clone());
+            innertube.warm_up();
             let providers = MusicProviders::new(http, innertube, has_ytdlp, has_ffprobe);
             let mpv = MpvEngine::new(has_mpv);
 

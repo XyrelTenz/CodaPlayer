@@ -168,8 +168,10 @@ function startEnginePoll(trackId: string, runId: number) {
     if (!st || runId !== playbackRunId || currentTrackId() !== trackId) return;
 
     if (Number.isFinite(st.duration) && st.duration > 0) {
-      duration.set(st.duration);
-      patchTrack(trackId, { duration: st.duration });
+      if (Math.abs(st.duration - duration()) >= 0.5) {
+        duration.set(st.duration);
+        patchTrack(trackId, { duration: st.duration });
+      }
     }
     if (st.ended) {
       stopEnginePoll();
@@ -183,12 +185,12 @@ function startEnginePoll(trackId: string, runId: number) {
     const compensatedPos = livePlaying ? st.currentTime + rttSec * 0.5 : st.currentTime;
 
     if (st.buffering) {
-      audioStatus.set("buffering");
+      if (audioStatus() !== "buffering") audioStatus.set("buffering");
       setClockAnchor(st.currentTime, false, true);
       stopLyricClock();
     } else if (!st.paused) {
       totalListenedSeconds.update((s) => s + 0.16);
-      audioStatus.set("playing");
+      if (audioStatus() !== "playing") audioStatus.set("playing");
       setClockAnchor(compensatedPos, livePlaying, false);
       if (livePlaying && lyricRafHandle === undefined && lyricTickerHandle === undefined) {
         startLyricClock();

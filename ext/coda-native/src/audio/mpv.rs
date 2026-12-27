@@ -74,6 +74,7 @@ impl MpvEngine {
             .args([
                 "--no-video",
                 "--no-terminal",
+                "--ytdl=no",
                 "--idle=yes",
                 "--force-window=no",
                 "--ao=pipewire,pulse,alsa",
@@ -93,11 +94,11 @@ impl MpvEngine {
         inner.child = Some(child);
         drop(inner);
 
-        for _ in 0..30 {
+        for _ in 0..100 {
             if UnixStream::connect(MPV_SOCKET).await.is_ok() {
                 return Ok(());
             }
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            tokio::time::sleep(Duration::from_millis(15)).await;
         }
         Err("Timed out connecting to mpv IPC socket".to_string())
     }
@@ -193,6 +194,59 @@ impl MpvEngine {
         results
     }
 
+    async fn send_cmds_batch(&self, commands: &[Value]) -> Result<Vec<Option<Value>>, String> {
+        self.ensure_running().await?;
+        let mut stream = UnixStream::connect(MPV_SOCKET)
+            .await
+            .map_err(|e| format!("IPC connect failed: {e}"))?;
+        let mut payload = String::new();
+        for (i, command) in commands.iter().enumerate() {
+            let s = serde_json::to_string(&json!({
+                "command": command,
+                "request_id": i + 1,
+            }))
+            .map_err(|e| e.to_string())?;
+            payload.push_str(&s);
+            payload.push('\n');
+        }
+        stream
+            .write_all(payload.as_bytes())
+            .await
+            .map_err(|e| format!("IPC write failed: {e}"))?;
+
+        let mut results = vec![None; commands.len()];
+        let mut remaining = commands.len();
+        let mut reader = BufReader::new(stream);
+        let mut buf = String::new();
+        let deadline = Instant::now() + Duration::from_millis(800);
+        while remaining > 0 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            buf.clear();
+            let n = tokio::time::timeout(left, reader.read_line(&mut buf))
+                .await
+                .map_err(|_| "IPC read timeout".to_string())?
+                .map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            let Ok(val) = serde_json::from_str::<Value>(&buf) else {
+                continue;
+            };
+            let Some(req_id) = val.get("request_id").and_then(|v| v.as_u64()) else {
+                continue;
+            };
+            let idx = req_id as usize;
+            if idx >= 1 && idx <= commands.len() && results[idx - 1].is_none() {
+                remaining -= 1;
+                results[idx - 1] = Some(val);
+            }
+        }
+        Ok(results)
+    }
+
     pub async fn load(
         &self,
         url: &str,
@@ -201,14 +255,29 @@ impl MpvEngine {
         user_agent: Option<&str>,
     ) -> Result<PlayerState, String> {
         let vol = (volume.clamp(0.0, 1.0) * 100.0).round();
-        let _ = self.send_cmd(json!(["set_property", "volume", vol])).await;
         let ua = user_agent
             .filter(|s| !s.is_empty())
             .unwrap_or(crate::config::USER_AGENT);
-        let _ = self.send_cmd(json!(["set_property", "user-agent", ua])).await;
-        let _ = self.send_cmd(json!(["set_property", "pause", false])).await;
-        let load_res = self.send_cmd(json!(["loadfile", url, "replace"])).await?;
-        if let Some(err) = load_res.get("error").and_then(|v| v.as_str())
+        let (bands, normalize) = {
+            let inner = self.inner.lock().await;
+            (inner.state.eq_bands, inner.state.normalize)
+        };
+        let af = build_af_filter(&bands, normalize);
+
+        // Pipeline pre-load state and loadfile over a single IPC connection.
+        let batch = self
+            .send_cmds_batch(&[
+                json!(["set_property", "volume", vol]),
+                json!(["set_property", "user-agent", ua]),
+                json!(["set_property", "af", af]),
+                json!(["set_property", "pause", false]),
+                json!(["loadfile", url, "replace"]),
+            ])
+            .await?;
+        let load_res = batch.get(4).and_then(|v| v.as_ref());
+        if let Some(err) = load_res
+            .and_then(|r| r.get("error"))
+            .and_then(|v| v.as_str())
             && err != "success"
         {
             return Err(format!("mpv loadfile error: {err}"));
@@ -218,20 +287,16 @@ impl MpvEngine {
                 .send_cmd(json!(["seek", start_at, "absolute"]))
                 .await;
         }
-        let (bands, normalize) = {
-            let mut inner = self.inner.lock().await;
-            inner.state.active = true;
-            inner.state.paused = false;
-            inner.state.ended = false;
-            inner.state.current_time = start_at.max(0.0);
-            inner.state.volume = volume.clamp(0.0, 1.0);
-            inner.state.error = None;
-            inner.last_seen = Instant::now();
-            (inner.state.eq_bands, inner.state.normalize)
-        };
-        let af = build_af_filter(&bands, normalize);
-        let _ = self.send_cmd(json!(["set_property", "af", af])).await;
-        Ok(self.snapshot().await)
+        let mut inner = self.inner.lock().await;
+        inner.state.active = true;
+        inner.state.paused = false;
+        inner.state.buffering = true;
+        inner.state.ended = false;
+        inner.state.current_time = start_at.max(0.0);
+        inner.state.volume = volume.clamp(0.0, 1.0);
+        inner.state.error = None;
+        inner.last_seen = Instant::now();
+        Ok(inner.state.clone())
     }
 
     pub async fn set_paused(&self, paused: bool) -> Result<PlayerState, String> {

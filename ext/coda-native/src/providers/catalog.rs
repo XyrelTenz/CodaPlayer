@@ -70,16 +70,18 @@ pub fn urlencoding(input: &str) -> String {
 }
 
 pub async fn resolve_via_ytdlp(query: &str) -> Option<String> {
-    let out = Command::new("yt-dlp")
-        .args([
-            "-f",
-            "bestaudio[ext=m4a]/bestaudio",
-            "-g",
-            "--no-warnings",
-            query,
-        ])
-        .output()
+    let mut cmd = Command::new("yt-dlp");
+    cmd.args([
+        "-f",
+        "bestaudio[ext=m4a]/bestaudio",
+        "-g",
+        "--no-warnings",
+        query,
+    ])
+    .kill_on_drop(true);
+    let out = tokio::time::timeout(Duration::from_secs(8), cmd.output())
         .await
+        .ok()?
         .ok()?;
     if !out.status.success() {
         return None;
@@ -97,7 +99,7 @@ pub async fn fetch_audius_trending(client: &Client, limit: usize) -> Vec<TrackDt
     let resp = client
         .get(format!("{AUDIUS_BASE}/tracks/trending"))
         .query(&[("app_name", AUDIUS_APP), ("limit", &limit.to_string())])
-        .timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(5))
         .send()
         .await;
     let Ok(r) = resp else { return Vec::new() };
@@ -115,7 +117,7 @@ pub async fn search_audius(client: &Client, query: &str, limit: usize) -> Vec<Tr
             ("app_name", AUDIUS_APP),
             ("limit", &limit.to_string()),
         ])
-        .timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(4))
         .send()
         .await;
     let Ok(r) = resp else { return Vec::new() };
@@ -133,7 +135,7 @@ pub async fn search_itunes(client: &Client, query: &str, limit: usize) -> Vec<Tr
             ("entity", "song"),
             ("limit", &limit.to_string()),
         ])
-        .timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(4))
         .send()
         .await;
     let Ok(r) = resp else { return Vec::new() };

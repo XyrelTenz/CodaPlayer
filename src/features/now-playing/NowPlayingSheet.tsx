@@ -56,9 +56,14 @@ import { Icon } from "../../shared/components/Icons";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { FlowerGraphic } from "./NowPlayingMorphOverlay";
 
-const FLOWER_SIZE = 168;
-const BLOOM_EXPAND_EASE = Easing.bezier(0.32, 0, 0.2, 1);
-const SPIN_EASE = Easing.bezier(0.24, 0.62, 0.34, 1);
+const FLOWER_SIZE = 504;
+const FLOWER_START_SCALE = 0.16;
+const FLOWER_INNER_RADIUS = FLOWER_SIZE * 0.48 * 0.95 * 0.76;
+const FLOWER_START_MS = 435;
+const FLOWER_DURATION_MS = 540;
+const SHEET_REVEAL_MS = 810;
+const BLOOM_EXPAND_EASE = Easing.bezier(0.5, 0.04, 0.28, 1);
+const SPIN_EASE = Easing.bezier(0.28, 0.36, 0.46, 1);
 
 const INTERLUDE_SECS = 4.0;
 const HANDS_OFF_MS = 3500;
@@ -570,13 +575,15 @@ export function NowPlayingSheet() {
   const isStacked = () => winW() < 820;
 
   // Unified Matugen choreography:
-  // 1) FloatingPlayerPill ITSELF transforms into the Matugen teardrop & glides to center (0 -> 420ms).
-  // 2) At center it blooms into the matching Material flower and rotates a full crisp turn (390 -> 960ms).
-  // 3) AFTER rotating, the flower swells big past every edge and unveils Now Playing (960 -> 1340ms).
+  // 1) FloatingPlayerPill squeezes into the Matugen teardrop & glides to center (0 -> 455ms).
+  // 2) At center it immediately becomes the Material flower, rotating a full turn while
+  //    expanding smoothly past every corner with a soft ease-out landing (435 -> 975ms).
+  // 3) As soon as the flower hits full corner coverage (~810ms), Now Playing crossfades straight
+  //    in at scale 1 so both finish together with zero slam and zero pause (810 -> 975ms).
   const mounted = signal(false);
   const viewOpacity = createAnimatedValue(0);
   const scrimOpacity = createAnimatedValue(0);
-  const flowerScale = createAnimatedValue(0.2);
+  const flowerScale = createAnimatedValue(FLOWER_START_SCALE);
   const flowerRotate = createAnimatedValue(0);
   const flowerOpacity = createAnimatedValue(0);
   const sheetOpacity = createAnimatedValue(0);
@@ -613,56 +620,48 @@ export function NowPlayingSheet() {
 
       viewOpacity.set(1);
       scrimOpacity.set(0);
-      flowerScale.set(0.32);
+      flowerScale.set(FLOWER_START_SCALE);
       flowerRotate.set(0);
       flowerOpacity.set(0);
       sheetOpacity.set(0);
-      sheetScale.set(1.04);
+      sheetScale.set(1);
 
-      const maxDim = Math.max(winW(), winH());
-      const bloomScale = Math.ceil((maxDim / FLOWER_SIZE) * 1.48);
+      // Cover all four corners solidly at the petal dimples on any aspect ratio
+      const halfDiag = Math.hypot(winW(), winH()) / 2;
+      const bloomScale = Math.ceil((halfDiag / FLOWER_INNER_RADIUS) * 1.06 * 10) / 10;
 
       const anim = Animated.parallel([
-        // Soft OLED scrim dims behind the transforming pill-teardrop
-        Animated.timing(scrimOpacity, { toValue: 0.92, duration: 300, easing: EASE_OUT_EXPO }),
+        // Solid OLED scrim behind the transforming pill-teardrop and flower
+        Animated.timing(scrimOpacity, { toValue: 0.98, duration: 280, easing: EASE_OUT_EXPO }),
 
-        // Phase 2 (435 -> 1015ms): Material flower pops in at center and completes a full clean spin.
-        // Stays SOLID opacity: 1 all the way through expansion — never fades out before the player!
+        // Phase 2 (435 -> 975ms): Material flower replaces the teardrop at matched size,
+        // rotating and growing smoothly past every corner with a soft ease-out finish.
         Animated.sequence([
-          Animated.delay(435),
-          Animated.timing(flowerOpacity, { toValue: 1, duration: 85, easing: EASE_OUT_EXPO }),
+          Animated.delay(FLOWER_START_MS),
+          Animated.timing(flowerOpacity, { toValue: 1, duration: 35, easing: EASE_OUT_EXPO }),
         ]),
         Animated.sequence([
-          Animated.delay(435),
-          Animated.spring(flowerScale, {
-            toValue: 1,
-            stiffness: 270,
-            damping: 20,
-            mass: 0.88,
-          }),
-          // Phase 3 (1015 -> 1395ms): AFTER rotating, the flower grows big until it fills the entire screen
-          Animated.delay(335),
+          Animated.delay(FLOWER_START_MS),
           Animated.timing(flowerScale, {
             toValue: bloomScale,
-            duration: 380,
+            duration: FLOWER_DURATION_MS,
             easing: BLOOM_EXPAND_EASE,
           }),
         ]),
-        // Dedicated full rotation while centered at scale 1, with gentle follow-through as it swells
         Animated.sequence([
-          Animated.delay(435),
-          Animated.timing(flowerRotate, { toValue: 1, duration: 580, easing: SPIN_EASE }),
-          Animated.timing(flowerRotate, { toValue: 1.18, duration: 380, easing: EASE_OUT_EXPO }),
+          Animated.delay(FLOWER_START_MS),
+          Animated.timing(flowerRotate, {
+            toValue: 1,
+            duration: FLOWER_DURATION_MS,
+            easing: SPIN_EASE,
+          }),
         ]),
 
-        // Phase 4 (1190 -> 1470ms): Once the solid flower floods the viewport, transform its surface
-        // directly into the real Now Playing screen (no fade-to-black gap, subtle settle from 1.04 -> 1).
+        // Phase 3 (810 -> 955ms): Reveal Now Playing at scale 1 the instant the flower
+        // reaches 100% corner coverage (no post-bloom wait and no scale re-rasterization).
         Animated.sequence([
-          Animated.delay(1190),
-          Animated.parallel([
-            Animated.timing(sheetOpacity, { toValue: 1, duration: 280, easing: EASE_OUT_EXPO }),
-            Animated.timing(sheetScale, { toValue: 1, duration: 320, easing: EASE_OUT_EXPO }),
-          ]),
+          Animated.delay(SHEET_REVEAL_MS),
+          Animated.timing(sheetOpacity, { toValue: 1, duration: 145, easing: EASE_OUT_EXPO }),
         ]),
       ]);
       activeAnim = anim;
@@ -730,6 +729,24 @@ export function NowPlayingSheet() {
     top: Math.round((winH() - FLOWER_SIZE) / 2),
   });
 
+  // Downscale the heavily blurred backdrop before blurring so the reveal never stalls a frame
+  const ambientBackdropFrame = computed(() => {
+    const w = winW();
+    const h = winH();
+    const aw = Math.min(300, Math.max(120, Math.ceil(w / 4.6)));
+    const ah = Math.max(80, Math.ceil((aw * h) / Math.max(1, w)));
+    const scale = Math.max(w / aw, h / ah) * 1.24;
+    const blur = Math.max(6, Math.round(68 / scale));
+    return {
+      left: Math.round((w - aw) / 2),
+      top: Math.round((h - ah) / 2),
+      width: aw,
+      height: ah,
+      scale,
+      blur,
+    };
+  });
+
   const statusBadge = () => {
     const s = audioStatus();
     if (s === "resolving") return "CONNECTING…";
@@ -790,23 +807,25 @@ export function NowPlayingSheet() {
             transform: [{ scale: sheetScale }],
           }}
         >
-          {/* Seamless full-bleed blurred artwork atmosphere (zero vertical seam!) */}
+          {/* Seamless full-bleed blurred artwork atmosphere (downscaled for jank-free GPU blur) */}
           <If when={settings().ambientBackdrop}>
             <View
               style={{
                 position: "absolute",
-                top: -72,
-                right: -72,
-                bottom: -72,
-                left: -72,
-                filter: "blur(68px) saturate(1.22) brightness(0.72)",
-                transform: [{ scale: 1.06 }],
+                left: ambientBackdropFrame().left,
+                top: ambientBackdropFrame().top,
+                width: ambientBackdropFrame().width,
+                height: ambientBackdropFrame().height,
+                filter: `blur(${ambientBackdropFrame().blur}px) saturate(1.22) brightness(0.72)`,
+                transformOrigin: "center center",
+                transform: [{ scale: ambientBackdropFrame().scale }],
                 pointerEvents: "none",
               }}
             >
               <AlbumArt
                 track={track()}
-                flexFill
+                width={ambientBackdropFrame().width}
+                height={ambientBackdropFrame().height}
                 borderRadius={0}
                 showWordmark={false}
               />

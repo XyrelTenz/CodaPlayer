@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::Client;
@@ -14,6 +15,7 @@ pub struct InnerTube {
     visitor_data: Arc<RwLock<Option<String>>>,
     own_visitors: Arc<RwLock<HashMap<&'static str, String>>>,
     stream_cache: Arc<RwLock<HashMap<String, CachedStream>>>,
+    preferred_client: Arc<AtomicUsize>,
 }
 
 #[derive(Clone)]
@@ -179,7 +181,15 @@ impl InnerTube {
             visitor_data: Arc::new(RwLock::new(None)),
             own_visitors: Arc::new(RwLock::new(HashMap::new())),
             stream_cache: Arc::new(RwLock::new(HashMap::new())),
+            preferred_client: Arc::new(AtomicUsize::new(0)),
         }
+    }
+
+    pub fn warm_up(&self) {
+        let this = self.clone();
+        tokio::spawn(async move {
+            let _ = tokio::join!(this.ensure_visitor_data(), this.visitor_for(&VISION_OS));
+        });
     }
 
     async fn ensure_visitor_data(&self) -> Option<String> {
@@ -190,7 +200,7 @@ impl InnerTube {
             .http
             .get("https://music.youtube.com/sw.js_data")
             .header("User-Agent", WEB_UA)
-            .timeout(Duration::from_secs(7))
+            .timeout(Duration::from_secs(3))
             .send()
             .await
             .ok()?;
@@ -251,7 +261,7 @@ impl InnerTube {
             .header("X-Goog-Api-Format-Version", spec.api_format_version)
             .header("X-YouTube-Client-Name", spec.id)
             .header("X-YouTube-Client-Version", spec.version)
-            .timeout(Duration::from_secs(10));
+            .timeout(Duration::from_secs(6));
 
         if spec.send_origin_headers {
             req = req
@@ -320,7 +330,10 @@ impl InnerTube {
             return Some(cached);
         }
 
-        for spec in [VISION_OS, IPAD_OS] {
+        let clients = [VISION_OS, IPAD_OS];
+        let pref = self.preferred_client.load(Ordering::Relaxed).min(1);
+        for idx in [pref, 1 - pref] {
+            let spec = clients[idx];
             let visitor = self.visitor_for(&spec).await;
             let body = json!({
                 "videoId": video_id,
@@ -346,6 +359,7 @@ impl InnerTube {
             if !self.serves_whole_song(&picked.url, &picked.user_agent, picked.content_length).await {
                 continue;
             }
+            self.preferred_client.store(idx, Ordering::Relaxed);
             let mut cache = self.stream_cache.write().await;
             cache.retain(|_, v| v.expires_at > now);
             cache.insert(video_id.to_string(), picked.stream.clone());
@@ -363,7 +377,7 @@ impl InnerTube {
             .get(url)
             .header("User-Agent", ua)
             .header("Range", format!("bytes={byte}-{byte}"))
-            .timeout(Duration::from_secs(7))
+            .timeout(Duration::from_millis(2500))
             .send()
             .await;
         match res {

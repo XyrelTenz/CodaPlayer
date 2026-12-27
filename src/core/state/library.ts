@@ -119,7 +119,7 @@ export async function performOnlineSearch(rawQuery: string) {
   }
 }
 
-export function scheduleOnlineSearch(rawQuery: string, delayMs = 320) {
+export function scheduleOnlineSearch(rawQuery: string, delayMs = 180) {
   clearSearchTimer();
   const q = rawQuery.trim();
   if (q.length < 2) {
