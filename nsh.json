@@ -4,6 +4,15 @@
   "version": "1.0.0",
   "build": 1,
   "appearance": "dark",
+  "capabilities": {
+    "audio": true,
+    "clipboard": true,
+    "picker": true,
+    "windows": true,
+    "network": {
+      "hosts": ["*"]
+    }
+  },
   "theme": {
     "cssVars": {
       "theme": {
