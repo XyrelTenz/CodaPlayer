@@ -4,6 +4,11 @@
   "version": "1.0.0",
   "build": 1,
   "appearance": "dark",
+  "dependencies": {
+    "coda-native": {
+      "path": "ext/coda-native"
+    }
+  },
   "capabilities": {
     "audio": true,
     "clipboard": true,

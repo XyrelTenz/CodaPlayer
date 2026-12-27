@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "coda-native",
+      "version": "0.1.0",
+      "path": "ext/coda-native",
+      "module": "coda-native"
+    }
+  ]
+}
