@@ -21,7 +21,7 @@ An OLED-dark desktop music player built with **NSH** (TypeScript/JSX) and an in-
 - **Expressive Now Playing transition:** The floating player pill condenses into a Matugen-tinted teardrop, drops to center, and morphs into a rotating 6-petal flower that expands smoothly across the viewport into the full Now Playing view.
 - **Dynamic palettes:** Derives track-matched accent, surface tint, and lyric glow colors directly from each track's artwork (`src/core/utils/matugen.ts`).
 - **Synced lyrics & depth-of-field view:** Line- and word-level timing with LRC/TTML parsing, interlude dot indicators, click-to-seek, auto-scroll (pauses briefly while you scroll manually), and soft blur on inactive lines. Backed by LyricsPlus, lrc.red, Boidu, BetterLyrics, and LRCLIB.
-- **In-process native audio & catalog (`ext/coda-native`):**
+- **In-process native audio & catalog (`coda-native`):**
   - `mpv` IPC playback engine with 10-band equalizer presets, peak limiter/normalization toggle, and pipelined track loading.
   - Unified search and stream resolution across YouTube Music (InnerTube), Audius (full-length tracks & trending feed), and iTunes (30s previews & artwork), with `yt-dlp` as an optional fallback.
 - **Library & local files:** Playlists, liked songs, listening history/stats, moods & genres browsing, and local audio import (`mp3`, `m4a`, `wav`, `aac`, `flac`, `ogg`).
@@ -63,7 +63,7 @@ An OLED-dark desktop music player built with **NSH** (TypeScript/JSX) and an in-
 │   │   ├── search/               # Online + local search, moods & genres
 │   │   └── settings/             # Settings modal & Audio Lab EQ pane
 │   └── shared/                   # AlbumArt, Icons & modal overlays
-├── ext/coda-native/              # In-process Rust native extension
+├── coda-native/                  # In-process Rust native extension
 │   └── src/
 │       ├── audio/                # mpv IPC engine & EQ filter chain
 │       ├── lyrics/               # Rust lyrics parsers & providers
@@ -76,7 +76,7 @@ An OLED-dark desktop music player built with **NSH** (TypeScript/JSX) and an in-
 
 ## Prerequisites
 
-- NSH CLI (`nsh`) and Rust toolchain (for building `ext/coda-native`)
+- NSH CLI (`nsh`) and Rust toolchain (for building `coda-native`)
 - **Optional runtime tools:**
   - `mpv` — native audio playback & 10-band EQ (falls back to built-in `AudioPlayer` / preview clock if unavailable)
   - `ffmpeg` / `ffprobe` — local media duration probing
@@ -84,7 +84,7 @@ An OLED-dark desktop music player built with **NSH** (TypeScript/JSX) and an in-
 
 ## Running & Testing
 
-Run the test suite (also builds and tests `ext/coda-native`):
+Run the test suite (also builds and tests `coda-native`):
 
 ```bash
 nsh test

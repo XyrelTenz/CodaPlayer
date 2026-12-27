@@ -6,7 +6,7 @@
   "appearance": "dark",
   "dependencies": {
     "coda-native": {
-      "path": "ext/coda-native"
+      "path": "coda-native"
     }
   },
   "capabilities": {
