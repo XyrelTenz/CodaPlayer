@@ -552,7 +552,6 @@ export function SettingsSheet() {
             ],
           }}
         >
-          {/* Left / Top Navigation Pane (#131313, Screenshot 7) */}
           <View
             style={{
               width: isStacked() ? "100%" : 220,
@@ -772,7 +771,6 @@ export function SettingsSheet() {
             </If>
           </View>
 
-          {/* Right Pane (#1b1b1b, Screenshot 7) */}
           <View
             style={{
               flex: 1,

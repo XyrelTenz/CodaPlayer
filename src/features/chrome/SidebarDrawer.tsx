@@ -128,7 +128,6 @@ export function SidebarDrawer() {
         />
       </If>
 
-      {/* Collapsed floating logo + expand toggle (Screenshot 1) */}
       <If when={collapsedPresence.mounted()}>
         <View
           style={{
@@ -193,7 +192,6 @@ export function SidebarDrawer() {
         </View>
       </If>
 
-      {/* Expanded 56px frosted vertical rail (Screenshot 2) */}
       <If when={railPresence.mounted()}>
         <View
           testID="sidebar-rail"

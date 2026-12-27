@@ -215,7 +215,6 @@ export function LibraryScreen() {
         }}
       >
         <If when={libraryTab() === "all"}>
-          {/* DECEMBER 2026 so far banner (Screenshot 6) */}
           <View
             testID="library-stats-card"
             style={{
