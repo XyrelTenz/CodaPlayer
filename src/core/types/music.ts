@@ -6,6 +6,12 @@ export type NowPlayingPanel = "lyrics" | "queue";
 
 export type RepeatMode = "off" | "all" | "one";
 
+export type TrackSource = "catalog" | "youtube" | "audius" | "itunes" | "local";
+
+export type LyricsSync = "word" | "line" | "plain";
+
+export type LyricsSource = string;
+
 export type ArtVariant =
   | "highway"
   | "crowd"
@@ -30,9 +36,19 @@ export type ArtVariant =
   | "silverVinyl"
   | "blueHorizon";
 
+export interface LyricWord {
+  text: string;
+  start: number;
+  end: number;
+  spaceAfter: boolean;
+}
+
 export interface LyricLine {
   time: number;
+  end?: number;
   text: string;
+  words?: LyricWord[];
+  isBacking?: boolean;
 }
 
 export interface Track {
@@ -50,8 +66,16 @@ export interface Track {
   coverWordmark?: string;
   coverSubline?: string;
   lyrics?: LyricLine[];
+  lyricsLoaded?: boolean;
+  lyricsSync?: LyricsSync;
+  lyricsSource?: LyricsSource;
   audioUrl?: string;
+  userAgent?: string;
   artworkUrl?: string;
+  source?: TrackSource;
+  sourceId?: string;
+  isPreview?: boolean;
+  streamResolved?: boolean;
   isLocal?: boolean;
   fileSizeBytes?: number;
   sourceLabel?: string;

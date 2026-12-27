@@ -1,5 +1,6 @@
 import { Storage, computed, signal } from "nsh";
 import { EQUALIZER_PRESETS } from "../data/catalog";
+import { backendPlayerEq } from "../services/audioBackend";
 import type { AppSettings } from "../types/settings";
 
 const STORAGE_SETTINGS_KEY = "codaplayer.settings.v1";
@@ -19,7 +20,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ambientBackdrop: true,
   coverQuality: "Best",
   youtubeVideoMode: false,
-  showTimestamps: true,
+  showTimestamps: false,
   startCollapsedSidebar: true,
   minimizeToTray: true,
   launchAtLogin: false,
@@ -47,6 +48,10 @@ export const activeEqPreset = computed(() => {
 
 export function updateSettings(patch: Partial<AppSettings>) {
   settings.update((s) => ({ ...s, ...patch }));
+  if (patch.eqBands !== undefined || patch.normalizeVolume !== undefined) {
+    const cur = settings();
+    backendPlayerEq(cur.eqBands, cur.normalizeVolume).catch(() => {});
+  }
   persistSettings();
 }
 
@@ -63,15 +68,27 @@ export function setEqBand(index: number, dbValue: number) {
 }
 
 export function persistSettings() {
-  Storage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings())).catch(() => {});
+  Storage.setItem(
+    STORAGE_SETTINGS_KEY,
+    JSON.stringify({ ...settings(), timestampsDefaultV2: true }),
+  ).catch(() => {});
 }
 
 export async function hydrateSettings() {
   try {
     const raw = await Storage.getItem(STORAGE_SETTINGS_KEY);
     if (!raw) return;
-    const saved = JSON.parse(raw) as Partial<AppSettings>;
-    settings.set({ ...DEFAULT_SETTINGS, ...saved });
+    const saved = JSON.parse(raw) as Partial<AppSettings> & {
+      timestampsDefaultV2?: boolean;
+    };
+    const nextShowTimestamps = saved.timestampsDefaultV2
+      ? (saved.showTimestamps ?? false)
+      : false;
+    settings.set({
+      ...DEFAULT_SETTINGS,
+      ...saved,
+      showTimestamps: nextShowTimestamps,
+    });
   } catch {
     // ignore
   }

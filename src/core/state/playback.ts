@@ -1,15 +1,47 @@
 import { AudioPlayer, Clipboard, batch, computed, signal } from "nsh";
 import { QUEUE_DEFAULT_IDS } from "../data/catalog";
+import { fetchLyricsForTrack, resolveTrackStream } from "../services/musicApi";
+import {
+  backendHealth,
+  backendPlayerLoad,
+  backendPlayerPause,
+  backendPlayerSeek,
+  backendPlayerState,
+  backendPlayerVolume,
+  backendServerOnline,
+  probeBackendServer,
+} from "../services/audioBackend";
 import type { RepeatMode, Track } from "../types/music";
 import type { SleepTimerMinutes } from "../types/settings";
-import { getTrack, recordPlay, totalListenedSeconds, trackMap, tracks } from "./library";
+import { deriveMatugenPalette, type MatugenPalette } from "../utils/matugen";
+import {
+  getTrack,
+  patchTrack,
+  recordPlay,
+  totalListenedSeconds,
+  trackMap,
+  tracks,
+  upsertTrack,
+} from "./library";
 import { settings } from "./settings";
 import { nowPlayingOpen, nowPlayingPanel, showToast } from "./ui";
+
+export type AudioStatus =
+  | "idle"
+  | "resolving"
+  | "buffering"
+  | "playing"
+  | "paused"
+  | "preview-clock"
+  | "error";
 
 export const currentTrackId = signal<string>("far-away");
 export const queueIds = signal<string[]>(QUEUE_DEFAULT_IDS);
 export const isPlaying = signal(false);
+export const audioStatus = signal<AudioStatus>("idle");
+export const audioError = signal<string | null>(null);
 export const currentTime = signal(0);
+export const lyricTime = signal(0);
 export const duration = signal(238);
 export const volume = signal(0.82);
 export const muted = signal(false);
@@ -22,6 +54,10 @@ export const currentTrack = computed<Track>(() => {
   return trackMap().get(currentTrackId()) ?? tracks()[0];
 });
 
+export const activeMatugen = computed<MatugenPalette>(() => {
+  return deriveMatugenPalette(currentTrack().accentColors);
+});
+
 export const playingNextTracks = computed<Track[]>(() => {
   const map = trackMap();
   const cur = currentTrackId();
@@ -32,8 +68,137 @@ export const playingNextTracks = computed<Track[]>(() => {
 });
 
 let simTimer: number | undefined;
+let enginePollTimer: number | undefined;
+let lyricTickerHandle: number | undefined;
+let lyricRafHandle: number | undefined;
 let sleepHandle: number | undefined;
 let activeAudioPlayer: AudioPlayer | null = null;
+let usingBackendEngine = false;
+let playbackRunId = 0;
+
+let clockAnchorPos = 0;
+let clockAnchorAt = 0;
+let clockRunning = false;
+let pollInFlight = false;
+let lastUiTimePush = -1;
+
+function setClockAnchor(pos: number, running: boolean, snap = true) {
+  const now = Date.now();
+  const safePos = Math.max(0, pos);
+  if (snap || !clockRunning) {
+    clockAnchorPos = safePos;
+  } else {
+    const predicted = clockAnchorPos + (now - clockAnchorAt) / 1000;
+    const drift = safePos - predicted;
+    // Snap cleanly on seeks/stalls (> 140ms); gently phase-lock tiny jitter
+    clockAnchorPos = Math.abs(drift) > 0.14 ? safePos : predicted + drift * 0.35;
+  }
+  clockAnchorAt = now;
+  clockRunning = running;
+  lyricTime.set(clockAnchorPos);
+  if (snap || Math.abs(clockAnchorPos - lastUiTimePush) >= 0.12) {
+    lastUiTimePush = clockAnchorPos;
+    currentTime.set(clockAnchorPos);
+  }
+}
+
+function stopLyricClock() {
+  clockRunning = false;
+  if (lyricRafHandle !== undefined && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(lyricRafHandle);
+    lyricRafHandle = undefined;
+  }
+  if (lyricTickerHandle !== undefined) {
+    clearInterval(lyricTickerHandle);
+    lyricTickerHandle = undefined;
+  }
+}
+
+function tickLyricClock() {
+  if (!clockRunning || !isPlaying()) return;
+  const elapsed = (Date.now() - clockAnchorAt) / 1000;
+  const est = Math.min(duration(), Math.max(0, clockAnchorPos + elapsed));
+  lyricTime.set(est);
+  if (Math.abs(est - lastUiTimePush) >= 0.14) {
+    lastUiTimePush = est;
+    currentTime.set(est);
+  }
+}
+
+function startLyricClock() {
+  stopLyricClock();
+  clockRunning = true;
+  if (typeof requestAnimationFrame === "function") {
+    const step = () => {
+      if (!clockRunning || !isPlaying()) {
+        lyricRafHandle = undefined;
+        return;
+      }
+      tickLyricClock();
+      lyricRafHandle = requestAnimationFrame(step);
+    };
+    lyricRafHandle = requestAnimationFrame(step);
+    return;
+  }
+  lyricTickerHandle = setInterval(tickLyricClock, 33);
+}
+
+function stopEnginePoll() {
+  pollInFlight = false;
+  if (enginePollTimer !== undefined) {
+    clearInterval(enginePollTimer);
+    enginePollTimer = undefined;
+  }
+}
+
+function startEnginePoll(trackId: string, runId: number) {
+  stopEnginePoll();
+  const pollOnce = async () => {
+    if (runId !== playbackRunId || currentTrackId() !== trackId || !usingBackendEngine) {
+      stopEnginePoll();
+      return;
+    }
+    if (pollInFlight) return;
+    pollInFlight = true;
+    const reqAt = Date.now();
+    const st = await backendPlayerState();
+    pollInFlight = false;
+    if (!st || runId !== playbackRunId || currentTrackId() !== trackId) return;
+
+    if (Number.isFinite(st.duration) && st.duration > 0) {
+      duration.set(st.duration);
+      patchTrack(trackId, { duration: st.duration });
+    }
+    if (st.ended) {
+      stopEnginePoll();
+      stopLyricClock();
+      handleTrackEnd();
+      return;
+    }
+
+    const rttSec = Math.min(0.16, Math.max(0, (Date.now() - reqAt) / 1000));
+    const livePlaying = !st.paused && !st.buffering && st.currentTime > 0;
+    const compensatedPos = livePlaying ? st.currentTime + rttSec * 0.5 : st.currentTime;
+
+    if (st.buffering) {
+      audioStatus.set("buffering");
+      setClockAnchor(st.currentTime, false, true);
+      stopLyricClock();
+    } else if (!st.paused) {
+      totalListenedSeconds.update((s) => s + 0.16);
+      audioStatus.set("playing");
+      setClockAnchor(compensatedPos, livePlaying, false);
+      if (livePlaying && lyricRafHandle === undefined && lyricTickerHandle === undefined) {
+        startLyricClock();
+      }
+    } else {
+      setClockAnchor(st.currentTime, false, true);
+      stopLyricClock();
+    }
+  };
+  pollOnce();
+  enginePollTimer = setInterval(pollOnce, 160);
+}
 
 function stopSimTimer() {
   if (simTimer !== undefined) {
@@ -43,6 +208,12 @@ function stopSimTimer() {
 }
 
 function disposePlayer() {
+  stopEnginePoll();
+  stopLyricClock();
+  if (usingBackendEngine) {
+    usingBackendEngine = false;
+    backendPlayerPause(true).catch(() => {});
+  }
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.pause();
@@ -56,6 +227,7 @@ function disposePlayer() {
 
 function startSimClock() {
   stopSimTimer();
+  audioStatus.set("preview-clock");
   simTimer = setInterval(() => {
     if (!isPlaying()) {
       stopSimTimer();
@@ -64,36 +236,167 @@ function startSimClock() {
     const next = currentTime() + 0.25;
     totalListenedSeconds.update((s) => s + 0.25);
     if (next >= duration()) handleTrackEnd();
-    else currentTime.set(next);
+    else setClockAnchor(next, true, true);
   }, 250);
 }
 
-function startTrackAudio(track: Track, startAt = 0) {
+function attachAudioPlayer(trackId: string, url: string, startAt: number, runId: number) {
   stopSimTimer();
   disposePlayer();
-  if (track.audioUrl) {
-    try {
-      const player = new AudioPlayer(track.audioUrl, { volume: muted() ? 0 : volume() });
-      activeAudioPlayer = player;
-      player.on("load", (info) => {
-        if (Number.isFinite(info.duration) && info.duration > 0) duration.set(info.duration);
-      });
-      player.on("progress", (prog) => {
-        currentTime.set(prog.currentTime);
-        if (Number.isFinite(prog.duration) && prog.duration > 0) duration.set(prog.duration);
-      });
-      player.on("end", () => handleTrackEnd());
-      player.on("error", () => {
-        showToast("Audio stream unavailable — using preview clock");
+  try {
+    const player = new AudioPlayer(url, { volume: muted() ? 0 : volume() });
+    activeAudioPlayer = player;
+    audioStatus.set("buffering");
+    audioError.set(null);
+
+    player.on("load", (info) => {
+      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      if (Number.isFinite(info.duration) && info.duration > 0) {
+        duration.set(info.duration);
+        patchTrack(trackId, { duration: info.duration });
+      }
+    });
+    player.on("buffer", (buf) => {
+      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      if (buf.buffering) {
+        audioStatus.set("buffering");
+        stopLyricClock();
+      } else if (isPlaying()) {
+        audioStatus.set("playing");
+        startLyricClock();
+      }
+    });
+    player.on("progress", (prog) => {
+      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      setClockAnchor(prog.currentTime, isPlaying(), false);
+      if (Number.isFinite(prog.duration) && prog.duration > 0) {
+        duration.set(prog.duration);
+      }
+      if (isPlaying() && audioStatus() !== "playing") {
+        audioStatus.set("playing");
+      }
+      if (isPlaying() && lyricRafHandle === undefined && lyricTickerHandle === undefined) {
+        startLyricClock();
+      }
+    });
+    player.on("end", () => {
+      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      handleTrackEnd();
+    });
+    player.on("error", (err) => {
+      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      const msg = err.message || err.code || "Stream failed";
+      audioError.set(msg);
+      showToast(`Audio unavailable (${msg})`);
+      disposePlayer();
+      startSimClock();
+    });
+
+    if (startAt > 0) player.seek(startAt);
+    player
+      .play()
+      .then(() => {
+        if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+        if (isPlaying()) audioStatus.set("playing");
+      })
+      .catch((err) => {
+        if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+        const msg = err instanceof Error ? err.message : "Playback blocked";
+        audioError.set(msg);
+        disposePlayer();
         startSimClock();
       });
-      if (startAt > 0) player.seek(startAt);
-      player.play().catch(() => startSimClock());
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "AudioPlayer unavailable";
+    audioError.set(msg);
+    startSimClock();
+  }
+}
+
+async function hydrateLyricsInBackground(track: Track) {
+  if (!settings().moduleLyrics || track.lyricsLoaded) return;
+  patchTrack(track.id, { lyricsLoaded: true });
+  const hit = await fetchLyricsForTrack(track);
+  if (!hit || hit.lines.length === 0) return;
+  // Don't overwrite bundled synced lyrics with plain unsynced text
+  const current = getTrack(track.id);
+  if (
+    current?.lyrics &&
+    current.lyrics.length > 0 &&
+    !current.lyricsSource &&
+    hit.sync === "plain"
+  ) {
+    return;
+  }
+  patchTrack(track.id, {
+    lyrics: hit.lines,
+    lyricsLoaded: true,
+    lyricsSync: hit.sync,
+    lyricsSource: hit.source,
+  });
+}
+
+async function startTrackAudio(track: Track, startAt = 0) {
+  const runId = ++playbackRunId;
+  stopSimTimer();
+  disposePlayer();
+  audioError.set(null);
+
+  if (!backendServerOnline()) {
+    await probeBackendServer();
+    if (runId !== playbackRunId || currentTrackId() !== track.id || !isPlaying()) {
       return;
-    } catch {
-      // fallback
     }
   }
+
+  hydrateLyricsInBackground(track).catch(() => {});
+
+  const tryLoadUrl = async (url: string, userAgent?: string) => {
+    if (backendServerOnline() && backendHealth()?.audio) {
+      audioStatus.set("buffering");
+      const loaded = await backendPlayerLoad(url, startAt, muted() ? 0 : volume(), userAgent);
+      if (runId !== playbackRunId || currentTrackId() !== track.id) return true;
+      if (loaded?.active) {
+        usingBackendEngine = true;
+        audioStatus.set("playing");
+        startEnginePoll(track.id, runId);
+        return true;
+      }
+    }
+    attachAudioPlayer(track.id, url, startAt, runId);
+    return true;
+  };
+
+  // Local file or already-resolved direct HTTPS URL plays immediately
+  if (track.audioUrl && (track.isLocal || track.streamResolved)) {
+    await tryLoadUrl(track.audioUrl, track.userAgent);
+    return;
+  }
+
+  audioStatus.set("resolving");
+  const resolved = await resolveTrackStream(track);
+  if (runId !== playbackRunId || currentTrackId() !== track.id || !isPlaying()) {
+    return;
+  }
+
+  if (resolved?.audioUrl) {
+    if (typeof resolved.duration === "number" && Number.isFinite(resolved.duration) && resolved.duration > 0) {
+      duration.set(resolved.duration);
+    }
+    patchTrack(track.id, {
+      audioUrl: resolved.audioUrl,
+      userAgent: resolved.userAgent ?? track.userAgent,
+      artworkUrl: resolved.artworkUrl ?? track.artworkUrl,
+      isPreview: resolved.isPreview ?? track.isPreview,
+      sourceLabel: resolved.sourceLabel ?? track.sourceLabel,
+      duration: resolved.duration ?? track.duration,
+      streamResolved: true,
+    });
+    await tryLoadUrl(resolved.directUrl ?? resolved.audioUrl, resolved.userAgent);
+    return;
+  }
+
+  // Graceful fallback when offline or inside sandboxed test runner
   startSimClock();
 }
 
@@ -102,9 +405,11 @@ export function playTrack(trackId: string, openQueue = false) {
   if (!track) return;
   batch(() => {
     currentTrackId.set(track.id);
-    currentTime.set(0);
+    setClockAnchor(0, false, true);
     duration.set(track.duration);
     isPlaying.set(true);
+    audioStatus.set(track.streamResolved && track.audioUrl ? "buffering" : "resolving");
+    audioError.set(null);
     if (!queueIds().includes(track.id)) queueIds.update((q) => [track.id, ...q]);
     if (openQueue) {
       nowPlayingOpen.set(true);
@@ -112,14 +417,27 @@ export function playTrack(trackId: string, openQueue = false) {
     }
   });
   recordPlay(track.id);
-  startTrackAudio(track, 0);
+  startTrackAudio(track, 0).catch(() => startSimClock());
+}
+
+/** Upserts an online track from Audius / iTunes search or trending feed and plays it immediately. */
+export function playStreamTrack(track: Track, openQueue = false) {
+  upsertTrack(track);
+  playTrack(track.id, openQueue);
 }
 
 export function togglePlayPause() {
   const track = currentTrack();
   if (isPlaying()) {
+    ++playbackRunId;
     isPlaying.set(false);
+    audioStatus.set("paused");
     stopSimTimer();
+    stopEnginePoll();
+    stopLyricClock();
+    if (usingBackendEngine) {
+      backendPlayerPause(true).catch(() => {});
+    }
     if (activeAudioPlayer) {
       try {
         activeAudioPlayer.pause();
@@ -131,20 +449,30 @@ export function togglePlayPause() {
   }
   isPlaying.set(true);
   if (currentTime() >= duration() - 0.5) currentTime.set(0);
+  if (usingBackendEngine) {
+    audioStatus.set("playing");
+    backendPlayerPause(false).catch(() => {});
+    startEnginePoll(track.id, ++playbackRunId);
+    return;
+  }
   if (activeAudioPlayer && track.audioUrl) {
     try {
+      audioStatus.set("playing");
       activeAudioPlayer.play().catch(() => startSimClock());
     } catch {
       startSimClock();
     }
   } else {
-    startTrackAudio(track, currentTime());
+    startTrackAudio(track, currentTime()).catch(() => startSimClock());
   }
 }
 
 export function seekTo(seconds: number) {
   const clamped = Math.max(0, Math.min(duration(), seconds));
-  currentTime.set(clamped);
+  setClockAnchor(clamped, isPlaying(), true);
+  if (usingBackendEngine) {
+    backendPlayerSeek(clamped).catch(() => {});
+  }
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.seek(clamped);
@@ -158,6 +486,9 @@ export function setVolume(next: number) {
   const clamped = Math.max(0, Math.min(1, next));
   volume.set(clamped);
   if (clamped > 0 && muted()) muted.set(false);
+  if (usingBackendEngine) {
+    backendPlayerVolume(muted() ? 0 : clamped).catch(() => {});
+  }
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.volume = muted() ? 0 : clamped;
@@ -169,6 +500,9 @@ export function setVolume(next: number) {
 
 export function toggleMute() {
   muted.update((m) => !m);
+  if (usingBackendEngine) {
+    backendPlayerVolume(muted() ? 0 : volume()).catch(() => {});
+  }
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.volume = muted() ? 0 : volume();

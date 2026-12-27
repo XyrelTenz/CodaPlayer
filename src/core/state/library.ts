@@ -4,6 +4,7 @@ import {
   INITIAL_TRACKS,
   RECENT_PLAYED_IDS,
 } from "../data/catalog";
+import { fetchAudiusTrending, searchUnifiedTracks } from "../services/musicApi";
 import type { ArtVariant, Playlist, Track } from "../types/music";
 import { formatHoursMinutes } from "../utils/format";
 import { showToast } from "./ui";
@@ -19,9 +20,120 @@ export const downloadedIds = signal<string[]>([]);
 export const searchQuery = signal("");
 export const searchHistory = signal<string[]>(INITIAL_SEARCH_HISTORY);
 export const activeSearchFilter = signal<string | null>(null);
+export const searchMode = signal<"all" | "full" | "catalog">("all");
+export const searchLoading = signal(false);
+export const searchError = signal<string | null>(null);
+export const onlineResults = signal<Track[]>([]);
+export const trendingTracks = signal<Track[]>([]);
+export const trendingLoading = signal(false);
 
 export const totalPlays = signal(64);
 export const totalListenedSeconds = signal(3 * 3600 + 33 * 60); // "3h 33m"
+
+let searchRunId = 0;
+let searchDebounceTimer: number | undefined;
+let trendingLoaded = false;
+
+export function clearSearchTimer() {
+  if (searchDebounceTimer !== undefined) {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = undefined;
+  }
+}
+
+export function upsertTrack(track: Track) {
+  tracks.update((list) => {
+    const idx = list.findIndex((t) => t.id === track.id);
+    if (idx === -1) return [track, ...list];
+    const existing = list[idx];
+    const merged: Track = {
+      ...existing,
+      ...track,
+      plays: Math.max(existing.plays, track.plays),
+      lyrics: track.lyrics?.length ? track.lyrics : existing.lyrics,
+      lyricsLoaded: track.lyricsLoaded || existing.lyricsLoaded,
+      lyricsSync: track.lyricsSync ?? existing.lyricsSync,
+      lyricsSource: track.lyricsSource ?? existing.lyricsSource,
+      artworkUrl: track.artworkUrl ?? existing.artworkUrl,
+      audioUrl: track.audioUrl ?? existing.audioUrl,
+      userAgent: track.userAgent ?? existing.userAgent,
+    };
+    const next = [...list];
+    next[idx] = merged;
+    return next;
+  });
+}
+
+export function patchTrack(trackId: string, patch: Partial<Track>) {
+  tracks.update((list) =>
+    list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
+  );
+  trendingTracks.update((list) =>
+    list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
+  );
+  onlineResults.update((list) =>
+    list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
+  );
+}
+
+export async function loadTrendingFeed(force = false) {
+  if (trendingLoaded && !force) return;
+  trendingLoaded = true;
+  trendingLoading.set(true);
+  try {
+    const items = await fetchAudiusTrending(14);
+    if (items.length > 0) {
+      trendingTracks.set(items);
+    }
+  } catch {
+    // offline or sandboxed
+  } finally {
+    trendingLoading.set(false);
+  }
+}
+
+export async function performOnlineSearch(rawQuery: string) {
+  const q = rawQuery.trim();
+  const myRun = ++searchRunId;
+  if (q.length < 2 || q.includes("youtube.com/") || q.includes("youtu.be/")) {
+    onlineResults.set([]);
+    searchLoading.set(false);
+    searchError.set(null);
+    return;
+  }
+
+  searchLoading.set(true);
+  searchError.set(null);
+  try {
+    const merged = await searchUnifiedTracks(q, 18);
+    if (myRun !== searchRunId) return;
+    onlineResults.set(merged);
+    if (merged.length === 0) {
+      searchError.set("No online tracks found (or offline)");
+    }
+  } catch {
+    if (myRun !== searchRunId) return;
+    searchError.set("Unable to reach music catalog right now");
+  } finally {
+    if (myRun === searchRunId) searchLoading.set(false);
+  }
+}
+
+export function scheduleOnlineSearch(rawQuery: string, delayMs = 320) {
+  clearSearchTimer();
+  const q = rawQuery.trim();
+  if (q.length < 2) {
+    ++searchRunId;
+    onlineResults.set([]);
+    searchLoading.set(false);
+    searchError.set(null);
+    return;
+  }
+  searchDebounceTimer = setTimeout(() => {
+    searchDebounceTimer = undefined;
+    performOnlineSearch(q);
+  }, delayMs);
+}
 
 export const trackMap = computed(() => {
   const map = new Map<string, Track>();
@@ -190,6 +302,9 @@ export async function importLocalAudioFiles(mode: "files" | "folder") {
         artVariant: LOCAL_VARIANTS[added.length % LOCAL_VARIANTS.length],
         accentColors: ["#38bdf8", "#1e293b", "#172536"],
         audioUrl: f.file ? URL.createObjectURL(f.file) : undefined,
+        source: "local",
+        isPreview: false,
+        streamResolved: true,
         isLocal: true,
         fileSizeBytes: f.size,
         sourceLabel: f.relativePath || f.name,
