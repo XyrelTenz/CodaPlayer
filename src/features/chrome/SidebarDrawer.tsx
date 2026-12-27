@@ -50,12 +50,6 @@ export function SidebarDrawer() {
     exitDuration: 190,
   });
 
-  const collapsedPresence = createPresence(() => !sidebarExpanded() && !nowPlayingOpen(), {
-    useSpring: true,
-    spring: SPRING_SNAPPY,
-    exitDuration: 140,
-  });
-
   const popoverPresence = createPresence(
     () => profilePopoverOpen() && sidebarExpanded() && !nowPlayingOpen(),
     {
@@ -128,70 +122,6 @@ export function SidebarDrawer() {
         />
       </If>
 
-      <If when={collapsedPresence.mounted()}>
-        <View
-          style={{
-            position: "absolute",
-            top: 16,
-            left: 14,
-            alignItems: "center",
-            gap: 10,
-            opacity: collapsedPresence.progress,
-            transform: [
-              {
-                translateX: collapsedPresence.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-12, 0],
-                }),
-              },
-              {
-                scale: collapsedPresence.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.92, 1],
-                }),
-              },
-            ],
-            pointerEvents: collapsedPresence.interactive() ? "auto" : "none",
-          }}
-        >
-          <View
-            role="button"
-            accessibilityLabel="Go to Home"
-            onPress={() => selectView("home")}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
-            activeStyle={{ scale: 0.94 }}
-          >
-            <Icon name="logo" size={22} color="#ffffff" />
-          </View>
-          <View
-            testID="sidebar-toggle"
-            role="button"
-            accessibilityLabel="Expand sidebar"
-            onPress={() => toggleSidebar()}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-            activeStyle={{ scale: 0.94 }}
-          >
-            <Icon name="sidebar" size={16} color="rgba(255,255,255,0.82)" />
-          </View>
-        </View>
-      </If>
-
       <If when={railPresence.mounted()}>
         <View
           testID="sidebar-rail"
@@ -222,43 +152,13 @@ export function SidebarDrawer() {
           }}
         >
           <View style={{ alignItems: "center", gap: railGap() }}>
+            {/* Reserves exact space for the persistent logo + toggle anchored above the rail */}
             <View
-              role="button"
-              accessibilityLabel="Coda Home"
-              onPress={() => selectView("home")}
               style={{
                 width: btnSize(),
-                height: btnSize(),
-                borderRadius: btnSize() / 2,
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
+                height: btnSize() + railGap() + 30 + (isCompactHeight() ? 2 : 6),
               }}
-              hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
-              activeStyle={{ scale: 0.94 }}
-            >
-              <Icon name="logo" size={22} color="#ffffff" />
-            </View>
-
-            <View
-              testID="sidebar-collapse"
-              role="button"
-              accessibilityLabel="Collapse sidebar"
-              onPress={() => toggleSidebar()}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: isCompactHeight() ? 2 : 6,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-              activeStyle={{ scale: 0.94 }}
-            >
-              <Icon name="sidebar" size={16} color="rgba(255,255,255,0.78)" />
-            </View>
+            />
 
             <Each of={NAV_ITEMS} key={(item) => item.id}>
               {(item, idx) => {
@@ -474,6 +374,63 @@ export function SidebarDrawer() {
                 <Icon name="user" size={16} color="#18181b" />
               </View>
             </View>
+          </View>
+        </View>
+      </If>
+
+      {/* Persistent logo + toggle anchored at exact rail coordinates so they never disappear */}
+      <If when={!nowPlayingOpen()}>
+        <View
+          style={{
+            position: "absolute",
+            top: railPaddingY(),
+            left: 0,
+            width: 56,
+            alignItems: "center",
+            gap: railGap(),
+            pointerEvents: "none",
+          }}
+        >
+          <View
+            role="button"
+            accessibilityLabel="Coda Home"
+            onPress={() => selectView("home")}
+            style={{
+              width: btnSize(),
+              height: btnSize(),
+              borderRadius: btnSize() / 2,
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              pointerEvents: "auto",
+            }}
+            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
+            activeStyle={{ scale: 0.94 }}
+          >
+            <Icon name="logo" size={22} color="#ffffff" />
+          </View>
+          <View
+            testID={sidebarExpanded() ? "sidebar-collapse" : "sidebar-toggle"}
+            role="button"
+            accessibilityLabel={sidebarExpanded() ? "Collapse sidebar" : "Expand sidebar"}
+            onPress={() => toggleSidebar()}
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 8,
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              pointerEvents: "auto",
+            }}
+            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
+            activeStyle={{ scale: 0.94 }}
+          >
+            <Icon
+              name="sidebar"
+              size={16}
+              color={sidebarExpanded() ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.82)"}
+            />
           </View>
         </View>
       </If>
