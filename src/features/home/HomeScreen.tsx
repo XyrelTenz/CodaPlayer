@@ -7,12 +7,14 @@ import {
   heroIndex,
   isPlaying,
   mostPlayedTracks,
+  playStreamTrack,
   playTrack,
   recentTracks,
   settings,
   sidebarExpanded,
   togglePlayPause,
   tracks,
+  trendingTracks,
 } from "../../core/state";
 import type { Track } from "../../core/types/music";
 import { AlbumArt } from "../../shared/components/AlbumArt";
@@ -23,6 +25,7 @@ function TrackCard(props: {
   shelfKey: string;
   size: number;
   showPlays?: boolean;
+  onPress?: () => void;
 }) {
   const isCurrent = () => currentTrackId() === props.track.id;
 
@@ -31,7 +34,7 @@ function TrackCard(props: {
       testID={`card-${props.shelfKey}-${props.track.id}`}
       role="button"
       accessibilityLabel={`Play ${props.track.title} by ${props.track.artist}`}
-      onPress={() => playTrack(props.track.id)}
+      onPress={() => (props.onPress ? props.onPress() : playTrack(props.track.id))}
       style={{
         width: props.size,
         flexShrink: 0,
@@ -159,7 +162,6 @@ export function HomeScreen() {
       style={{ flex: 1, backgroundColor: "#000000" }}
       contentStyle={{ paddingBottom: isCompactBottom() ? 92 : 48 }}
     >
-      {/* Full-bleed twilight highway hero (Screenshots 1 & 2) */}
       <View
         style={{
           width: "100%",
@@ -381,6 +383,30 @@ export function HomeScreen() {
             </Each>
           </Scroll>
         </View>
+
+        <If when={trendingTracks().length > 0}>
+          <View style={{ gap: 14 }}>
+            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
+              Trending full tracks
+            </Text>
+            <Scroll
+              horizontal
+              scrollbar={false}
+              contentStyle={{ flexDirection: "row", gap: 16, paddingRight: 16 }}
+            >
+              <Each of={trendingTracks()} key={(t) => `trend-${t.id}`}>
+                {(track) => (
+                  <TrackCard
+                    track={track()}
+                    shelfKey="trend"
+                    size={cardSize()}
+                    onPress={() => playStreamTrack(track())}
+                  />
+                )}
+              </Each>
+            </Scroll>
+          </View>
+        </If>
 
         <View style={{ gap: 14 }}>
           <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>

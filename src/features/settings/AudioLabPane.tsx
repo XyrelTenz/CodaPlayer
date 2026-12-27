@@ -10,6 +10,7 @@ import {
   updateSettings,
 } from "../../core/state";
 import type { AudioQuality, TransitionMode } from "../../core/types/settings";
+import { backendHealth, backendServerOnline } from "../../core/services/audioBackend";
 import { EqMiniCurve, Icon, TransitionMiniWave, type IconName } from "../../shared/components/Icons";
 
 function LabRow(props: {
@@ -322,6 +323,33 @@ export function AudioLabPane() {
           right={<TransitionMiniWave mode={settings().transitionMode} />}
           onPress={() => settingsSubView.set("transition")}
         />
+        <View
+          style={{
+            marginTop: 4,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 12,
+            backgroundColor: "rgba(255,255,255,0.04)",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 11.5 }}>
+            {backendServerOnline() && backendHealth()?.audio
+              ? "Enhanced audio active · live 10-band EQ"
+              : "Built-in audio engine"}
+          </Text>
+          <View
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 3.5,
+              backgroundColor:
+                backendServerOnline() && backendHealth()?.audio ? "#34d399" : "rgba(255,255,255,0.3)",
+            }}
+          />
+        </View>
       </View>
     </If>
   );

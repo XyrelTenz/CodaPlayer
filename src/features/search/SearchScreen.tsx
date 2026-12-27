@@ -4,15 +4,23 @@ import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
   activeSearchFilter,
   addSearchHistory,
+  onlineResults,
+  performOnlineSearch,
+  playStreamTrack,
   playTrack,
   removeSearchHistory,
+  scheduleOnlineSearch,
+  searchError,
   searchHistory,
+  searchLoading,
+  searchMode,
   searchQuery,
   showToast,
   sidebarExpanded,
   tracks,
 } from "../../core/state";
 import type { MoodCard } from "../../core/types/music";
+import { formatTime } from "../../core/utils/format";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
 
@@ -25,9 +33,11 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
       onPress={() => {
         if (active()) {
           activeSearchFilter.set(null);
+          scheduleOnlineSearch("");
         } else {
           activeSearchFilter.set(props.card.matchTag);
           searchQuery.set("");
+          performOnlineSearch(props.card.matchTag);
         }
       }}
       style={{
@@ -102,6 +112,14 @@ export function SearchScreen() {
     });
   };
 
+  const filteredOnline = () => {
+    const mode = searchMode();
+    const list = onlineResults();
+    if (mode === "full") return list.filter((t) => !t.isPreview);
+    if (mode === "catalog") return list.filter((t) => t.isPreview);
+    return list;
+  };
+
   const hasFilter = () => searchQuery().trim().length > 0 || Boolean(activeSearchFilter());
 
   return (
@@ -122,7 +140,6 @@ export function SearchScreen() {
           alignItems: "flex-start",
         }}
       >
-        {/* Left column (Screenshot 8) */}
         <View
           style={{
             width: isStacked() ? "100%" : "36%",
@@ -155,8 +172,13 @@ export function SearchScreen() {
               onChange={(e) => {
                 searchQuery.set(e.value);
                 if (e.value.trim()) activeSearchFilter.set(null);
+                scheduleOnlineSearch(e.value);
               }}
-              onSubmit={() => addSearchHistory(searchQuery())}
+              onSubmit={() => {
+                const q = searchQuery();
+                addSearchHistory(q);
+                performOnlineSearch(q);
+              }}
               placeholder="Songs, artists, albums, playlists, or a YouTube link"
               style={{
                 flex: 1,
@@ -173,6 +195,7 @@ export function SearchScreen() {
                 onPress={() => {
                   searchQuery.set("");
                   activeSearchFilter.set(null);
+                  scheduleOnlineSearch("");
                 }}
                 style={{
                   width: 22,
@@ -242,7 +265,6 @@ export function SearchScreen() {
             </View>
           </If>
 
-          {/* Recent searches when idle (Screenshot 8) */}
           <If when={!hasFilter()}>
             <View style={{ gap: 10, marginTop: 4 }}>
               <Each of={searchHistory()} key={(term) => term}>
@@ -260,7 +282,11 @@ export function SearchScreen() {
                   >
                     <View
                       role="button"
-                      onPress={() => searchQuery.set(term())}
+                      onPress={() => {
+                        searchQuery.set(term());
+                        activeSearchFilter.set(null);
+                        performOnlineSearch(term());
+                      }}
                       style={{
                         flex: 1,
                         minWidth: 0,
@@ -316,67 +342,202 @@ export function SearchScreen() {
             </View>
           </If>
 
-          {/* Filtered search results */}
           <If when={hasFilter() && !isYoutubeLink()}>
-            <View style={{ gap: 6 }}>
-              <If
-                when={filteredTracks().length > 0}
-                else={
-                  <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
-                    No matching tracks found.
-                  </Text>
-                }
-              >
-                <Each of={filteredTracks()} key={(t) => t.id}>
-                  {(track) => (
-                    <View
-                      role="button"
-                      onPress={() => {
-                        addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
-                        playTrack(track().id);
-                      }}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 12,
-                        paddingVertical: 6,
-                        paddingHorizontal: 6,
-                        borderRadius: 10,
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
-                    >
-                      <AlbumArt
-                        track={track()}
-                        width={42}
-                        height={42}
-                        borderRadius={8}
-                        showWordmark={false}
-                      />
-                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <View style={{ gap: 10 }}>
+              {/* Online source filter pills */}
+              <If when={onlineResults().length > 0 || searchLoading()}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "full", label: "Full Audio" },
+                      { id: "catalog", label: "Previews" },
+                    ] as const
+                  ).map((pill) => {
+                    const active = () => searchMode() === pill.id;
+                    return (
+                      <View
+                        role="button"
+                        onPress={() => searchMode.set(pill.id)}
+                        style={{
+                          height: 24,
+                          paddingHorizontal: 10,
+                          borderRadius: 12,
+                          backgroundColor: active() ? "#ffffff" : "rgba(255,255,255,0.09)",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                      >
                         <Text
                           style={{
-                            color: "#ffffff",
-                            fontSize: 13.5,
+                            color: active() ? "#000000" : "rgba(255,255,255,0.75)",
+                            fontSize: 11,
                             fontWeight: "600",
-                            numberOfLines: 1,
                           }}
                         >
-                          {track().title}
-                        </Text>
-                        <Text
-                          style={{
-                            color: "rgba(255,255,255,0.55)",
-                            fontSize: 11.5,
-                            numberOfLines: 1,
-                          }}
-                        >
-                          {track().artist} · {track().album}
+                          {pill.label}
                         </Text>
                       </View>
-                    </View>
-                  )}
-                </Each>
+                    );
+                  })}
+                </View>
+              </If>
+
+              {/* Local library matches */}
+              <If when={filteredTracks().length > 0}>
+                <View style={{ gap: 4 }}>
+                  <Each of={filteredTracks()} key={(t) => `local-${t.id}`}>
+                    {(track) => (
+                      <View
+                        role="button"
+                        onPress={() => {
+                          addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
+                          playTrack(track().id);
+                        }}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 12,
+                          paddingVertical: 6,
+                          paddingHorizontal: 6,
+                          borderRadius: 10,
+                          cursor: "pointer",
+                        }}
+                        hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+                      >
+                        <AlbumArt
+                          track={track()}
+                          width={42}
+                          height={42}
+                          borderRadius={8}
+                          showWordmark={false}
+                        />
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <Text
+                            style={{
+                              color: "#ffffff",
+                              fontSize: 13.5,
+                              fontWeight: "600",
+                              numberOfLines: 1,
+                            }}
+                          >
+                            {track().title}
+                          </Text>
+                          <Text
+                            style={{
+                              color: "rgba(255,255,255,0.55)",
+                              fontSize: 11.5,
+                              numberOfLines: 1,
+                            }}
+                          >
+                            {track().artist} · {track().album}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </Each>
+                </View>
+              </If>
+
+              {/* Live online streaming results */}
+              <If when={searchLoading()}>
+                <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 4 }}>
+                  Searching…
+                </Text>
+              </If>
+
+              <If when={filteredOnline().length > 0}>
+                <View style={{ gap: 4 }}>
+                  <Text
+                    style={{
+                      color: "rgba(255,255,255,0.48)",
+                      fontSize: 11,
+                      fontWeight: "700",
+                      paddingHorizontal: 6,
+                      marginTop: 2,
+                    }}
+                  >
+                    ONLINE
+                  </Text>
+                  <Each of={filteredOnline()} key={(t) => `online-${t.id}`}>
+                    {(track) => (
+                      <View
+                        role="button"
+                        onPress={() => {
+                          addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
+                          playStreamTrack(track());
+                        }}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 12,
+                          paddingVertical: 6,
+                          paddingHorizontal: 6,
+                          borderRadius: 10,
+                          cursor: "pointer",
+                        }}
+                        hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+                      >
+                        <AlbumArt
+                          track={track()}
+                          width={42}
+                          height={42}
+                          borderRadius={8}
+                          showWordmark={false}
+                        />
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <Text
+                            style={{
+                              color: "#ffffff",
+                              fontSize: 13.5,
+                              fontWeight: "600",
+                              numberOfLines: 1,
+                            }}
+                          >
+                            {track().title}
+                          </Text>
+                          <Text
+                            style={{
+                              color: "rgba(255,255,255,0.55)",
+                              fontSize: 11.5,
+                              numberOfLines: 1,
+                            }}
+                          >
+                            {track().artist} · {formatTime(track().duration)}
+                          </Text>
+                        </View>
+                        <View
+                          style={{
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            backgroundColor: track().isPreview
+                              ? "rgba(255,255,255,0.10)"
+                              : "rgba(255,255,255,0.92)",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: track().isPreview ? "rgba(255,255,255,0.75)" : "#000000",
+                              fontSize: 9.5,
+                              fontWeight: "700",
+                            }}
+                          >
+                            {track().isPreview ? "30S" : "FULL"}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </Each>
+                </View>
+              </If>
+
+              <If when={!searchLoading() && filteredTracks().length === 0 && filteredOnline().length === 0}>
+                <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
+                  {searchError() ?? "No matching tracks found."}
+                </Text>
               </If>
             </View>
           </If>
