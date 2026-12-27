@@ -6,6 +6,7 @@ import {
   backendPlayerLoad,
   backendPlayerPause,
   backendPlayerSeek,
+  backendPlayerShutdown,
   backendPlayerState,
   backendPlayerStop,
   backendPlayerVolume,
@@ -629,20 +630,18 @@ export async function shareTrack(track: Track) {
 }
 
 export function stopBackendPlayback() {
-  if (usingBackendEngine) {
-    usingBackendEngine = false;
-    backendPlayerStop().catch(() => {});
-  }
+  usingBackendEngine = false;
+  backendPlayerStop().catch(() => {});
+  backendPlayerShutdown().catch(() => {});
 }
 
 export function cleanupPlaybackTimers() {
   stopSimTimer();
   stopEnginePoll();
   stopLyricClock();
-  if (usingBackendEngine) {
-    usingBackendEngine = false;
-    backendPlayerStop().catch(() => {});
-  }
+  usingBackendEngine = false;
+  backendPlayerStop().catch(() => {});
+  backendPlayerShutdown().catch(() => {});
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.pause();

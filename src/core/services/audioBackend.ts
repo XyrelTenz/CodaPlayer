@@ -1,11 +1,10 @@
 import { signal } from "nsh";
-import type { LyricLine, LyricsSource, LyricsSync, Track } from "../types/music";
-
-export const BACKEND_API_BASE = "http://127.0.0.1:41920";
+import { AudioEngine, MusicCatalog } from "coda-native";
+import type { Track } from "../types/music";
 
 export interface BackendHealth {
   ok: boolean;
-  engine: "native" | "proxy";
+  engine: "native" | "builtin" | "proxy";
   audio: boolean;
   ffmpeg: boolean;
   ffprobe: boolean;
@@ -30,45 +29,32 @@ export const backendHealth = signal<BackendHealth | null>(null);
 export const backendServerOnline = signal(false);
 
 let probePromise: Promise<boolean> | null = null;
-let lastFailedProbeAt = 0;
 
-async function reqJson<T>(
-  path: string,
-  init?: RequestInit,
-  timeoutMs = 1500,
-): Promise<T | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+function parseJson<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
   try {
-    const res = await fetch(`${BACKEND_API_BASE}${path}`, {
-      ...init,
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    return JSON.parse(raw) as T;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 export function probeBackendServer(force = false): Promise<boolean> {
   if (backendServerOnline() && !force) return Promise.resolve(true);
   if (probePromise && !force) return probePromise;
-  if (!force && lastFailedProbeAt > 0 && Date.now() - lastFailedProbeAt < 4000) {
-    return Promise.resolve(false);
-  }
   probePromise = (async () => {
-    const info = await reqJson<BackendHealth>("/api/health", undefined, 500);
-    probePromise = null;
-    if (info?.ok) {
-      lastFailedProbeAt = 0;
-      backendHealth.set(info);
-      backendServerOnline.set(true);
-      return true;
+    try {
+      const raw = await AudioEngine.health();
+      const info = parseJson<BackendHealth>(raw);
+      probePromise = null;
+      if (info?.ok) {
+        backendHealth.set(info);
+        backendServerOnline.set(true);
+        return true;
+      }
+    } catch {
+      probePromise = null;
     }
-    lastFailedProbeAt = Date.now();
     backendHealth.set(null);
     backendServerOnline.set(false);
     return false;
@@ -76,22 +62,20 @@ export function probeBackendServer(force = false): Promise<boolean> {
   return probePromise;
 }
 
-export function resetBackendProbe() {
-  probePromise = null;
-}
-
 export async function backendTrending(limit = 14): Promise<Track[] | null> {
-  if (!backendServerOnline()) return null;
-  return reqJson<Track[]>(`/api/trending?limit=${limit}`, undefined, 6000);
+  try {
+    return parseJson<Track[]>(await MusicCatalog.trending(limit));
+  } catch {
+    return null;
+  }
 }
 
 export async function backendSearch(query: string, limit = 14): Promise<Track[] | null> {
-  if (!backendServerOnline()) return null;
-  return reqJson<Track[]>(
-    `/api/search?q=${encodeURIComponent(query)}&limit=${limit}`,
-    undefined,
-    7000,
-  );
+  try {
+    return parseJson<Track[]>(await MusicCatalog.search(query, limit));
+  } catch {
+    return null;
+  }
 }
 
 export async function backendResolve(track: Track): Promise<{
@@ -103,92 +87,91 @@ export async function backendResolve(track: Track): Promise<{
   sourceLabel: string;
   duration?: number;
 } | null> {
-  if (!backendServerOnline()) return null;
-  const qs = new URLSearchParams({
-    title: track.title,
-    artist: track.artist,
-  });
-  if (track.source) qs.set("source", track.source);
-  if (track.sourceId) qs.set("sourceId", track.sourceId);
-  return reqJson(`/api/resolve?${qs.toString()}`, undefined, 10000);
-}
-
-export async function backendLyrics(track: Track): Promise<{
-  lines: LyricLine[];
-  sync: LyricsSync;
-  source: LyricsSource;
-} | null> {
-  if (!backendServerOnline()) return null;
-  const qs = new URLSearchParams({
-    title: track.title,
-    artist: track.artist,
-    duration: String(Math.round(track.duration)),
-  });
-  if (track.source === "youtube" && track.sourceId) {
-    qs.set("videoId", track.sourceId);
+  try {
+    const raw = await MusicCatalog.resolve(
+      track.source ?? null,
+      track.sourceId ?? null,
+      track.title,
+      track.artist,
+    );
+    return parseJson(raw);
+  } catch {
+    return null;
   }
-  return reqJson(`/api/lyrics?${qs.toString()}`, undefined, 9000);
 }
 
-export function backendPlayerLoad(
+export async function backendPlayerLoad(
   url: string,
   startAt = 0,
   volume = 0.82,
   userAgent?: string,
 ): Promise<BackendPlayerState | null> {
-  return reqJson<BackendPlayerState>(
-    "/api/player/load",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        userAgent ? { url, startAt, volume, userAgent } : { url, startAt, volume },
-      ),
-    },
-    8000,
-  );
+  try {
+    const raw = await AudioEngine.load(url, startAt, volume, userAgent ?? null);
+    return parseJson<BackendPlayerState>(raw);
+  } catch {
+    return null;
+  }
 }
 
-export function backendPlayerPause(paused: boolean): Promise<BackendPlayerState | null> {
-  return reqJson<BackendPlayerState>("/api/player/pause", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ paused }),
-  });
+export async function backendPlayerPause(paused: boolean): Promise<BackendPlayerState | null> {
+  try {
+    return parseJson<BackendPlayerState>(await AudioEngine.setPaused(paused));
+  } catch {
+    return null;
+  }
 }
 
-export function backendPlayerStop(): Promise<BackendPlayerState | null> {
-  return reqJson<BackendPlayerState>("/api/player/stop", { method: "POST" }, 500);
+export async function backendPlayerStop(): Promise<BackendPlayerState | null> {
+  try {
+    return parseJson<BackendPlayerState>(await AudioEngine.stop());
+  } catch {
+    return null;
+  }
 }
 
-export function backendPlayerSeek(seconds: number): Promise<BackendPlayerState | null> {
-  return reqJson<BackendPlayerState>("/api/player/seek", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ seconds }),
-  });
+export async function backendPlayerShutdown(): Promise<void> {
+  try {
+    await AudioEngine.shutdown();
+  } catch {
+    // ignore
+  }
 }
 
-export function backendPlayerVolume(volume: number): Promise<BackendPlayerState | null> {
-  return reqJson<BackendPlayerState>("/api/player/volume", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ volume }),
-  });
+export async function backendPlayerSeek(seconds: number): Promise<BackendPlayerState | null> {
+  try {
+    return parseJson<BackendPlayerState>(await AudioEngine.seek(seconds));
+  } catch {
+    return null;
+  }
 }
 
-export function backendPlayerEq(
+export async function backendPlayerVolume(volume: number): Promise<BackendPlayerState | null> {
+  try {
+    return parseJson<BackendPlayerState>(await AudioEngine.setVolume(volume));
+  } catch {
+    return null;
+  }
+}
+
+export async function backendPlayerEq(
   bands: number[],
   normalize: boolean,
 ): Promise<BackendPlayerState | null> {
-  if (!backendServerOnline() || !backendHealth()?.audio) return Promise.resolve(null);
-  return reqJson<BackendPlayerState>("/api/player/eq", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ bands, normalize }),
-  });
+  if (!backendServerOnline() || !backendHealth()?.audio) return null;
+  try {
+    return parseJson<BackendPlayerState>(
+      await AudioEngine.setEq(JSON.stringify(bands), normalize),
+    );
+  } catch {
+    return null;
+  }
 }
 
-export function backendPlayerState(): Promise<BackendPlayerState | null> {
-  return reqJson<BackendPlayerState>("/api/player/state", undefined, 1200);
+export async function backendPlayerState(): Promise<BackendPlayerState | null> {
+  try {
+    return parseJson<BackendPlayerState>(await AudioEngine.state());
+  } catch {
+    return null;
+  }
 }
