@@ -48,10 +48,3 @@ CodaPlayer works without these, but they unlock native playback and fallbacks:
 ## Disclaimer
 
 CodaPlayer is an unofficial personal/educational project with no warranty. It does not host, store, or distribute music — everything is fetched from third-party services when you play or search, and those services can change or stop working at any time. Support the artists you listen to.
-
-## Credits
-
-Thanks to the open APIs and projects CodaPlayer talks to and builds on:
-- **Lyrics:** LyricsPlus, lrc.red, BetterLyrics / Unison, Boidu Lyrics API, LRCLIB
-- **Catalog:** YouTube Music (InnerTube), Audius, iTunes Search API
-- **Stack:** NSH, Rust, Tokio, reqwest, serde, mpv
