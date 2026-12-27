@@ -1,0 +1,16 @@
+[package]
+name = "codaplayer-server"
+version = "0.1.0"
+edition = "2024"
+description = "Local high-accuracy music streaming, lyrics, and mpv EQ backend for CodaPlayer"
+
+[dependencies]
+axum = "0.8.9"
+bytes = "1.12.2"
+futures-util = "0.3.34"
+reqwest = { version = "0.12.28", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "process", "io-util", "sync", "time", "fs", "signal"] }
+tower-http = { version = "0.6.11", features = ["cors"] }
+url = "2.5.9"
