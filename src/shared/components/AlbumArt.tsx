@@ -406,8 +406,18 @@ function drawVariant(
   }
 }
 
+function upgradeArtworkUrl(url: string, large: boolean): string {
+  if (!large) return url;
+  if (url.includes("googleusercontent.com") || url.includes("yt3.ggpht.com")) {
+    const idx = url.lastIndexOf("=");
+    if (idx > 0) return `${url.slice(0, idx)}=w1200-h1200-l90-rj`;
+  }
+  return url;
+}
+
 export function AlbumArt(props: AlbumArtProps) {
   const radius = props.borderRadius ?? 12;
+  const isLarge = Boolean(props.flexFill || props.heroMode || (props.width ?? 0) >= 320);
   return (
     <View
       style={[
@@ -443,7 +453,12 @@ export function AlbumArt(props: AlbumArtProps) {
           />
         }
       >
-        {(url) => <Image src={url()} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+        {(url) => (
+          <Image
+            src={upgradeArtworkUrl(url(), isLarge)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        )}
       </If>
     </View>
   );

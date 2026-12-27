@@ -1,8 +1,10 @@
 import {
+  Animated,
+  Easing,
   Scroll,
   Text,
   View,
-  cleanup,
+  computed,
   createAnimatedValue,
   effect,
   reduceMotion,
@@ -19,13 +21,15 @@ import {
   createPresence,
 } from "../../core/motion";
 import {
+  activeMatugen,
+  audioStatus,
   currentTime,
   currentTrack,
   cycleRepeatMode,
   duration,
   isLiked,
   isPlaying,
-  miniPlayerRect,
+  lyricTime,
   moreMenuOpen,
   muted,
   nowPlayingOpen,
@@ -50,65 +54,134 @@ import { formatTime } from "../../core/utils/format";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
 import { MoreActionsMenu } from "./MoreActionsMenu";
+import { FlowerGraphic } from "./NowPlayingMorphOverlay";
 
-type MorphStage = "pill" | "circle-pill" | "open";
+const FLOWER_SIZE = 168;
+const BLOOM_EXPAND_EASE = Easing.bezier(0.32, 0, 0.2, 1);
+const SPIN_EASE = Easing.bezier(0.24, 0.62, 0.34, 1);
 
-// True stadium-pill inset() shapes — straight top/bottom edges, perfect semicircular caps.
-// Never distorts into an oval pancake.
-function computeMorphClip(
-  stage: MorphStage,
-  winW: number,
-  winH: number,
-  rect: { x: number; y: number; width: number; height: number } | null,
-): string {
-  const safeW = Math.max(320, Math.round(winW || 1280));
-  const safeH = Math.max(320, Math.round(winH || 760));
+const INTERLUDE_SECS = 4.0;
+const HANDS_OFF_MS = 3500;
 
-  if (stage === "open") return "inset(0px 0px 0px 0px round 0px)";
+type ScrollHandle = {
+  scrollTo(options: { x?: number; y?: number; animated?: boolean }): void;
+};
 
-  if (stage === "circle-pill") {
-    const capH = Math.round(Math.min(safeH * 0.5, 380));
-    const capW = Math.round(
-      Math.min(safeW * 0.88, Math.max(Math.min(460, safeW * 0.88), safeW * 0.56)),
-    );
-    const isBottomOrigin = rect ? rect.y > safeH * 0.5 : false;
-    const dropOffset = Math.round(Math.min(132, Math.max(84, safeH * 0.16)));
-    const top = isBottomOrigin
-      ? Math.max(24, safeH - capH - Math.round(Math.min(120, Math.max(84, safeH * 0.14))))
-      : Math.min(dropOffset, Math.max(24, safeH - capH - 24));
-    const bottom = Math.max(0, safeH - top - capH);
-    const side = Math.max(0, Math.round((safeW - capW) / 2));
-    const radius = Math.round(Math.min(capW, capH) / 2);
-    return `inset(${top}px ${side}px ${bottom}px ${side}px round ${radius}px)`;
-  }
-
-  const pillW = rect ? Math.round(rect.width) : 416;
-  const pillH = rect ? Math.round(rect.height) : 44;
-  const pillY = rect ? Math.round(rect.y) : 12;
-  const pillX = rect ? Math.round(rect.x) : Math.round((safeW - pillW) / 2);
-  const right = Math.max(0, safeW - (pillX + pillW));
-  const bottom = Math.max(0, safeH - (pillY + pillH));
-  return `inset(${pillY}px ${right}px ${bottom}px ${pillX}px round ${Math.round(pillH / 2)}px)`;
+function InterludeDots(props: { progress: number; stacked: boolean }) {
+  const dotSize = props.stacked ? 8.5 : 11;
+  const p = () => Math.max(0, Math.min(1, props.progress));
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: props.stacked ? 7 : 10,
+        paddingVertical: 6,
+      }}
+    >
+      {[0, 1, 2].map((i) => {
+        const lit = () => {
+          const v = p() * 3 - i;
+          return Math.max(0, Math.min(1, v));
+        };
+        return (
+          <View
+            style={{
+              width: dotSize,
+              height: dotSize,
+              borderRadius: dotSize / 2,
+              backgroundColor: "#f4f2f7",
+              opacity: 0.30 + lit() * 0.62,
+              transform: [{ scale: 0.94 + lit() * 0.12 }],
+              transitionProperty: "opacity, transform",
+              transitionDuration: "180ms",
+            }}
+          />
+        );
+      })}
+    </View>
+  );
 }
 
-// High-velocity end -> high-velocity start eliminates the dead stop between Beat 1 & Beat 2
-const BEAT1_ACCEL = "cubic-bezier(0.36, 0, 0.82, 0.78)" as const;
-const BEAT2_SETTLE = "cubic-bezier(0.18, 0.92, 0.26, 1)" as const;
-
-function LyricsPane(props: { stacked: boolean }) {
+function LyricsPane(props: { stacked: boolean; winW: number; winH: number }) {
   const track = () => currentTrack();
   const lines = () => (settings().moduleLyrics ? track().lyrics ?? [] : []);
+  const isSynced = () => lines().some((l) => l.time >= 0);
 
-  const activeIdx = () => {
+  const baseFs = () =>
+    props.stacked ? 26 : Math.round(Math.min(54, Math.max(30, props.winW * 0.0305)));
+  const topPad = () => (props.stacked ? 30 : Math.round(props.winH * 0.24));
+  const lineGap = () => (props.stacked ? 22 : Math.round(baseFs() * 0.72));
+
+  let scrollEl: ScrollHandle | null = null;
+  const lineYs = new Map<number, number>();
+  let viewportH = props.winH || 680;
+  let manualScrollUntil = 0;
+  let lastTrackId = track().id;
+  let lastAutoIdx = -1;
+
+  const activeIdx = computed(() => {
+    if (!isSynced()) return -1;
     const list = lines();
     if (list.length === 0) return -1;
-    const t = currentTime();
+    const t = lyricTime();
+    if (t < list[0].time) return -1;
     let idx = 0;
     for (let i = 0; i < list.length; i++) {
       if (t >= list[i].time) idx = i;
     }
     return idx;
+  });
+
+  const introInfo = () => {
+    if (!isSynced() || activeIdx() >= 0) return null;
+    const list = lines();
+    if (list.length === 0) return null;
+    const firstTime = list[0].time;
+    const t = lyricTime();
+    if (t >= firstTime) return null;
+    const prog = firstTime > 0 ? t / firstTime : 0;
+    return { progress: prog };
   };
+
+  const interludeBefore = (idx: number) => {
+    const ai = activeIdx();
+    if (!isSynced() || idx <= 0 || idx !== ai + 1) return null;
+    const list = lines();
+    const prev = list[idx - 1];
+    const cur = list[idx];
+    if (!prev || !cur || prev.time < 0 || cur.time < 0) return null;
+    const prevEnd =
+      prev.end ??
+      (prev.words && prev.words.length > 0
+        ? prev.words[prev.words.length - 1].end
+        : prev.time + 2.5);
+    const gap = cur.time - prevEnd;
+    if (gap < INTERLUDE_SECS) return null;
+    const t = lyricTime();
+    if (t < prevEnd || t >= cur.time) return null;
+    return { progress: (t - prevEnd) / gap };
+  };
+
+  effect(() => {
+    const id = track().id;
+    const ai = activeIdx();
+    if (id !== lastTrackId) {
+      lastTrackId = id;
+      lineYs.clear();
+      manualScrollUntil = 0;
+      lastAutoIdx = -1;
+      scrollEl?.scrollTo({ y: 0, animated: false });
+      return;
+    }
+    if (!isSynced() || ai < 0 || ai === lastAutoIdx) return;
+    if (Date.now() < manualScrollUntil) return;
+    const y = lineYs.get(ai);
+    if (y === undefined || !scrollEl) return;
+    lastAutoIdx = ai;
+    const target = Math.max(0, y - viewportH * 0.30);
+    scrollEl.scrollTo({ y: target, animated: true });
+  });
 
   return (
     <If
@@ -120,17 +193,17 @@ function LyricsPane(props: { stacked: boolean }) {
             flex: 1,
             alignItems: "center",
             justifyContent: props.stacked ? "center" : "flex-start",
-            paddingTop: props.stacked ? 12 : 138,
+            paddingTop: props.stacked ? 12 : Math.round(props.winH * 0.32),
             paddingHorizontal: 24,
           }}
         >
           <Text
             style={{
-              color: "rgba(255,255,255,0.72)",
-              fontSize: props.stacked ? 20 : 28,
+              color: "rgba(255,255,255,0.68)",
+              fontSize: props.stacked ? 20 : 30,
               fontWeight: "600",
               textAlign: "center",
-              letterSpacing: -0.4,
+              letterSpacing: -0.5,
             }}
           >
             Pick a song to see its lyrics here.
@@ -138,68 +211,203 @@ function LyricsPane(props: { stacked: boolean }) {
         </View>
       }
     >
-      <Scroll
-        testID="lyrics-list"
-        style={{ flex: 1 }}
-        contentStyle={{ paddingTop: props.stacked ? 12 : 96, paddingBottom: 36, paddingRight: 16, gap: 18 }}
+      <View
+        style={{ flex: 1, position: "relative" }}
+        onLayout={(e) => {
+          if (e.bounds.size.height > 40) viewportH = e.bounds.size.height;
+        }}
       >
-        <Each of={lines()} key={(l) => `${l.time}-${l.text}`}>
-          {(line, idx) => {
-            const active = () => idx() === activeIdx();
-            const past = () => idx() < activeIdx();
-            return (
-              <View
-                role="button"
-                onPress={() => seekTo(line().time)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "baseline",
-                  gap: 12,
-                  cursor: "pointer",
-                  transform: [{ translateX: active() ? 6 : 0 }],
-                  transitionProperty: "transform",
-                  transitionDuration: "220ms",
-                }}
-              >
-                <If when={settings().showTimestamps}>
-                  <Text
+        <Scroll
+          ref={(el) => {
+            scrollEl = el;
+          }}
+          testID="lyrics-list"
+          scrollbar={false}
+          onScrollDragStart={() => {
+            manualScrollUntil = Date.now() + HANDS_OFF_MS;
+          }}
+          style={{ flex: 1 }}
+          contentStyle={{
+            paddingTop: topPad(),
+            paddingBottom: props.stacked ? 160 : Math.round(props.winH * 0.45),
+            paddingRight: props.stacked ? 8 : 34,
+            gap: lineGap(),
+          }}
+        >
+          {/* Only show a quiet note when lyrics are completely unsynced */}
+          <If when={!isSynced() && Boolean(track().lyricsSource)}>
+            <Text
+              style={{
+                color: "rgba(255,255,255,0.44)",
+                fontSize: 11,
+                fontWeight: "600",
+                letterSpacing: 0.7,
+              }}
+            >
+              PLAIN LYRICS · UNSYNCED
+            </Text>
+          </If>
+
+          <If when={Boolean(introInfo())}>
+            <InterludeDots progress={introInfo()?.progress ?? 0} stacked={props.stacked} />
+          </If>
+
+          <Each of={lines()} key={(l) => `${l.time}-${l.isBacking ? "b" : "m"}-${l.text}`}>
+            {(line, idx) => {
+              const active = () => isSynced() && idx() === activeIdx();
+              const past = () => isSynced() && activeIdx() >= 0 && idx() < activeIdx();
+              const backing = () => Boolean(line().isBacking);
+              const dist = () => {
+                if (!isSynced()) return 0;
+                const ai = activeIdx() < 0 ? 0 : activeIdx();
+                return Math.abs(idx() - ai);
+              };
+              // Depth-of-field blur capped cleanly for silky 60fps GPUI rendering
+              const blurValue = () => {
+                if (!isSynced()) return "none";
+                const d = dist();
+                if (d === 0) return "none";
+                if (d === 1) return "blur(2px)";
+                if (d === 2) return "blur(4.2px)";
+                return "blur(6px)";
+              };
+              const lineOpacity = () => {
+                if (!isSynced()) return 0.88;
+                if (active()) return backing() ? 0.84 : 0.96;
+                if (past()) return dist() === 1 ? 0.42 : 0.22;
+                const d = dist();
+                if (d === 1) return backing() ? 0.46 : 0.62;
+                if (d === 2) return 0.38;
+                return 0.22;
+              };
+              const mainFontSize = () => {
+                const fs = baseFs();
+                if (backing()) return Math.round(fs * 0.66);
+                if (active()) return fs;
+                return Math.round(fs * 0.94);
+              };
+              const mainLineHeight = () => Math.round(mainFontSize() * 1.16);
+              const hasWords = () => Boolean(line().words && line().words!.length > 0);
+              const gapDots = () => interludeBefore(idx());
+              const wordGap = () => Math.round(mainFontSize() * 0.22);
+
+              return (
+                <View
+                  onLayout={(e) => {
+                    lineYs.set(idx(), e.bounds.origin.y);
+                  }}
+                  style={{ gap: 12, marginTop: backing() ? -Math.round(lineGap() * 0.45) : 0 }}
+                >
+                  <If when={Boolean(gapDots())}>
+                    <InterludeDots progress={gapDots()?.progress ?? 0} stacked={props.stacked} />
+                  </If>
+                  <View
+                    role="button"
+                    onPress={() => {
+                      if (line().time >= 0) {
+                        manualScrollUntil = 0;
+                        lastAutoIdx = -1;
+                        seekTo(line().time);
+                      }
+                    }}
                     style={{
-                      color: active()
-                        ? "rgba(255,255,255,0.72)"
-                        : "rgba(255,255,255,0.28)",
-                      fontSize: 11,
-                      width: 34,
-                      fontVariant: ["tabular-nums"],
+                      flexDirection: "row",
+                      alignItems: "baseline",
+                      gap: 14,
+                      cursor: line().time >= 0 ? "pointer" : "default",
+                      opacity: lineOpacity(),
+                      filter: blurValue(),
+                      transform: [{ translateX: active() ? 2 : 0 }],
+                      transitionProperty: "opacity, transform",
+                      transitionDuration: "180ms",
                     }}
                   >
-                    {formatTime(line().time)}
-                  </Text>
-                </If>
-                <Text
-                  style={{
-                    flex: 1,
-                    color: active()
-                      ? "#ffffff"
-                      : past()
-                        ? "rgba(255,255,255,0.52)"
-                        : "rgba(255,255,255,0.34)",
-                    fontSize: active() ? (props.stacked ? 21 : 26) : props.stacked ? 17 : 20,
-                    fontWeight: active() ? "700" : "500",
-                    lineHeight: active() ? 33 : 27,
-                    letterSpacing: -0.3,
-                    textShadow:
-                      active() && settings().lyricsBloom
-                        ? "0 0 22px rgba(255,255,255,0.42)"
-                        : "none",
-                  }}
-                >
-                  {line().text}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
-      </Scroll>
+                    <If when={settings().showTimestamps && line().time >= 0}>
+                      <Text
+                        style={{
+                          color: active()
+                            ? "rgba(255,255,255,0.68)"
+                            : "rgba(255,255,255,0.34)",
+                          fontSize: 10.5,
+                          width: 32,
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {formatTime(line().time)}
+                      </Text>
+                    </If>
+                    <If
+                      when={active() && hasWords()}
+                      else={
+                        <Text
+                          style={{
+                            flex: 1,
+                            color: active() ? "#f4f2f7" : "rgba(244,242,247,0.92)",
+                            fontSize: mainFontSize(),
+                            fontWeight: backing() ? "600" : isSynced() ? "700" : "500",
+                            lineHeight: mainLineHeight(),
+                            letterSpacing: backing() ? -0.4 : active() ? -1.1 : -0.95,
+                            textShadow: "none",
+                          }}
+                        >
+                          {line().text}
+                        </Text>
+                      }
+                    >
+                      <View
+                        style={{
+                          flex: 1,
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          alignItems: "baseline",
+                        }}
+                      >
+                        <Each
+                          of={line().words ?? []}
+                          key={(w, wi) => `${wi}-${w.start}-${w.text}`}
+                        >
+                          {(word) => {
+                            const progress = () => {
+                              const w = word();
+                              const t = lyricTime();
+                              if (t <= w.start) return 0;
+                              if (t >= w.end) return 1;
+                              return (t - w.start) / Math.max(0.05, w.end - w.start);
+                            };
+                            const singing = () => {
+                              const p = progress();
+                              return p > 0 && p < 1;
+                            };
+                            return (
+                              <Text
+                                style={{
+                                  color: "#f8f6fb",
+                                  opacity: 0.4 + progress() * 0.6,
+                                  fontSize: mainFontSize(),
+                                  fontWeight: backing() ? "600" : "700",
+                                  lineHeight: mainLineHeight(),
+                                  letterSpacing: backing() ? -0.4 : -1.1,
+                                  marginRight: word().spaceAfter ? wordGap() : 0,
+                                  textShadow:
+                                    settings().lyricsBloom && singing()
+                                      ? `0 0 18px ${activeMatugen().lyricGlow}`
+                                      : "none",
+                                }}
+                              >
+                                {word().text}
+                              </Text>
+                            );
+                          }}
+                        </Each>
+                      </View>
+                    </If>
+                  </View>
+                </View>
+              );
+            }}
+          </Each>
+        </Scroll>
+      </View>
     </If>
   );
 }
@@ -217,7 +425,6 @@ function QueuePane(props: { stacked: boolean }) {
         gap: 14,
       }}
     >
-      {/* Now playing glass card (Screenshot 4) */}
       <View style={{ gap: 8 }}>
         <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
           Now playing
@@ -362,101 +569,137 @@ export function NowPlayingSheet() {
   const winH = () => windowSize().height || 760;
   const isStacked = () => winW() < 820;
 
-  // Velocity-matched true stadium-pill clipPath morph.
-  // Artwork + ambient backdrop live INSIDE the pill from frame 1 (never an empty blob).
-  // Beat 1 accelerates downward into the dropped stadium-pill; Beat 2 catches that
-  // exact momentum and glides seamlessly edge-to-edge with zero stop.
+  // Unified Matugen choreography:
+  // 1) FloatingPlayerPill ITSELF transforms into the Matugen teardrop & glides to center (0 -> 420ms).
+  // 2) At center it blooms into the matching Material flower and rotates a full crisp turn (390 -> 960ms).
+  // 3) AFTER rotating, the flower swells big past every edge and unveils Now Playing (960 -> 1340ms).
   const mounted = signal(false);
-  const morphStage = signal<MorphStage>("pill");
-  const morphDuration = signal(150);
-  const morphEasing = signal<
-    "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out" | `cubic-bezier(${string})`
-  >(BEAT1_ACCEL);
-  const uiAnim = createAnimatedValue(0);
+  const viewOpacity = createAnimatedValue(0);
+  const scrimOpacity = createAnimatedValue(0);
+  const flowerScale = createAnimatedValue(0.2);
+  const flowerRotate = createAnimatedValue(0);
+  const flowerOpacity = createAnimatedValue(0);
+  const sheetOpacity = createAnimatedValue(0);
+  const sheetScale = createAnimatedValue(0.95);
 
   let runId = 0;
-  const timers: number[] = [];
-  const clearTimers = () => {
-    while (timers.length > 0) {
-      const id = timers.pop();
-      if (id !== undefined) clearTimeout(id);
-    }
-  };
-  cleanup(clearTimers);
+  let activeAnim: { stop(): void } | null = null;
+  let lastOpen = nowPlayingOpen();
 
-  const schedule = (fn: () => void, ms: number, expected: number) => {
-    timers.push(
-      setTimeout(() => {
-        if (expected === runId) fn();
-      }, ms),
-    );
+  const stopAll = () => {
+    if (activeAnim) {
+      activeAnim.stop();
+      activeAnim = null;
+    }
   };
 
   effect(() => {
     const open = nowPlayingOpen();
-    clearTimers();
+    if (open === lastOpen) return;
+    lastOpen = open;
     const myRun = ++runId;
+    stopAll();
 
     if (open) {
+      mounted.set(true);
       if (reduceMotion()) {
-        mounted.set(true);
-        morphStage.set("open");
-        morphDuration.set(0);
-        uiAnim.set(1);
+        viewOpacity.set(1);
+        scrimOpacity.set(0);
+        flowerOpacity.set(0);
+        sheetOpacity.set(1);
+        sheetScale.set(1);
         return;
       }
 
-      const wasMounted = mounted();
-      mounted.set(true);
-      if (!wasMounted) {
-        morphDuration.set(0);
-        morphStage.set("pill");
-        uiAnim.set(0);
-      }
+      viewOpacity.set(1);
+      scrimOpacity.set(0);
+      flowerScale.set(0.32);
+      flowerRotate.set(0);
+      flowerOpacity.set(0);
+      sheetOpacity.set(0);
+      sheetScale.set(1.04);
 
-      // Beat 1 (16 -> 166ms): drop down & bloom smoothly while accelerating
-      schedule(() => {
-        morphEasing.set(BEAT1_ACCEL);
-        morphDuration.set(150);
-        morphStage.set("circle-pill");
-      }, 16, myRun);
+      const maxDim = Math.max(winW(), winH());
+      const bloomScale = Math.ceil((maxDim / FLOWER_SIZE) * 1.48);
 
-      // Reveal inner controls/lyrics once the pill opens up wide
-      schedule(() => {
-        uiAnim.timing(1, { duration: 280, easing: EASE_OUT_EXPO });
-      }, 120, myRun);
+      const anim = Animated.parallel([
+        // Soft OLED scrim dims behind the transforming pill-teardrop
+        Animated.timing(scrimOpacity, { toValue: 0.92, duration: 300, easing: EASE_OUT_EXPO }),
 
-      // Beat 2 (166 -> 486ms): catch Beat 1's outward velocity seamlessly to fullscreen
-      schedule(() => {
-        morphEasing.set(BEAT2_SETTLE);
-        morphDuration.set(320);
-        morphStage.set("open");
-      }, 166, myRun);
+        // Phase 2 (435 -> 1015ms): Material flower pops in at center and completes a full clean spin.
+        // Stays SOLID opacity: 1 all the way through expansion — never fades out before the player!
+        Animated.sequence([
+          Animated.delay(435),
+          Animated.timing(flowerOpacity, { toValue: 1, duration: 85, easing: EASE_OUT_EXPO }),
+        ]),
+        Animated.sequence([
+          Animated.delay(435),
+          Animated.spring(flowerScale, {
+            toValue: 1,
+            stiffness: 270,
+            damping: 20,
+            mass: 0.88,
+          }),
+          // Phase 3 (1015 -> 1395ms): AFTER rotating, the flower grows big until it fills the entire screen
+          Animated.delay(335),
+          Animated.timing(flowerScale, {
+            toValue: bloomScale,
+            duration: 380,
+            easing: BLOOM_EXPAND_EASE,
+          }),
+        ]),
+        // Dedicated full rotation while centered at scale 1, with gentle follow-through as it swells
+        Animated.sequence([
+          Animated.delay(435),
+          Animated.timing(flowerRotate, { toValue: 1, duration: 580, easing: SPIN_EASE }),
+          Animated.timing(flowerRotate, { toValue: 1.18, duration: 380, easing: EASE_OUT_EXPO }),
+        ]),
+
+        // Phase 4 (1190 -> 1470ms): Once the solid flower floods the viewport, transform its surface
+        // directly into the real Now Playing screen (no fade-to-black gap, subtle settle from 1.04 -> 1).
+        Animated.sequence([
+          Animated.delay(1190),
+          Animated.parallel([
+            Animated.timing(sheetOpacity, { toValue: 1, duration: 280, easing: EASE_OUT_EXPO }),
+            Animated.timing(sheetScale, { toValue: 1, duration: 320, easing: EASE_OUT_EXPO }),
+          ]),
+        ]),
+      ]);
+      activeAnim = anim;
+      anim.start(({ finished }) => {
+        if (finished && myRun === runId && nowPlayingOpen()) {
+          activeAnim = null;
+          scrimOpacity.set(0);
+          flowerOpacity.set(0);
+        }
+      });
       return;
     }
 
     if (!mounted()) return;
     if (reduceMotion()) {
-      morphStage.set("pill");
-      uiAnim.set(0);
+      viewOpacity.set(0);
+      sheetOpacity.set(0);
       mounted.set(false);
       return;
     }
 
-    uiAnim.timing(0, { duration: 120, easing: EASE_IN_EXIT });
-    morphEasing.set(BEAT1_ACCEL);
-    morphDuration.set(150);
-    morphStage.set("circle-pill");
+    // Clean close: gentle fade/settle straight back to the app (no flower or teardrop replay)
+    scrimOpacity.set(0);
+    flowerOpacity.set(0);
 
-    schedule(() => {
-      morphEasing.set(BEAT2_SETTLE);
-      morphDuration.set(220);
-      morphStage.set("pill");
-    }, 150, myRun);
-
-    schedule(() => {
-      if (!nowPlayingOpen()) mounted.set(false);
-    }, 375, myRun);
+    const closeAnim = Animated.parallel([
+      Animated.timing(sheetOpacity, { toValue: 0, duration: 180, easing: EASE_IN_EXIT }),
+      Animated.timing(sheetScale, { toValue: 0.97, duration: 190, easing: EASE_IN_EXIT }),
+      Animated.timing(viewOpacity, { toValue: 0, duration: 200, easing: EASE_IN_EXIT }),
+    ]);
+    activeAnim = closeAnim;
+    closeAnim.start(({ finished }) => {
+      if (finished && myRun === runId && !nowPlayingOpen()) {
+        activeAnim = null;
+        mounted.set(false);
+      }
+    });
   });
 
   const panelAnim = createKeyedEntrance(nowPlayingPanel, 200);
@@ -474,12 +717,28 @@ export function NowPlayingSheet() {
   const ambientBg = () => {
     const [c1, c2, c3] = track().accentColors;
     if (!settings().ambientBackdrop) return "#121318";
-    return `radial-gradient(ellipse at 28% 12%, ${c1}99 0%, ${c3}cc 38%, ${c2} 76%, #181c26 100%)`;
+    return `radial-gradient(ellipse at 28% 12%, ${c1}99 0%, ${c3}cc 38%, ${c2} 76%, ${activeMatugen().surfaceTint} 100%)`;
   };
 
   const shellTint = () => {
     if (!settings().ambientBackdrop) return "#14151a";
-    return track().accentColors[2];
+    return activeMatugen().surfaceTint;
+  };
+
+  const flowerFrame = () => ({
+    left: Math.round((winW() - FLOWER_SIZE) / 2),
+    top: Math.round((winH() - FLOWER_SIZE) / 2),
+  });
+
+  const statusBadge = () => {
+    const s = audioStatus();
+    if (s === "resolving") return "CONNECTING…";
+    if (s === "buffering") return "BUFFERING…";
+    if (s === "preview-clock") return "PREVIEW";
+    const t = track();
+    if (t.isLocal) return "LOCAL";
+    if (t.isPreview) return "30S PREVIEW";
+    return null;
   };
 
   return (
@@ -498,74 +757,11 @@ export function NowPlayingSheet() {
           left: 0,
           zIndex: 55,
           overflow: "hidden",
-          backgroundImage: ambientBg(),
-          backgroundColor: shellTint(),
           pointerEvents: nowPlayingOpen() ? "auto" : "none",
-          clipPath: computeMorphClip(morphStage(), winW(), winH(), miniPlayerRect()),
-          transitionProperty: "clip-path",
-          transitionDuration: morphDuration(),
-          transitionTimingFunction: morphEasing(),
+          opacity: viewOpacity,
         }}
       >
-        {/* Subtle liquid-glass top rim gleam inside the pill */}
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 80,
-            backgroundImage:
-              "linear-gradient(to bottom, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0) 100%)",
-            pointerEvents: "none",
-            zIndex: 60,
-          }}
-        />
-
-        {/* Soft-feathered full-bleed artwork stays visible right inside the expanding pill from frame 1 */}
-        <If when={!isStacked()}>
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              bottom: 0,
-              width: "52%",
-              overflow: "hidden",
-              pointerEvents: "none",
-            }}
-          >
-            <AlbumArt
-              track={track()}
-              flexFill
-              borderRadius={0}
-              showWordmark={true}
-            />
-            <View
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                width: "46%",
-                backgroundImage: `linear-gradient(to right, rgba(24,28,38,0) 0%, ${shellTint()}b8 58%, ${shellTint()} 100%)`,
-              }}
-            />
-            <View
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: "42%",
-                backgroundImage:
-                  "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(20,24,32,0.58) 55%, rgba(20,24,32,0.84) 100%)",
-              }}
-            />
-          </View>
-        </If>
-
-        {/* Inner controls, metadata & lyrics/queue glide in softly as the pill opens wide */}
+        {/* Soft OLED dark scrim behind the falling teardrop and rotating flower */}
         <View
           style={{
             position: "absolute",
@@ -573,18 +769,149 @@ export function NowPlayingSheet() {
             right: 0,
             bottom: 0,
             left: 0,
-            opacity: uiAnim,
-            transform: [
-              {
-                translateY: uiAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [14, 0],
-                }),
-              },
-            ],
+            backgroundColor: "#08080b",
+            opacity: scrimOpacity,
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* Actual Now Playing stage blooms directly over the full-screen flower (zIndex 72 > flower 71) */}
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            zIndex: 72,
+            backgroundColor: shellTint(),
+            overflow: "hidden",
+            opacity: sheetOpacity,
+            transform: [{ scale: sheetScale }],
           }}
         >
-            {/* Top-left Close + Expand white circle (Screenshots 3 & 4) */}
+          {/* Seamless full-bleed blurred artwork atmosphere (zero vertical seam!) */}
+          <If when={settings().ambientBackdrop}>
+            <View
+              style={{
+                position: "absolute",
+                top: -72,
+                right: -72,
+                bottom: -72,
+                left: -72,
+                filter: "blur(68px) saturate(1.22) brightness(0.72)",
+                transform: [{ scale: 1.06 }],
+                pointerEvents: "none",
+              }}
+            >
+              <AlbumArt
+                track={track()}
+                flexFill
+                borderRadius={0}
+                showWordmark={false}
+              />
+            </View>
+          </If>
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundImage: ambientBg(),
+              opacity: settings().ambientBackdrop ? 0.34 : 1,
+              pointerEvents: "none",
+            }}
+          />
+
+          {/* Soft-feathered crisp left artwork + matched bridge gradient into blurred right side */}
+          <If when={!isStacked()}>
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                bottom: 0,
+                width: "50%",
+                overflow: "hidden",
+                pointerEvents: "none",
+              }}
+            >
+              <AlbumArt
+                track={track()}
+                flexFill
+                borderRadius={0}
+                showWordmark={true}
+              />
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundImage: `linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 32%, ${shellTint()}c2 68%, ${shellTint()}ff 100%)`,
+                }}
+              />
+              <View
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: "42%",
+                  backgroundImage:
+                    "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(8,8,14,0.52) 56%, rgba(6,6,12,0.82) 100%)",
+                }}
+              />
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: "16%",
+                  backgroundImage:
+                    "linear-gradient(to bottom, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 100%)",
+                }}
+              />
+            </View>
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                left: "49.9%",
+                right: 0,
+                bottom: 0,
+                backgroundImage: `linear-gradient(to right, ${shellTint()}ff 0%, ${shellTint()}c2 22%, ${shellTint()}62 60%, ${shellTint()}4a 100%)`,
+                pointerEvents: "none",
+              }}
+            />
+            <View
+              style={{
+                position: "absolute",
+                left: "49.9%",
+                right: 0,
+                bottom: 0,
+                height: "28%",
+                backgroundImage:
+                  "linear-gradient(to top, rgba(6,6,12,0.44) 0%, rgba(6,6,12,0) 100%)",
+                pointerEvents: "none",
+              }}
+            />
+          </If>
+
+          {/* Inner controls, metadata & lyrics/queue */}
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+            }}
+          >
             <View
               style={{
                 position: "absolute",
@@ -696,6 +1023,28 @@ export function NowPlayingSheet() {
                     {track().album} - {track().artist}
                   </Text>
                 </View>
+                <If when={Boolean(statusBadge())}>
+                  <View
+                    style={{
+                      alignSelf: "flex-start",
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      backgroundColor: "rgba(255,255,255,0.12)",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: activeMatugen().primary,
+                        fontSize: 9.5,
+                        fontWeight: "700",
+                        letterSpacing: 0.6,
+                      }}
+                    >
+                      {statusBadge()}
+                    </Text>
+                  </View>
+                </If>
 
                 <View style={{ gap: 2 }}>
                   <Slider
@@ -769,7 +1118,7 @@ export function NowPlayingSheet() {
                 }}
               >
                 <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={true} />}>
-                  <LyricsPane stacked={true} />
+                  <LyricsPane stacked={true} winW={winW()} winH={winH()} />
                 </If>
               </View>
 
@@ -899,15 +1248,14 @@ export function NowPlayingSheet() {
             </View>
           }
         >
-          {/* Desktop Split View matching Screenshots 3 & 4 */}
           <View style={{ flex: 1, flexDirection: "row" }}>
             {/* Left half: bottom metadata, scrubbable Slider, centered 5-button transport */}
             <View
               style={{
-                width: "48%",
+                width: "50%",
                 justifyContent: "flex-end",
                 paddingLeft: 64,
-                paddingRight: 28,
+                paddingRight: 36,
                 paddingBottom: 44,
                 gap: 12,
               }}
@@ -924,9 +1272,21 @@ export function NowPlayingSheet() {
                 >
                   {track().title}
                 </Text>
-                <Text style={{ color: "rgba(255,255,255,0.78)", fontSize: 12.5 }}>
+                <Text style={{ color: "rgba(255,255,255,0.72)", fontSize: 12.5 }}>
                   {track().album} - {track().artist}
                 </Text>
+                <If when={Boolean(statusBadge())}>
+                  <Text
+                    style={{
+                      color: "rgba(255,255,255,0.42)",
+                      fontSize: 9.5,
+                      fontWeight: "600",
+                      letterSpacing: 0.6,
+                    }}
+                  >
+                    {statusBadge()}
+                  </Text>
+                </If>
               </View>
 
               {/* Thin scrubbable progress slider */}
@@ -1077,18 +1437,17 @@ export function NowPlayingSheet() {
             <View
               style={{
                 flex: 1,
-                paddingLeft: 18,
-                paddingRight: 78,
+                paddingLeft: Math.round(Math.max(28, winW() * 0.032)),
+                paddingRight: Math.round(Math.max(68, winW() * 0.055)),
               }}
             >
               <View style={{ flex: 1, opacity: panelAnim }}>
                 <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={false} />}>
-                  <LyricsPane stacked={false} />
+                  <LyricsPane stacked={false} winW={winW()} winH={winH()} />
                 </If>
               </View>
             </View>
 
-            {/* Bottom-right vertical icon stack (Screenshots 3 & 4) */}
             <View
               style={{
                 position: "absolute",
@@ -1291,7 +1650,6 @@ export function NowPlayingSheet() {
           </View>
         </If>
 
-        {/* More actions popup (Screenshot 5) */}
         <If when={morePresence.mounted()}>
           <MoreActionsMenu
             stacked={isStacked()}
@@ -1299,6 +1657,34 @@ export function NowPlayingSheet() {
             interactive={morePresence.interactive()}
           />
         </If>
+          </View>
+        </View>
+
+        {/* Rotating 6-petal Matugen flower blooming dead center, then expanding big */}
+        <View
+          testID="np-flower"
+          style={{
+            position: "absolute",
+            left: flowerFrame().left,
+            top: flowerFrame().top,
+            width: FLOWER_SIZE,
+            height: FLOWER_SIZE,
+            zIndex: 71,
+            pointerEvents: "none",
+            opacity: flowerOpacity,
+            transform: [
+              { scale: flowerScale },
+              {
+                rotate: flowerRotate.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ["0deg", "360deg"],
+                  extrapolate: "extend",
+                }),
+              },
+            ],
+          }}
+        >
+          <FlowerGraphic size={FLOWER_SIZE} palette={activeMatugen} />
         </View>
       </View>
     </If>

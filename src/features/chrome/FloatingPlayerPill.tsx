@@ -1,13 +1,19 @@
 import {
+  Animated,
+  Easing,
+  LayoutAnimation,
   Text,
   View,
+  cleanup,
   createAnimatedValue,
   effect,
   reduceMotion,
+  signal,
   windowSize,
 } from "nsh";
-import { EASE_OUT_EXPO, createPresence } from "../../core/motion";
+import { EASE_IN_EXIT, EASE_OUT_EXPO } from "../../core/motion";
 import {
+  activeMatugen,
   currentTime,
   currentTrack,
   currentTrackId,
@@ -28,6 +34,9 @@ import {
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
 
+const DROP_EASE = Easing.bezier(0.3, 0.04, 0.22, 1);
+const DROPLET_SIZE = 62;
+
 export function FloatingPlayerPill() {
   const winW = () => windowSize().width || 1280;
   const winH = () => windowSize().height || 760;
@@ -41,7 +50,7 @@ export function FloatingPlayerPill() {
   const isCompactTop = () => winW() >= 560 && winW() < 700;
   const isMediumTop = () => winW() >= 700 && winW() < 900;
 
-  const pillWidth = () => {
+  const restingWidth = () => {
     const w = winW();
     if (isBottomDocked()) return Math.max(280, Math.min(440, w - 24));
     if (isCompactTop()) return Math.max(232, Math.min(300, w - 210));
@@ -49,22 +58,61 @@ export function FloatingPlayerPill() {
     return 416;
   };
 
-  const pillHeight = () => (isBottomDocked() ? 52 : 44);
-  const containerTop = () => (isBottomDocked() ? winH() - pillHeight() - 14 : 12);
-  const containerLeft = () => Math.round((winW() - pillWidth()) / 2);
+  const restingHeight = () => (isBottomDocked() ? 52 : 44);
+  const restingTop = () => (isBottomDocked() ? winH() - restingHeight() - 14 : 12);
+  const restingLeft = () => Math.round((winW() - restingWidth()) / 2);
 
-  const pillPresence = createPresence(() => !nowPlayingOpen(), {
-    enterDuration: 150,
-    exitDuration: 20,
-  });
-
+  // When opening Now Playing, the ACTUAL music player container squeezes symmetrically
+  // left+right toward exact horizontal center, condenses into a Matugen bead, sharpens
+  // into a teardrop, drops to dead center, and hands off seamlessly to the rotating flower.
+  const isDroplet = signal(false);
+  const isTipped = signal(false);
+  const mounted = signal(true);
+  const innerOpacity = createAnimatedValue(1);
+  const containerOpacity = createAnimatedValue(1);
+  const colorProgress = createAnimatedValue(0); // 0 = dark frosted pill, 1 = Matugen tonal color
+  const dropY = createAnimatedValue(0);
+  const dropletAngle = createAnimatedValue(0); // 0deg = round bead, 45deg / -135deg = teardrop
+  const dropletStretch = createAnimatedValue(1);
   const trackPulse = createAnimatedValue(1);
+
+  let runId = 0;
+  let activeAnim: { stop(): void } | null = null;
+  let tipTimer: number | undefined;
   let lastTrack = currentTrackId();
+  let lastOpen = nowPlayingOpen();
+
+  const stopAnim = () => {
+    if (tipTimer !== undefined) {
+      clearTimeout(tipTimer);
+      tipTimer = undefined;
+    }
+    if (activeAnim) {
+      activeAnim.stop();
+      activeAnim = null;
+    }
+  };
+  cleanup(stopAnim);
+
+  const currentWidth = () => (isDroplet() ? DROPLET_SIZE : restingWidth());
+  const currentHeight = () => (isDroplet() ? DROPLET_SIZE : restingHeight());
+  const currentTop = () =>
+    isDroplet()
+      ? Math.round(restingTop() + (restingHeight() - DROPLET_SIZE) / 2)
+      : restingTop();
+
+  const centerOffsetY = () => {
+    const pillCy = restingTop() + restingHeight() / 2;
+    return winH() / 2 - pillCy;
+  };
+
+  const targetTipAngle = () => (isBottomDocked() ? -135 : 45);
+
   effect(() => {
     const id = currentTrackId();
     if (id !== lastTrack) {
       lastTrack = id;
-      if (reduceMotion()) {
+      if (reduceMotion() || nowPlayingOpen()) {
         trackPulse.set(1);
         return;
       }
@@ -74,6 +122,7 @@ export function FloatingPlayerPill() {
   });
 
   const updatePillRect = (x: number, y: number, width: number, height: number) => {
+    if (nowPlayingOpen() || isDroplet()) return;
     const prev = miniPlayerRect();
     if (
       prev &&
@@ -88,7 +137,116 @@ export function FloatingPlayerPill() {
   };
 
   effect(() => {
-    updatePillRect(containerLeft(), containerTop(), pillWidth(), pillHeight());
+    updatePillRect(restingLeft(), restingTop(), restingWidth(), restingHeight());
+  });
+
+  effect(() => {
+    const open = nowPlayingOpen();
+    if (open === lastOpen) return;
+    lastOpen = open;
+    const myRun = ++runId;
+    stopAnim();
+
+    if (open) {
+      mounted.set(true);
+      if (reduceMotion()) {
+        containerOpacity.set(0);
+        innerOpacity.set(0);
+        isDroplet.set(false);
+        isTipped.set(false);
+        mounted.set(false);
+        return;
+      }
+
+      // Phase 1 (0 -> 190ms): Squeeze symmetrically LEFT & RIGHT straight into exact center bead
+      // (both corners stay circular pill ends until it reaches 62x62!)
+      LayoutAnimation.configureNext({
+        duration: 190,
+        update: {
+          type: "bezier",
+          bezier: [0.3, 0.04, 0.25, 1],
+        },
+      });
+      isDroplet.set(true);
+      isTipped.set(false);
+      containerOpacity.set(1);
+      dropY.set(0);
+      dropletAngle.set(0);
+      dropletStretch.set(1);
+      colorProgress.set(0);
+
+      // Sharpen into teardrop ONLY after left+right have converged to center bead
+      tipTimer = setTimeout(() => {
+        tipTimer = undefined;
+        if (myRun === runId && nowPlayingOpen()) {
+          isTipped.set(true);
+        }
+      }, 160);
+
+      const openSeq = Animated.parallel([
+        // Fade out album/title/controls immediately inside the shrinking pill
+        Animated.timing(innerOpacity, { toValue: 0, duration: 90, easing: EASE_IN_EXIT }),
+        // Shift container color smoothly into the track's Matugen lyric color
+        Animated.timing(colorProgress, { toValue: 1, duration: 190, easing: EASE_OUT_EXPO }),
+        // Rotate once converged into a round bead so the tip points straight up/down
+        Animated.sequence([
+          Animated.delay(150),
+          Animated.timing(dropletAngle, { toValue: 1, duration: 130, easing: EASE_OUT_EXPO }),
+        ]),
+        // Stretch slightly vertically along the drop axis, plump gently on arrival at center
+        Animated.sequence([
+          Animated.delay(170),
+          Animated.timing(dropletStretch, { toValue: 1.15, duration: 150, easing: EASE_OUT_EXPO }),
+          Animated.timing(dropletStretch, { toValue: 0.96, duration: 140, easing: EASE_OUT_EXPO }),
+        ]),
+        // Glide the pill-turned-teardrop straight to dead center
+        Animated.sequence([
+          Animated.delay(165),
+          Animated.timing(dropY, { toValue: centerOffsetY(), duration: 290, easing: DROP_EASE }),
+        ]),
+        // Hand off seamlessly at dead center directly into the blooming Material flower
+        Animated.sequence([
+          Animated.delay(430),
+          Animated.timing(containerOpacity, { toValue: 0, duration: 75, easing: EASE_IN_EXIT }),
+        ]),
+      ]);
+      activeAnim = openSeq;
+      openSeq.start(({ finished }) => {
+        if (finished && myRun === runId && nowPlayingOpen()) {
+          activeAnim = null;
+          mounted.set(false);
+        }
+      });
+      return;
+    }
+
+    // Clean close: restore the resting pill immediately and fade it back in (no teardrop replay)
+    mounted.set(true);
+    isDroplet.set(false);
+    isTipped.set(false);
+    dropY.set(0);
+    dropletAngle.set(0);
+    dropletStretch.set(1);
+    colorProgress.set(0);
+
+    if (reduceMotion()) {
+      containerOpacity.set(1);
+      innerOpacity.set(1);
+      return;
+    }
+
+    containerOpacity.set(0);
+    innerOpacity.set(0);
+    const closeSeq = Animated.parallel([
+      Animated.timing(containerOpacity, { toValue: 1, duration: 200, easing: EASE_OUT_EXPO }),
+      Animated.timing(innerOpacity, { toValue: 1, duration: 200, easing: EASE_OUT_EXPO }),
+    ]);
+    activeAnim = closeSeq;
+    closeSeq.start(({ finished }) => {
+      if (finished && myRun === runId && !nowPlayingOpen()) {
+        activeAnim = null;
+      }
+    });
   });
 
   const progressRatio = () => {
@@ -98,53 +256,83 @@ export function FloatingPlayerPill() {
   };
 
   return (
-    <If when={pillPresence.mounted()}>
+    <If when={mounted()}>
+      {/* Fixed full-width centered anchor strip: guarantees left & right edges ALWAYS squeeze symmetrically toward center */}
       <View
         testID="mini-player-container"
         style={{
           position: "absolute",
-          top: containerTop(),
-          left: containerLeft(),
-          width: pillWidth(),
-          height: pillHeight(),
-          zIndex: 70,
-          opacity: pillPresence.progress,
-          pointerEvents: pillPresence.interactive() ? "auto" : "none",
+          top: currentTop(),
+          left: 0,
+          right: 0,
+          height: currentHeight(),
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 72,
+          pointerEvents: "none",
         }}
       >
         <View
+          testID="mini-player"
+          onLayout={(e) => {
+            const r = e.bounds;
+            updatePillRect(
+              r.origin.x,
+              restingTop() + r.origin.y,
+              r.size.width,
+              r.size.height,
+            );
+          }}
           style={{
-            width: "100%",
-            height: "100%",
-            transform: [{ scale: trackPulse }],
+            width: currentWidth(),
+            height: currentHeight(),
+            opacity: containerOpacity,
+            pointerEvents: nowPlayingOpen() ? "none" : "auto",
+            transformOrigin: "center center",
+            transform: [
+              { translateY: dropY },
+              { scaleY: dropletStretch },
+              {
+                rotate: dropletAngle.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ["0deg", `${targetTipAngle()}deg`],
+                }),
+              },
+              { scale: trackPulse },
+            ],
+            borderTopLeftRadius: isTipped() ? 6 : currentHeight() / 2,
+            borderTopRightRadius: currentHeight() / 2,
+            borderBottomRightRadius: currentHeight() / 2,
+            borderBottomLeftRadius: currentHeight() / 2,
+            backgroundColor: colorProgress.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["rgba(22, 22, 24, 0.88)", activeMatugen().primary],
+            }),
+            backdropFilter: isDroplet() ? "none" : "blur(8px)",
+            borderWidth: 1,
+            borderColor: colorProgress.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["rgba(255, 255, 255, 0.10)", activeMatugen().primaryLight],
+            }),
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+            paddingLeft: isDroplet() ? 0 : 6,
+            paddingRight: isDroplet() ? 0 : isCompactTop() ? 8 : 12,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: isCompactTop() ? 6 : 8,
+            overflow: "hidden",
           }}
         >
+          {/* Inner player UI fades out smoothly as the container itself forms the teardrop */}
           <View
-            testID="mini-player"
-            onLayout={(e) => {
-              const r = e.bounds;
-              updatePillRect(
-                containerLeft() + r.origin.x,
-                containerTop() + r.origin.y,
-                r.size.width,
-                r.size.height,
-              );
-            }}
             style={{
-              width: "100%",
+              flex: 1,
+              minWidth: 0,
               height: "100%",
-              borderRadius: pillHeight() / 2,
-              backgroundColor: "rgba(22, 22, 24, 0.88)",
-              backdropFilter: "blur(8px)",
-              borderWidth: 1,
-              borderColor: "rgba(255, 255, 255, 0.10)",
-              boxShadow: "0 8px 20px rgba(0, 0, 0, 0.45)",
-              paddingLeft: 6,
-              paddingRight: isCompactTop() ? 8 : 12,
               flexDirection: "row",
               alignItems: "center",
               gap: isCompactTop() ? 6 : 8,
-              overflow: "hidden",
+              opacity: innerOpacity,
             }}
           >
             {/* Open Now Playing target */}
@@ -384,7 +572,7 @@ export function FloatingPlayerPill() {
                 style={{
                   height: 2,
                   width: "100%",
-                  backgroundColor: "rgba(255,255,255,0.78)",
+                  backgroundColor: activeMatugen().primary,
                   transformOrigin: "left center",
                   transform: [{ scaleX: progressRatio() }],
                 }}
