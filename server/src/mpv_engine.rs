@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -23,6 +23,7 @@ pub struct MpvEngine {
 struct MpvInner {
     child: Option<Child>,
     state: PlayerState,
+    last_seen: Instant,
 }
 
 fn build_af_filter(bands: &[f64; 10], normalize: bool) -> String {
@@ -51,6 +52,7 @@ impl MpvEngine {
             inner: Arc::new(Mutex::new(MpvInner {
                 child: None,
                 state: PlayerState::default(),
+                last_seen: Instant::now(),
             })),
         }
     }
@@ -223,6 +225,7 @@ impl MpvEngine {
             inner.state.current_time = start_at.max(0.0);
             inner.state.volume = volume.clamp(0.0, 1.0);
             inner.state.error = None;
+            inner.last_seen = Instant::now();
             (inner.state.eq_bands, inner.state.normalize)
         };
         let af = build_af_filter(&bands, normalize);
@@ -232,8 +235,35 @@ impl MpvEngine {
 
     pub async fn set_paused(&self, paused: bool) -> Result<PlayerState, String> {
         let _ = self.send_cmd(json!(["set_property", "pause", paused])).await?;
-        self.inner.lock().await.state.paused = paused;
+        let mut inner = self.inner.lock().await;
+        inner.state.paused = paused;
+        inner.last_seen = Instant::now();
+        drop(inner);
         Ok(self.snapshot().await)
+    }
+
+    pub async fn stop(&self) -> Result<PlayerState, String> {
+        if self.available && PathBuf::from(MPV_SOCKET).exists() {
+            let _ = self.send_cmd(json!(["stop"])).await;
+        }
+        let mut inner = self.inner.lock().await;
+        inner.state.active = false;
+        inner.state.paused = true;
+        inner.state.buffering = false;
+        inner.state.ended = false;
+        inner.state.current_time = 0.0;
+        inner.last_seen = Instant::now();
+        Ok(inner.state.clone())
+    }
+
+    pub async fn stop_if_client_idle(&self, max_idle: Duration) {
+        let should_stop = {
+            let inner = self.inner.lock().await;
+            inner.state.active && !inner.state.paused && inner.last_seen.elapsed() >= max_idle
+        };
+        if should_stop {
+            let _ = self.stop().await;
+        }
     }
 
     pub async fn seek(&self, seconds: f64) -> Result<PlayerState, String> {
@@ -241,7 +271,10 @@ impl MpvEngine {
         let _ = self
             .send_cmd(json!(["seek", clamped, "absolute"]))
             .await?;
-        self.inner.lock().await.state.current_time = clamped;
+        let mut inner = self.inner.lock().await;
+        inner.state.current_time = clamped;
+        inner.last_seen = Instant::now();
+        drop(inner);
         Ok(self.snapshot().await)
     }
 
@@ -250,7 +283,10 @@ impl MpvEngine {
         let _ = self
             .send_cmd(json!(["set_property", "volume", (clamped * 100.0).round()]))
             .await?;
-        self.inner.lock().await.state.volume = clamped;
+        let mut inner = self.inner.lock().await;
+        inner.state.volume = clamped;
+        inner.last_seen = Instant::now();
+        drop(inner);
         Ok(self.snapshot().await)
     }
 
@@ -265,6 +301,7 @@ impl MpvEngine {
             if let Some(n) = normalize {
                 inner.state.normalize = n;
             }
+            inner.last_seen = Instant::now();
             inner.state.normalize
         };
         let af = build_af_filter(&next, norm);
@@ -273,7 +310,11 @@ impl MpvEngine {
     }
 
     pub async fn snapshot(&self) -> PlayerState {
-        let active = self.inner.lock().await.state.active;
+        let active = {
+            let mut inner = self.inner.lock().await;
+            inner.last_seen = Instant::now();
+            inner.state.active
+        };
         if !self.available || !active {
             return self.inner.lock().await.state.clone();
         }

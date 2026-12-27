@@ -194,6 +194,13 @@ async fn player_pause(
     }
 }
 
+async fn player_stop(State(state): State<AppState>) -> impl IntoResponse {
+    match state.mpv.stop().await {
+        Ok(st) => Json(st).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e).into_response(),
+    }
+}
+
 async fn player_seek(
     State(state): State<AppState>,
     Json(body): Json<SeekRequest>,
@@ -265,6 +272,7 @@ async fn main() {
         .route("/api/player/state", get(player_state))
         .route("/api/player/load", post(player_load))
         .route("/api/player/pause", post(player_pause))
+        .route("/api/player/stop", post(player_stop))
         .route("/api/player/seek", post(player_seek))
         .route("/api/player/volume", post(player_volume))
         .route("/api/player/eq", post(player_eq))
@@ -279,6 +287,15 @@ async fn main() {
     println!(
         "CodaPlayer backend listening on http://{addr} (audio={has_mpv}, ffmpeg={has_ffmpeg}, yt-dlp={has_ytdlp})"
     );
+
+    let watchdog_mpv = mpv.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+            watchdog_mpv.stop_if_client_idle(Duration::from_secs(4)).await;
+        }
+    });
 
     let listener = tokio::net::TcpListener::bind(&addr)
         .await

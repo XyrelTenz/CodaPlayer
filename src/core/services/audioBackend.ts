@@ -157,6 +157,10 @@ export function backendPlayerPause(paused: boolean): Promise<BackendPlayerState 
   });
 }
 
+export function backendPlayerStop(): Promise<BackendPlayerState | null> {
+  return reqJson<BackendPlayerState>("/api/player/stop", { method: "POST" }, 500);
+}
+
 export function backendPlayerSeek(seconds: number): Promise<BackendPlayerState | null> {
   return reqJson<BackendPlayerState>("/api/player/seek", {
     method: "POST",

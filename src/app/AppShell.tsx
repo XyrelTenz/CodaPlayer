@@ -1,4 +1,5 @@
 import { View, cleanup, keymap } from "nsh";
+import { currentWindow } from "nsh/desktop";
 import { createKeyedEntrance } from "../core/motion";
 import {
   activeView,
@@ -15,6 +16,7 @@ import {
   skipNext,
   skipPrev,
   songDetailsTrackId,
+  stopBackendPlayback,
   togglePlayPause,
   toggleSidebar,
   volumePopoverOpen,
@@ -63,7 +65,19 @@ export function AppShell() {
     else if (nowPlayingOpen()) nowPlayingOpen.set(false);
   });
 
-  cleanup(() => cleanupAll());
+  const stopUnsubs: Array<() => void> = [];
+  try {
+    const win = currentWindow();
+    stopUnsubs.push(win.on("closePress", () => stopBackendPlayback()));
+    stopUnsubs.push(win.on("close", () => stopBackendPlayback()));
+  } catch {
+    // non-desktop host
+  }
+
+  cleanup(() => {
+    for (const unsub of stopUnsubs) unsub();
+    cleanupAll();
+  });
 
   return (
     <View

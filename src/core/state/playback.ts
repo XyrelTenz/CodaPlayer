@@ -7,6 +7,7 @@ import {
   backendPlayerPause,
   backendPlayerSeek,
   backendPlayerState,
+  backendPlayerStop,
   backendPlayerVolume,
   backendServerOnline,
   probeBackendServer,
@@ -627,9 +628,30 @@ export async function shareTrack(track: Track) {
   }
 }
 
+export function stopBackendPlayback() {
+  if (usingBackendEngine) {
+    usingBackendEngine = false;
+    backendPlayerStop().catch(() => {});
+  }
+}
+
 export function cleanupPlaybackTimers() {
   stopSimTimer();
-  disposePlayer();
+  stopEnginePoll();
+  stopLyricClock();
+  if (usingBackendEngine) {
+    usingBackendEngine = false;
+    backendPlayerStop().catch(() => {});
+  }
+  if (activeAudioPlayer) {
+    try {
+      activeAudioPlayer.pause();
+      activeAudioPlayer.dispose();
+    } catch {
+      // ignore
+    }
+    activeAudioPlayer = null;
+  }
   if (sleepHandle !== undefined) {
     clearInterval(sleepHandle);
     sleepHandle = undefined;
