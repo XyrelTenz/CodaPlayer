@@ -21,6 +21,7 @@ import {
 import type { Track } from "../../core/types/music";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
+import { PillButton, SectionTitle } from "../../shared/components/Page";
 
 function TrackCard(props: {
   track: Track;
@@ -44,20 +45,20 @@ function TrackCard(props: {
         gap: 7,
         cursor: "pointer",
       }}
-      activeStyle={{ scale: 0.96 }}
+      activeStyle={{ scale: 0.97 }}
     >
       <View
         style={{
           width: props.size,
           height: props.size,
-          borderRadius: 10,
+          borderRadius: 18,
           overflow: "hidden",
           position: "relative",
           borderWidth: isCurrent() ? 1.5 : 1,
           borderColor: isCurrent() ? "rgba(255,255,255,0.68)" : "rgba(255,255,255,0.06)",
         }}
       >
-        <AlbumArt track={props.track} width={props.size} height={props.size} borderRadius={9} />
+        <AlbumArt track={props.track} width={props.size} height={props.size} borderRadius={17} />
         <If when={isCurrent() && isPlaying()}>
           <View
             style={{
@@ -268,33 +269,18 @@ export function HomeScreen() {
               Continue {heroTrack().title}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}>
-              <View
+              <PillButton
                 testID="hero-play-btn"
-                role="button"
-                accessibilityLabel={isHeroPlaying() ? "Pause hero track" : "Play hero track"}
+                primary
+                icon={isHeroPlaying() ? "pause" : "play"}
+                label={isHeroPlaying() ? "Pause" : "Play"}
+                name={isHeroPlaying() ? "Pause hero track" : "Play hero track"}
                 onMouseEnter={() => preloadOnHover(heroTrack())}
                 onPress={() => {
                   if (currentTrackId() === heroTrack().id) togglePlayPause();
                   else playTrack(heroTrack().id);
                 }}
-                style={{
-                  height: 36,
-                  paddingHorizontal: 18,
-                  borderRadius: 18,
-                  backgroundColor: "rgba(218, 218, 222, 0.72)",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ backgroundColor: "#ffffff" }}
-                activeStyle={{ scale: 0.95 }}
-              >
-                <Icon name={isHeroPlaying() ? "pause" : "play"} size={13} color="#111113" />
-                <Text style={{ color: "#111113", fontSize: 13.5, fontWeight: "600" }}>
-                  {isHeroPlaying() ? "Pause" : "Play"}
-                </Text>
-              </View>
+              />
             </View>
           </View>
 
@@ -342,7 +328,7 @@ export function HomeScreen() {
         }}
       >
         <View style={{ gap: 14 }}>
-          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Recently played</Text>
+          <SectionTitle title="Recently played" />
           <Scroll
             horizontal
             scrollbar={false}
@@ -355,7 +341,7 @@ export function HomeScreen() {
         </View>
 
         <View style={{ gap: 14 }}>
-          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Most played</Text>
+          <SectionTitle title="Most played" />
           <Scroll
             horizontal
             scrollbar={false}
@@ -369,9 +355,7 @@ export function HomeScreen() {
 
         <If when={trendingTracks().length > 0}>
           <View style={{ gap: 14 }}>
-            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-              Trending full tracks
-            </Text>
+            <SectionTitle title="Trending full tracks" />
             <Scroll
               horizontal
               scrollbar={false}
@@ -392,7 +376,7 @@ export function HomeScreen() {
         </If>
 
         <View style={{ gap: 14 }}>
-          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Jump back in</Text>
+          <SectionTitle title="Jump back in" />
           <Scroll
             horizontal
             scrollbar={false}

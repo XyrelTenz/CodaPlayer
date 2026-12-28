@@ -1,4 +1,4 @@
-import { Scroll, Text, View, windowSize } from "nsh";
+import { Scroll, Text, View, reduceMotion, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { OUTPUT_DEVICES } from "../../core/data/catalog";
 import { ACCENT_THEMES } from "../../core/data/themes";
@@ -18,7 +18,10 @@ import {
   updateSettings,
 } from "../../core/state";
 import type { AccentThemeId, SettingsSectionId } from "../../core/types/settings";
+import { Glide } from "../../shared/components/Glide";
 import { Icon, type IconName } from "../../shared/components/Icons";
+import { RoundButton } from "../../shared/components/Page";
+import { GLASS } from "../../shared/glass";
 import { AudioLabPane } from "./AudioLabPane";
 
 interface NavDef {
@@ -102,6 +105,8 @@ const NAV_ITEMS: NavDef[] = [
   },
 ];
 
+const FIRST_OF_SECOND_GROUP = NAV_ITEMS.find((item) => item.group === 2)?.id;
+
 const TITLES: Record<SettingsSectionId, string> = {
   "audio-lab": "Audio Lab",
   playback: "Playback",
@@ -129,37 +134,43 @@ function ToggleRow(props: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        backgroundColor: "#232325",
-        borderRadius: 14,
-        paddingVertical: 13,
-        paddingHorizontal: 15,
+        backgroundColor: GLASS.fill,
+        borderRadius: 18,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
         gap: 14,
         cursor: "pointer",
       }}
-      hoverStyle={{ backgroundColor: "#2a2a2d" }}
+      hoverStyle={{ backgroundColor: GLASS.fillHover }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>{props.title}</Text>
-        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5 }}>{props.description}</Text>
+        <Text style={{ color: "#ffffff", fontSize: 14, lineHeight: 19, fontWeight: "600" }}>{props.title}</Text>
+        <Text style={{ color: GLASS.textQuiet, fontSize: 12, lineHeight: 17 }}>{props.description}</Text>
       </View>
       <View
         style={{
-          width: 40,
-          height: 22,
-          borderRadius: 11,
-          backgroundColor: props.checked ? "#ffffff" : "rgba(255,255,255,0.18)",
-          padding: 2,
-          justifyContent: "center",
-          alignItems: props.checked ? "flex-end" : "flex-start",
+          width: 46,
+          height: 28,
+          borderRadius: 14,
+          backgroundColor: props.checked ? "#ffffff" : "rgba(255,255,255,0.16)",
           flexShrink: 0,
+          transitionProperty: "background-color",
+          transitionDuration: "180ms",
         }}
       >
         <View
           style={{
-            width: 18,
-            height: 18,
-            borderRadius: 9,
-            backgroundColor: props.checked ? "#111113" : "#e4e4e7",
+            position: "absolute",
+            top: 4,
+            left: 4,
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            backgroundColor: props.checked ? GLASS.ink : GLASS.cream,
+            transform: [{ translateX: props.checked ? 18 : 0 }],
+            transitionProperty: "transform, background-color",
+            transitionDuration: reduceMotion() ? "0ms" : "220ms",
+            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
           }}
         />
       </View>
@@ -262,7 +273,7 @@ function SectionBody() {
 
       <If when={sec() === "customisation"}>
         <View style={{ gap: 10 }}>
-          <View style={{ backgroundColor: "#232325", borderRadius: 14, padding: 15, gap: 10 }}>
+          <View style={{ backgroundColor: GLASS.fill, borderRadius: 18, padding: 15, gap: 10 }}>
             <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
               Accent theme
             </Text>
@@ -376,8 +387,8 @@ function SectionBody() {
         <View style={{ gap: 10 }}>
           <View
             style={{
-              backgroundColor: "#232325",
-              borderRadius: 14,
+              backgroundColor: GLASS.fill,
+              borderRadius: 18,
               padding: 15,
               flexDirection: "row",
               justifyContent: "space-between",
@@ -388,7 +399,7 @@ function SectionBody() {
               <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>
                 Listening stats
               </Text>
-              <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5 }}>
+              <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 17 }}>
                 {totalPlays()} plays · {formattedListenedTime()} listened
               </Text>
             </View>
@@ -409,8 +420,8 @@ function SectionBody() {
 
           <View
             style={{
-              backgroundColor: "#232325",
-              borderRadius: 14,
+              backgroundColor: GLASS.fill,
+              borderRadius: 18,
               padding: 15,
               flexDirection: "row",
               justifyContent: "space-between",
@@ -421,7 +432,7 @@ function SectionBody() {
               <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>
                 Search history
               </Text>
-              <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5 }}>
+              <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 17 }}>
                 {searchHistory().length} recent searches stored locally
               </Text>
             </View>
@@ -453,7 +464,7 @@ function SectionBody() {
             checked={settings().mprisEnabled}
             onChange={(v) => updateSettings({ mprisEnabled: v })}
           />
-          <View style={{ backgroundColor: "#232325", borderRadius: 14, padding: 14, gap: 6 }}>
+          <View style={{ backgroundColor: GLASS.fill, borderRadius: 18, padding: 14, gap: 6 }}>
             <Text
               style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700", paddingHorizontal: 4 }}
             >
@@ -495,7 +506,7 @@ function SectionBody() {
       </If>
 
       <If when={sec() === "profiles"}>
-        <View style={{ backgroundColor: "#232325", borderRadius: 14, padding: 16, gap: 12 }}>
+        <View style={{ backgroundColor: GLASS.fill, borderRadius: 18, padding: 16, gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View
               style={{
@@ -513,7 +524,7 @@ function SectionBody() {
               <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>
                 Profile name
               </Text>
-              <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5 }}>
+              <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 17 }}>
                 Displayed on Home as “Hello, {settings().profileName || "You"}”
               </Text>
             </View>
@@ -524,10 +535,10 @@ function SectionBody() {
             onChange={(e) => updateSettings({ profileName: e.value })}
             style={{
               height: 40,
-              borderRadius: 10,
-              backgroundColor: "#141416",
+              borderRadius: 14,
+              backgroundColor: "rgba(0,0,0,0.32)",
               color: "#ffffff",
-              placeholderColor: "#71717a",
+              placeholderColor: "rgba(255,255,255,0.5)",
               paddingHorizontal: 14,
               fontSize: 13.5,
             }}
@@ -581,16 +592,17 @@ export function SettingsSheet() {
           testID="settings-modal"
           onPress={() => {}}
           style={{
-            width: isStacked() ? "96%" : 720,
+            width: isStacked() ? "96%" : 780,
             maxWidth: "96%",
-            height: isStacked() ? "90%" : 512,
+            height: isStacked() ? "90%" : 560,
             maxHeight: "90%",
-            borderRadius: 22,
+            borderRadius: 32,
             overflow: "hidden",
             flexDirection: isStacked() ? "column" : "row",
-            backgroundColor: "#1b1b1b",
+            backgroundColor: GLASS.panel,
+            backgroundImage: GLASS.sheen,
             borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.08)",
+            borderColor: GLASS.hairline,
             boxShadow: "0 28px 68px rgba(0,0,0,0.75)",
             opacity: modalPresence.progress,
             transform: [
@@ -606,12 +618,12 @@ export function SettingsSheet() {
         >
           <View
             style={{
-              width: isStacked() ? "100%" : 220,
-              backgroundColor: "#131313",
+              width: isStacked() ? "100%" : 236,
+              backgroundColor: "rgba(0,0,0,0.30)",
               borderRightWidth: isStacked() ? 0 : 1,
-              borderRightColor: "rgba(255,255,255,0.06)",
+              borderRightColor: GLASS.hairline,
               borderBottomWidth: isStacked() ? 1 : 0,
-              borderBottomColor: "rgba(255,255,255,0.06)",
+              borderBottomColor: GLASS.hairline,
               paddingTop: isStacked() ? 18 : 24,
               paddingHorizontal: 14,
               paddingBottom: isStacked() ? 10 : 14,
@@ -622,7 +634,7 @@ export function SettingsSheet() {
             <Text
               style={{
                 color: "#ffffff",
-                fontSize: isStacked() ? 21 : 24,
+                fontSize: isStacked() ? 22 : 28,
                 fontWeight: "700",
                 letterSpacing: -0.5,
                 paddingHorizontal: 6,
@@ -633,16 +645,16 @@ export function SettingsSheet() {
 
             <View
               style={{
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: "#242426",
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: GLASS.fill,
                 flexDirection: "row",
                 alignItems: "center",
-                paddingHorizontal: 10,
-                gap: 7,
+                paddingHorizontal: 13,
+                gap: 9,
               }}
             >
-              <Icon name="search" size={13} color="rgba(255,255,255,0.45)" />
+              <Icon name="search" size={15} color={GLASS.icon} />
               <Input
                 value={settingsSearch()}
                 placeholder="Search settings"
@@ -650,225 +662,82 @@ export function SettingsSheet() {
                 style={{
                   flex: 1,
                   color: "#ffffff",
-                  placeholderColor: "rgba(255,255,255,0.4)",
-                  fontSize: 12,
-                  height: 28,
+                  placeholderColor: "rgba(255,255,255,0.5)",
+                  fontSize: 13,
+                  height: 34,
                 }}
               />
             </View>
 
-            <If
-              when={isStacked()}
-              else={
-                <Scroll
-                  scrollbar={false}
-                  style={{ flex: 1 }}
-                  contentStyle={{ gap: 2, paddingBottom: 8 }}
-                >
-                  <Each of={filtered().filter((i) => i.group === 1)} key={(i) => i.id}>
-                    {(item) => {
-                      const active = () => settingsSection() === item().id;
-                      return (
-                        <View
-                          testID={`settings-nav-${item().id}`}
-                          role="button"
-                          onPress={() => {
-                            settingsSection.set(item().id);
-                            settingsSubView.set("root");
-                          }}
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 11,
-                            paddingVertical: 6,
-                            paddingHorizontal: 8,
-                            borderRadius: 12,
-                            backgroundColor: active() ? "rgba(255,255,255,0.14)" : "transparent",
-                            cursor: "pointer",
-                          }}
-                          hoverStyle={{
-                            backgroundColor: active()
-                              ? "rgba(255,255,255,0.14)"
-                              : "rgba(255,255,255,0.06)",
-                          }}
-                        >
-                          <View
-                            style={{
-                              width: 24,
-                              height: 24,
-                              borderRadius: 12,
-                              backgroundColor: active() ? "#ffffff" : "transparent",
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Icon
-                              name={item().icon}
-                              size={12.5}
-                              color={active() ? "#111113" : "rgba(255,255,255,0.7)"}
-                            />
-                          </View>
-                          <Text
-                            style={{
-                              color: active() ? "#ffffff" : "rgba(255,255,255,0.78)",
-                              fontSize: 12.5,
-                              fontWeight: active() ? "600" : "500",
-                            }}
-                          >
-                            {item().label}
-                          </Text>
-                        </View>
-                      );
-                    }}
-                  </Each>
-
-                  <View
-                    style={{
-                      height: 1,
-                      backgroundColor: "rgba(255,255,255,0.07)",
-                      marginVertical: 8,
-                      marginHorizontal: 8,
-                    }}
-                  />
-
-                  <Each of={filtered().filter((i) => i.group === 2)} key={(i) => i.id}>
-                    {(item) => {
-                      const active = () => settingsSection() === item().id;
-                      return (
-                        <View
-                          testID={`settings-nav-${item().id}`}
-                          role="button"
-                          onPress={() => {
-                            settingsSection.set(item().id);
-                            settingsSubView.set("root");
-                          }}
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 11,
-                            paddingVertical: 6,
-                            paddingHorizontal: 8,
-                            borderRadius: 12,
-                            backgroundColor: active() ? "rgba(255,255,255,0.14)" : "transparent",
-                            cursor: "pointer",
-                          }}
-                          hoverStyle={{
-                            backgroundColor: active()
-                              ? "rgba(255,255,255,0.14)"
-                              : "rgba(255,255,255,0.06)",
-                          }}
-                        >
-                          <View
-                            style={{
-                              width: 24,
-                              height: 24,
-                              borderRadius: 12,
-                              backgroundColor: active() ? "#ffffff" : "transparent",
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Icon
-                              name={item().icon}
-                              size={12.5}
-                              color={active() ? "#111113" : "rgba(255,255,255,0.7)"}
-                            />
-                          </View>
-                          <Text
-                            style={{
-                              color: active() ? "#ffffff" : "rgba(255,255,255,0.78)",
-                              fontSize: 12.5,
-                              fontWeight: active() ? "600" : "500",
-                            }}
-                          >
-                            {item().label}
-                          </Text>
-                        </View>
-                      );
-                    }}
-                  </Each>
-                </Scroll>
-              }
+            <Scroll
+              horizontal={isStacked()}
+              scrollbar={false}
+              style={isStacked() ? undefined : { flex: 1 }}
             >
-              <Scroll
-                horizontal={true}
-                scrollbar={false}
-                contentStyle={{ flexDirection: "row", gap: 6 }}
+              <Glide
+                items={filtered()}
+                value={settingsSection()}
+                onChange={(id) => {
+                  settingsSection.set(id);
+                  settingsSubView.set("root");
+                }}
+                radius={18}
+                testID={(item) => `settings-nav-${item.id}`}
+                label={(item) => item.label}
+                startsGroup={(item) => !isStacked() && item.id === FIRST_OF_SECOND_GROUP}
+                style={{ flexDirection: isStacked() ? "row" : "column", gap: 2 }}
+                itemStyle={{
+                  height: 36,
+                  paddingHorizontal: 13,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                }}
               >
-                <Each of={filtered()} key={(i) => i.id}>
-                  {(item) => {
-                    const active = () => settingsSection() === item().id;
-                    return (
-                      <View
-                        testID={`settings-nav-${item().id}`}
-                        role="button"
-                        onPress={() => {
-                          settingsSection.set(item().id);
-                          settingsSubView.set("root");
-                        }}
-                        style={{
-                          paddingVertical: 6,
-                          paddingHorizontal: 12,
-                          borderRadius: 999,
-                          backgroundColor: active() ? "#ffffff" : "#242426",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: active() ? "#000000" : "#e4e4e7",
-                            fontSize: 12,
-                            fontWeight: "600",
-                          }}
-                        >
-                          {item().label}
-                        </Text>
-                      </View>
-                    );
-                  }}
-                </Each>
-              </Scroll>
-            </If>
+                {(item, marked) => (
+                  <>
+                    <Icon name={item.icon} size={15} color={marked ? GLASS.ink : GLASS.icon} />
+                    <Text
+                      style={{
+                        color: marked ? GLASS.ink : GLASS.text,
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                  </>
+                )}
+              </Glide>
+            </Scroll>
           </View>
 
           <View
             style={{
               flex: 1,
-              backgroundColor: "#1b1b1b",
-              paddingTop: isStacked() ? 18 : 42,
+              paddingTop: isStacked() ? 18 : 26,
               paddingHorizontal: isStacked() ? 18 : 26,
               paddingBottom: 20,
               gap: 18,
               position: "relative",
             }}
           >
-            <View
-              testID="settings-close"
-              role="button"
-              accessibilityLabel="Close settings"
-              onPress={() => settingsOpen.set(false)}
-              style={{
-                position: "absolute",
-                top: 14,
-                right: 14,
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                backgroundColor: "rgba(255,255,255,0.14)",
-                alignItems: "center",
-                justifyContent: "center",
-                zIndex: 10,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "rgba(255,255,255,0.22)" }}
-            >
-              <Icon name="close" size={12.5} color="#ffffff" />
+            <View style={{ position: "absolute", top: 18, right: 18, zIndex: 10 }}>
+              <RoundButton
+                testID="settings-close"
+                icon="close"
+                label="Close settings"
+                filled
+                size={34}
+                onPress={() => settingsOpen.set(false)}
+              />
             </View>
 
             <Text
               style={{
                 color: "#ffffff",
-                fontSize: isStacked() ? 18 : 20,
+                fontSize: isStacked() ? 20 : 24,
                 fontWeight: "700",
                 letterSpacing: -0.3,
               }}

@@ -17,6 +17,7 @@ import {
   TransitionMiniWave,
   type IconName,
 } from "../../shared/components/Icons";
+import { GLASS } from "../../shared/glass";
 
 function LabRow(props: {
   icon: IconName;
@@ -35,35 +36,35 @@ function LabRow(props: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        backgroundColor: "#232325",
-        borderRadius: 16,
+        backgroundColor: GLASS.fill,
+        borderRadius: 20,
         paddingVertical: 14,
         paddingHorizontal: 14,
         gap: 14,
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.04)",
+        borderColor: GLASS.hairline,
         cursor: "pointer",
       }}
-      hoverStyle={{ backgroundColor: "#2a2a2d" }}
+      hoverStyle={{ backgroundColor: GLASS.fillHover }}
       activeStyle={{ scale: 0.99 }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14, flex: 1 }}>
         <View
           style={{
-            width: 30,
-            height: 30,
-            borderRadius: 15,
-            backgroundColor: "#f4f4f5",
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            backgroundColor: GLASS.cream,
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
           }}
         >
-          <Icon name={props.icon} size={15} color="#18181b" />
+          <Icon name={props.icon} size={17} color="#18181b" />
         </View>
         <View style={{ gap: 1 }}>
-          <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>{props.title}</Text>
-          <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>{props.subtitle}</Text>
+          <Text style={{ color: "#ffffff", fontSize: 14, lineHeight: 19, fontWeight: "700" }}>{props.title}</Text>
+          <Text style={{ color: GLASS.textQuiet, fontSize: 12, lineHeight: 17 }}>{props.subtitle}</Text>
         </View>
       </View>
 
@@ -116,7 +117,7 @@ export function AudioLabPane() {
                           paddingVertical: 6,
                           paddingHorizontal: 13,
                           borderRadius: 999,
-                          backgroundColor: active() ? "#ffffff" : "#252527",
+                          backgroundColor: active() ? "#ffffff" : GLASS.fill,
                           cursor: "pointer",
                         }}
                       >
@@ -137,7 +138,7 @@ export function AudioLabPane() {
 
               <View
                 style={{
-                  backgroundColor: "#232325",
+                  backgroundColor: GLASS.fill,
                   borderRadius: 18,
                   padding: 18,
                   gap: 16,
@@ -226,8 +227,8 @@ export function AudioLabPane() {
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        backgroundColor: active() ? "rgba(255,255,255,0.14)" : "#232325",
-                        borderRadius: 14,
+                        backgroundColor: active() ? "rgba(255,255,255,0.14)" : GLASS.fill,
+                        borderRadius: 18,
                         paddingVertical: 13,
                         paddingHorizontal: 15,
                         cursor: "pointer",
@@ -277,8 +278,8 @@ export function AudioLabPane() {
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        backgroundColor: active() ? "rgba(255,255,255,0.14)" : "#232325",
-                        borderRadius: 14,
+                        backgroundColor: active() ? "rgba(255,255,255,0.14)" : GLASS.fill,
+                        borderRadius: 18,
                         paddingVertical: 13,
                         paddingHorizontal: 15,
                         cursor: "pointer",

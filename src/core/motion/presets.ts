@@ -18,8 +18,6 @@ export const SPRING_SPATIAL = { stiffness: 380, damping: 34, mass: 1 } as const;
 /** Crisp tactile spring for floating rail/drawer, pill & popovers */
 export const SPRING_SNAPPY = { stiffness: 360, damping: 32, mass: 0.9 } as const;
 
-/** Gentle atmospheric spring for drawer morph & hero drift */
-
 export function animateLayoutChange() {
   if (reduceMotion()) return;
   LayoutAnimation.configureNext({

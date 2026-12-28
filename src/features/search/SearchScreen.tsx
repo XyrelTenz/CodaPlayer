@@ -1,8 +1,7 @@
-import { Scroll, Text, View, windowSize } from "nsh";
+import { Text, View, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
-  SIDEBAR_INSET,
   activeSearchFilter,
   addSearchHistory,
   onlineResults,
@@ -18,13 +17,20 @@ import {
   searchMode,
   searchQuery,
   showToast,
-  sidebarExpanded,
   tracks,
 } from "../../core/state";
 import type { MoodCard } from "../../core/types/music";
 import { formatTime } from "../../core/utils/format";
-import { AlbumArt } from "../../shared/components/AlbumArt";
+import { Glide } from "../../shared/components/Glide";
 import { Icon } from "../../shared/components/Icons";
+import {
+  Page,
+  PageTitle,
+  RoundButton,
+  SectionTitle,
+  TrackRow,
+} from "../../shared/components/Page";
+import { GLASS, glassPane } from "../../shared/glass";
 
 function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
   const active = () => activeSearchFilter() === props.card.matchTag;
@@ -43,52 +49,52 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
         }
       }}
       style={{
-        width: props.fullWidth ? "100%" : "48.8%",
-        height: 68,
-        borderRadius: 12,
-        paddingHorizontal: 16,
-        justifyContent: "flex-start",
-        paddingTop: 14,
+        width: props.fullWidth ? "100%" : "47.8%",
+        height: 92,
+        borderRadius: 22,
+        padding: 16,
+        justifyContent: "flex-end",
         position: "relative",
         overflow: "hidden",
-        backgroundImage: `linear-gradient(125deg, ${props.card.gradientFrom} 0%, ${props.card.gradientTo} 100%)`,
-        borderWidth: active() ? 2 : 0,
-        borderColor: "#ffffff",
+        backgroundColor: "#131315",
+        // Dark glass with the mood's light coming in at one corner
+        backgroundImage: `radial-gradient(ellipse at 100% 0%, ${props.card.gradientFrom}e6 0%, ${props.card.gradientTo}8c 38%, ${props.card.gradientTo}2e 70%, ${props.card.gradientTo}14 100%)`,
+        borderWidth: active() ? 2 : 1,
+        borderColor: active() ? "#ffffff" : GLASS.hairline,
         cursor: "pointer",
+        transitionProperty: "transform",
+        transitionDuration: "140ms",
       }}
-      hoverStyle={{ opacity: 0.94 }}
-      activeStyle={{ scale: 0.98 }}
+      hoverStyle={{ borderColor: "rgba(255, 255, 255, 0.34)" }}
+      activeStyle={{ scale: 0.97 }}
     >
-      <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
+      <Text
+        style={{
+          color: GLASS.text,
+          fontSize: 16,
+          lineHeight: 22,
+          fontWeight: "700",
+          letterSpacing: -0.3,
+          numberOfLines: 1,
+        }}
+      >
         {props.card.label}
       </Text>
-      <View
-        style={{
-          position: "absolute",
-          right: 6,
-          bottom: 2,
-          width: 42,
-          height: 42,
-          borderRadius: 10,
-          backgroundColor: props.card.accentBox,
-          pointerEvents: "none",
-        }}
-      />
     </View>
   );
 }
+
+/** Which of the online results show. */
+const RESULT_MODES = [
+  { id: "all", label: "All" },
+  { id: "full", label: "Full Audio" },
+  { id: "catalog", label: "Previews" },
+] as const;
 
 export function SearchScreen() {
   const winW = () => windowSize().width || 1280;
   const isStacked = () => winW() < 860;
   const isSingleColCards = () => winW() < 480;
-  const isCompactBottom = () => winW() < 560;
-
-  const leftPad = () => {
-    if (winW() < 620) return 20;
-    return sidebarExpanded() ? SIDEBAR_INSET : 56;
-  };
-  const rightPad = () => (winW() < 620 ? 20 : 28);
 
   const isYoutubeLink = () => {
     const q = searchQuery().trim().toLowerCase();
@@ -125,16 +131,7 @@ export function SearchScreen() {
   const hasFilter = () => searchQuery().trim().length > 0 || Boolean(activeSearchFilter());
 
   return (
-    <Scroll
-      testID="search-screen"
-      style={{ flex: 1, backgroundColor: "#000000" }}
-      contentStyle={{
-        paddingTop: isCompactBottom() ? 58 : 74,
-        paddingLeft: leftPad(),
-        paddingRight: rightPad(),
-        paddingBottom: isCompactBottom() ? 92 : 48,
-      }}
-    >
+    <Page testID="search-screen">
       <View
         style={{
           flexDirection: isStacked() ? "column" : "row",
@@ -150,24 +147,23 @@ export function SearchScreen() {
             gap: 18,
           }}
         >
-          <Text style={{ color: "#ffffff", fontSize: 34, fontWeight: "700", letterSpacing: -0.6 }}>
-            Search
-          </Text>
+          <PageTitle title="Search" />
 
           <View
-            style={{
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: "#1d1d1f",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.06)",
-              paddingHorizontal: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-            }}
+            style={[
+              glassPane(25),
+              {
+                height: 50,
+                paddingLeft: 18,
+                paddingRight: 8,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+              },
+            ]}
+            focusWithinStyle={{ borderColor: "rgba(255, 255, 255, 0.42)" }}
           >
-            <Icon name="search" size={15} color="rgba(255,255,255,0.52)" />
+            <Icon name="search" size={18} color={GLASS.icon} />
             <Input
               testID="search-input"
               value={searchQuery()}
@@ -185,32 +181,22 @@ export function SearchScreen() {
               style={{
                 flex: 1,
                 color: "#ffffff",
-                placeholderColor: "rgba(255,255,255,0.4)",
-                fontSize: 12.5,
-                height: 32,
+                placeholderColor: "rgba(255,255,255,0.5)",
+                fontSize: 14,
+                height: 40,
               }}
             />
             <If when={searchQuery().length > 0 || Boolean(activeSearchFilter())}>
-              <View
-                role="button"
-                accessibilityLabel="Clear search"
+              <RoundButton
+                icon="close"
+                label="Clear search"
+                size={32}
                 onPress={() => {
                   searchQuery.set("");
                   activeSearchFilter.set(null);
                   scheduleOnlineSearch("");
                 }}
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-              >
-                <Icon name="close" size={12} color="rgba(255,255,255,0.65)" />
-              </View>
+              />
             </If>
           </View>
 
@@ -218,20 +204,19 @@ export function SearchScreen() {
             <View
               role="button"
               onPress={() => showToast("YouTube link queued for stream preview")}
-              style={{
-                borderRadius: 12,
-                backgroundColor: "#18181b",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.1)",
-                padding: 12,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+              style={[
+                glassPane(20),
+                {
+                  padding: 16,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 14,
+                  cursor: "pointer",
+                },
+              ]}
+              hoverStyle={{ backgroundColor: GLASS.fillHover }}
             >
-              <Icon name="video" size={16} color="#ef4444" />
+              <Icon name="video" size={20} color="#f87171" />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "600" }}>
                   YouTube link detected
@@ -249,9 +234,9 @@ export function SearchScreen() {
                 role="button"
                 onPress={() => activeSearchFilter.set(null)}
                 style={{
-                  height: 28,
-                  paddingHorizontal: 12,
-                  borderRadius: 14,
+                  height: 34,
+                  paddingHorizontal: 16,
+                  borderRadius: 17,
                   backgroundColor: "#ffffff",
                   flexDirection: "row",
                   alignItems: "center",
@@ -268,7 +253,7 @@ export function SearchScreen() {
           </If>
 
           <If when={!hasFilter()}>
-            <View style={{ gap: 10, marginTop: 4 }}>
+            <View style={{ gap: 4 }}>
               <Each of={searchHistory()} key={(term) => term}>
                 {(term) => (
                   <View
@@ -276,11 +261,11 @@ export function SearchScreen() {
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 8,
-                      paddingVertical: 4,
-                      paddingHorizontal: 4,
-                      borderRadius: 10,
+                      padding: 6,
+                      marginHorizontal: -6,
+                      borderRadius: 22,
                     }}
-                    hoverStyle={{ backgroundColor: "rgba(255,255,255,0.06)" }}
+                    hoverStyle={{ backgroundColor: GLASS.fillHover }}
                   >
                     <View
                       role="button"
@@ -300,21 +285,22 @@ export function SearchScreen() {
                     >
                       <View
                         style={{
-                          width: 30,
-                          height: 30,
-                          borderRadius: 15,
-                          backgroundColor: "#d4d4d4",
+                          width: 36,
+                          height: 36,
+                          borderRadius: 18,
+                          backgroundColor: GLASS.fill,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Icon name="clock" size={15} color="#18181b" />
+                        <Icon name="clock" size={16} color={GLASS.icon} />
                       </View>
                       <Text
                         style={{
                           flex: 1,
-                          color: "#f4f4f5",
-                          fontSize: 13.5,
+                          color: GLASS.text,
+                          fontSize: 14.5,
+                          lineHeight: 20,
                           fontWeight: "600",
                           numberOfLines: 1,
                         }}
@@ -322,22 +308,12 @@ export function SearchScreen() {
                         {term()}
                       </Text>
                     </View>
-                    <View
-                      role="button"
-                      accessibilityLabel={`Remove ${term()}`}
+                    <RoundButton
+                      icon="close"
+                      label={`Remove ${term()}`}
+                      size={30}
                       onPress={() => removeSearchHistory(term())}
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 12,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                    >
-                      <Icon name="close" size={12} color="rgba(255,255,255,0.45)" />
-                    </View>
+                    />
                   </View>
                 )}
               </Each>
@@ -348,43 +324,35 @@ export function SearchScreen() {
             <View style={{ gap: 10 }}>
               {/* Online source filter pills */}
               <If when={onlineResults().length > 0 || searchLoading()}>
-                <View
-                  style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}
-                >
-                  {(
-                    [
-                      { id: "all", label: "All" },
-                      { id: "full", label: "Full Audio" },
-                      { id: "catalog", label: "Previews" },
-                    ] as const
-                  ).map((pill) => {
-                    const active = () => searchMode() === pill.id;
-                    return (
-                      <View
-                        role="button"
-                        onPress={() => searchMode.set(pill.id)}
+                <View style={[glassPane(20), { overflow: "hidden", alignSelf: "flex-start" }]}>
+                  <Glide
+                    items={RESULT_MODES}
+                    value={searchMode()}
+                    onChange={(id) => searchMode.set(id)}
+                    radius={15}
+                    testID={(mode) => `search-mode-${mode.id}`}
+                    label={(mode) => `Show ${mode.label}`}
+                    style={{ flexDirection: "row", padding: 4, gap: 2 }}
+                    itemStyle={{
+                      height: 30,
+                      paddingHorizontal: 14,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {(mode, marked) => (
+                      <Text
                         style={{
-                          height: 24,
-                          paddingHorizontal: 10,
-                          borderRadius: 12,
-                          backgroundColor: active() ? "#ffffff" : "rgba(255,255,255,0.09)",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
+                          color: marked ? GLASS.ink : GLASS.text,
+                          fontSize: 12.5,
+                          lineHeight: 18,
+                          fontWeight: "600",
                         }}
                       >
-                        <Text
-                          style={{
-                            color: active() ? "#000000" : "rgba(255,255,255,0.75)",
-                            fontSize: 11,
-                            fontWeight: "600",
-                          }}
-                        >
-                          {pill.label}
-                        </Text>
-                      </View>
-                    );
-                  })}
+                        {mode.label}
+                      </Text>
+                    )}
+                  </Glide>
                 </View>
               </If>
 
@@ -393,53 +361,15 @@ export function SearchScreen() {
                 <View style={{ gap: 4 }}>
                   <Each of={filteredTracks()} key={(t) => `local-${t.id}`}>
                     {(track) => (
-                      <View
-                        role="button"
+                      <TrackRow
+                        track={track()}
+                        subtitle={`${track().artist} · ${track().album}`}
                         onMouseEnter={() => preloadOnHover(track())}
                         onPress={() => {
                           addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
                           playTrack(track().id);
                         }}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 12,
-                          paddingVertical: 6,
-                          paddingHorizontal: 6,
-                          borderRadius: 10,
-                          cursor: "pointer",
-                        }}
-                        hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
-                      >
-                        <AlbumArt
-                          track={track()}
-                          width={42}
-                          height={42}
-                          borderRadius={8}
-                          showWordmark={false}
-                        />
-                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                          <Text
-                            style={{
-                              color: "#ffffff",
-                              fontSize: 13.5,
-                              fontWeight: "600",
-                              numberOfLines: 1,
-                            }}
-                          >
-                            {track().title}
-                          </Text>
-                          <Text
-                            style={{
-                              color: "rgba(255,255,255,0.55)",
-                              fontSize: 11.5,
-                              numberOfLines: 1,
-                            }}
-                          >
-                            {track().artist} · {track().album}
-                          </Text>
-                        </View>
-                      </View>
+                      />
                     )}
                   </Each>
                 </View>
@@ -456,87 +386,39 @@ export function SearchScreen() {
 
               <If when={filteredOnline().length > 0}>
                 <View style={{ gap: 4 }}>
-                  <Text
-                    style={{
-                      color: "rgba(255,255,255,0.48)",
-                      fontSize: 11,
-                      fontWeight: "700",
-                      paddingHorizontal: 6,
-                      marginTop: 2,
-                    }}
-                  >
-                    ONLINE
-                  </Text>
+                  <SectionTitle title="Online" />
                   <Each of={filteredOnline()} key={(t) => `online-${t.id}`}>
                     {(track) => (
-                      <View
-                        role="button"
+                      <TrackRow
+                        track={track()}
+                        subtitle={`${track().artist} · ${formatTime(track().duration)}`}
                         onMouseEnter={() => preloadOnHover(track())}
                         onPress={() => {
                           addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
                           playStreamTrack(track());
                         }}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 12,
-                          paddingVertical: 6,
-                          paddingHorizontal: 6,
-                          borderRadius: 10,
-                          cursor: "pointer",
-                        }}
-                        hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
-                      >
-                        <AlbumArt
-                          track={track()}
-                          width={42}
-                          height={42}
-                          borderRadius={8}
-                          showWordmark={false}
-                        />
-                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                          <Text
+                        trailing={
+                          <View
                             style={{
-                              color: "#ffffff",
-                              fontSize: 13.5,
-                              fontWeight: "600",
-                              numberOfLines: 1,
+                              paddingHorizontal: 9,
+                              paddingVertical: 3,
+                              borderRadius: 10,
+                              backgroundColor: track().isPreview ? GLASS.fillHover : GLASS.cream,
+                              flexShrink: 0,
                             }}
                           >
-                            {track().title}
-                          </Text>
-                          <Text
-                            style={{
-                              color: "rgba(255,255,255,0.55)",
-                              fontSize: 11.5,
-                              numberOfLines: 1,
-                            }}
-                          >
-                            {track().artist} · {formatTime(track().duration)}
-                          </Text>
-                        </View>
-                        <View
-                          style={{
-                            paddingHorizontal: 7,
-                            paddingVertical: 2,
-                            borderRadius: 999,
-                            backgroundColor: track().isPreview
-                              ? "rgba(255,255,255,0.10)"
-                              : "rgba(255,255,255,0.92)",
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              color: track().isPreview ? "rgba(255,255,255,0.75)" : "#000000",
-                              fontSize: 9.5,
-                              fontWeight: "700",
-                            }}
-                          >
-                            {track().isPreview ? "30S" : "FULL"}
-                          </Text>
-                        </View>
-                      </View>
+                            <Text
+                              style={{
+                                color: track().isPreview ? GLASS.text : GLASS.ink,
+                                fontSize: 11,
+                                fontWeight: "700",
+                              }}
+                            >
+                              {track().isPreview ? "30S" : "FULL"}
+                            </Text>
+                          </View>
+                        }
+                      />
                     )}
                   </Each>
                 </View>
@@ -558,15 +440,13 @@ export function SearchScreen() {
         {/* Right column: Moods & moments + Genres vibrant gradient cards */}
         <View style={{ flex: 1, minWidth: 0, width: "100%", gap: 22 }}>
           <View style={{ gap: 12 }}>
-            <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "700" }}>
-              Moods & moments
-            </Text>
+            <SectionTitle title="Moods & moments" />
             <View
               style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
                 justifyContent: "space-between",
-                gap: 10,
+                gap: 12,
               }}
             >
               <Each of={MOOD_CARDS} key={(c) => c.id}>
@@ -576,13 +456,13 @@ export function SearchScreen() {
           </View>
 
           <View style={{ gap: 12 }}>
-            <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "700" }}>Genres</Text>
+            <SectionTitle title="Genres" />
             <View
               style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
                 justifyContent: "space-between",
-                gap: 10,
+                gap: 12,
               }}
             >
               <Each of={GENRE_CARDS} key={(c) => c.id}>
@@ -592,6 +472,6 @@ export function SearchScreen() {
           </View>
         </View>
       </View>
-    </Scroll>
+    </Page>
   );
 }

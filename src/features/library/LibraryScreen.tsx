@@ -1,8 +1,8 @@
-import { Scroll, Text, View, windowSize } from "nsh";
+import { Scroll, Text, View, windowSize, type JSX } from "nsh";
 import { STATS_FAN_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
-  SIDEBAR_INSET,
+  activeMatugen,
   createPlaylistOpen,
   formattedListenedTime,
   getTrack,
@@ -15,14 +15,26 @@ import {
   preloadOnHover,
   playlists,
   recentTracks,
-  sidebarExpanded,
   toggleLike,
   totalPlays,
   tracks,
 } from "../../core/state";
 import type { LibraryTab, Track } from "../../core/types/music";
+import { formatTime } from "../../core/utils/format";
 import { AlbumArt } from "../../shared/components/AlbumArt";
-import { Icon } from "../../shared/components/Icons";
+import { Glide } from "../../shared/components/Glide";
+import { Icon, type IconName } from "../../shared/components/Icons";
+import {
+  EmptyState,
+  Page,
+  PageTitle,
+  PillButton,
+  RoundButton,
+  RowMeta,
+  SectionTitle,
+  TrackRow,
+} from "../../shared/components/Page";
+import { GLASS, glassPane } from "../../shared/glass";
 
 const TABS: { id: LibraryTab; label: string }[] = [
   { id: "all", label: "All" },
@@ -32,101 +44,119 @@ const TABS: { id: LibraryTab; label: string }[] = [
   { id: "devices", label: "From devices" },
 ];
 
-function TrackRow(props: { track: Track }) {
-  const liked = () => isLiked(props.track.id);
+/** Every tab but the first is also a card of the overview. */
+function OverviewCard(props: {
+  icon: IconName;
+  title: string;
+  count: string;
+  width: `${number}%`;
+  onPress: () => void;
+  children?: JSX.Element;
+}) {
   return (
     <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-        paddingVertical: 4,
-        paddingHorizontal: 6,
-        borderRadius: 10,
-      }}
-      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.06)" }}
-    >
-      <View
-        role="button"
-        onMouseEnter={() => preloadOnHover(props.track)}
-        onPress={() => playTrack(props.track.id)}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
-          paddingVertical: 3,
-          paddingHorizontal: 2,
+      role="button"
+      accessibilityLabel={`${props.title}, ${props.count}`}
+      onPress={props.onPress}
+      style={[
+        glassPane(24),
+        {
+          width: props.width,
+          minHeight: 132,
+          padding: 18,
+          justifyContent: "space-between",
+          gap: 18,
+          position: "relative",
+          overflow: "hidden",
           cursor: "pointer",
-        }}
-        activeStyle={{ opacity: 0.8 }}
-      >
-        <AlbumArt
-          track={props.track}
-          width={42}
-          height={42}
-          borderRadius={8}
-          showWordmark={false}
-        />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text
-            style={{
-              color: "#f4f4f5",
-              fontSize: 13.5,
-              fontWeight: "600",
-              numberOfLines: 1,
-            }}
-          >
-            {props.track.title}
-          </Text>
-          <Text
-            style={{
-              color: "rgba(255,255,255,0.52)",
-              fontSize: 11.5,
-              numberOfLines: 1,
-            }}
-          >
-            {props.track.artist}
-          </Text>
-        </View>
-      </View>
+          transitionProperty: "background-color, transform",
+          transitionDuration: "160ms",
+        },
+      ]}
+      hoverStyle={{ backgroundColor: GLASS.fillHover }}
+      activeStyle={{ scale: 0.97 }}
+    >
+      {props.children}
       <View
-        role="button"
-        accessibilityLabel={liked() ? "Unlike song" : "Like song"}
-        onPress={() => toggleLike(props.track.id)}
         style={{
-          width: 30,
-          height: 30,
-          borderRadius: 15,
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          backgroundColor: GLASS.fillHover,
           alignItems: "center",
           justifyContent: "center",
-          cursor: "pointer",
         }}
-        hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
       >
-        <Icon
-          name={liked() ? "heart-filled" : "heart"}
-          size={15}
-          color={liked() ? "#f43f5e" : "rgba(255,255,255,0.40)"}
-        />
+        <Icon name={props.icon} size={17} color={GLASS.text} />
       </View>
+      <View style={{ gap: 3 }}>
+        <Text style={{ color: GLASS.text, fontSize: 15, lineHeight: 20, fontWeight: "700", numberOfLines: 1 }}>
+          {props.title}
+        </Text>
+        <Text style={{ color: GLASS.textQuiet, fontSize: 12.5, lineHeight: 17, numberOfLines: 1 }}>
+          {props.count}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Stat(props: { value: string; label: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Text
+        style={{
+          color: GLASS.text,
+          fontSize: 46,
+          lineHeight: 50,
+          fontWeight: "700",
+          letterSpacing: -1.6,
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {props.value}
+      </Text>
+      <Text style={{ color: GLASS.textQuiet, fontSize: 13 }}>{props.label}</Text>
+    </View>
+  );
+}
+
+function SongList(props: { tracks: Track[] }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Each of={props.tracks} key={(t) => t.id}>
+        {(track) => {
+          const liked = () => isLiked(track().id);
+          return (
+            <TrackRow
+              track={track()}
+              subtitle={track().artist}
+              onMouseEnter={() => preloadOnHover(track())}
+              onPress={() => playTrack(track().id)}
+              trailing={
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <RowMeta>{formatTime(track().duration)}</RowMeta>
+                  <RoundButton
+                    icon={liked() ? "heart-filled" : "heart"}
+                    label={liked() ? "Unlike song" : "Like song"}
+                    color={liked() ? "#fb7185" : undefined}
+                    onPress={() => toggleLike(track().id)}
+                  />
+                </View>
+              }
+            />
+          );
+        }}
+      </Each>
     </View>
   );
 }
 
 export function LibraryScreen() {
   const winW = () => windowSize().width || 1280;
-  const isCompactBottom = () => winW() < 560;
   const isTwoByTwo = () => winW() < 920;
   const isStackedStats = () => winW() < 640;
   const showFanCovers = () => winW() >= 760 || winW() < 640;
-
-  const leftPad = () => {
-    if (winW() < 620) return 20;
-    return sidebarExpanded() ? SIDEBAR_INSET : 56;
-  };
-  const rightPad = () => (winW() < 620 ? 20 : 32);
 
   const tabMotion = createKeyedEntrance(libraryTab, 240);
 
@@ -135,171 +165,105 @@ export function LibraryScreen() {
 
   const peekTrack = () => getTrack("waste-of-time") ?? tracks()[0];
 
-  const bentoCardWidth = () => (isTwoByTwo() ? "48.2%" : "23.8%");
+  const cardWidth = () => (isTwoByTwo() ? "47.8%" : "23.4%");
+  const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
 
   return (
-    <Scroll
-      testID="library-screen"
-      style={{ flex: 1, backgroundColor: "#000000" }}
-      contentStyle={{
-        paddingTop: isCompactBottom() ? 58 : 74,
-        paddingLeft: leftPad(),
-        paddingRight: rightPad(),
-        paddingBottom: isCompactBottom() ? 92 : 48,
-        gap: 20,
-      }}
-    >
-      <View style={{ gap: 4 }}>
-        <Text style={{ color: "#ffffff", fontSize: 34, fontWeight: "700", letterSpacing: -0.6 }}>
-          Library
-        </Text>
-        <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 13 }}>
-          Your playlists and liked songs
-        </Text>
-      </View>
+    <Page testID="library-screen">
+      <PageTitle title="Library" subtitle="Your playlists and liked songs" />
 
-      <Scroll
-        horizontal
-        scrollbar={false}
-        contentStyle={{ flexDirection: "row", gap: 8, paddingVertical: 2 }}
-      >
-        <Each of={TABS} key={(t) => t.id}>
-          {(tab) => {
-            const active = () => libraryTab() === tab().id;
-            return (
-              <View
-                testID={`lib-tab-${tab().id}`}
-                role="button"
-                accessibilityLabel={`Show ${tab().label}`}
-                onPress={() => libraryTab.set(tab().id)}
+      <Scroll horizontal scrollbar={false}>
+        <View style={[glassPane(23), { overflow: "hidden" }]}>
+          <Glide
+            items={TABS}
+            value={libraryTab()}
+            onChange={(id) => libraryTab.set(id)}
+            radius={18}
+            testID={(tab) => `lib-tab-${tab.id}`}
+            label={(tab) => `Show ${tab.label}`}
+            style={{ flexDirection: "row", padding: 4, gap: 2 }}
+            itemStyle={{
+              height: 36,
+              paddingHorizontal: 18,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {(tab, marked) => (
+              <Text
                 style={{
-                  height: 32,
-                  paddingHorizontal: 16,
-                  borderRadius: 16,
-                  backgroundColor: active() ? "#ffffff" : "rgba(255,255,255,0.09)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  transitionProperty: "background-color, transform",
-                  transitionDuration: 160,
+                  color: marked ? GLASS.ink : GLASS.text,
+                  fontSize: 13,
+                  lineHeight: 18,
+                  fontWeight: "600",
                 }}
-                hoverStyle={{
-                  backgroundColor: active() ? "#ffffff" : "rgba(255,255,255,0.16)",
-                }}
-                activeStyle={{ scale: 0.95 }}
               >
-                <Text
-                  style={{
-                    color: active() ? "#000000" : "#e4e4e7",
-                    fontSize: 12.5,
-                    fontWeight: "600",
-                  }}
-                >
-                  {tab().label}
-                </Text>
-              </View>
-            );
-          }}
-        </Each>
+                {tab.label}
+              </Text>
+            )}
+          </Glide>
+        </View>
       </Scroll>
 
       <View
         style={{
-          gap: 20,
+          gap: 24,
           opacity: tabMotion,
           transform: [
-            {
-              translateY: tabMotion.interpolate({
-                inputRange: [0, 1],
-                outputRange: [8, 0],
-              }),
-            },
+            { translateY: tabMotion.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
           ],
         }}
       >
         <If when={libraryTab() === "all"}>
           <View
             testID="library-stats-card"
-            style={{
-              borderRadius: 18,
-              backgroundColor: "#141416",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.06)",
-              paddingHorizontal: 22,
-              paddingVertical: 18,
-              flexDirection: isStackedStats() ? "column" : "row",
-              alignItems: isStackedStats() ? "flex-start" : "center",
-              justifyContent: "space-between",
-              gap: 18,
-              overflow: "hidden",
-            }}
+            style={[
+              glassPane(28),
+              {
+                // The song's color, from the corner the covers are in
+                backgroundImage: `radial-gradient(ellipse at 92% 20%, ${activeMatugen().primaryDeep}80 0%, ${activeMatugen().primaryDeep}24 42%, ${activeMatugen().primaryDeep}00 78%), ${GLASS.sheen}`,
+                paddingHorizontal: 28,
+                paddingVertical: 26,
+                flexDirection: isStackedStats() ? "column" : "row",
+                alignItems: isStackedStats() ? "flex-start" : "center",
+                justifyContent: "space-between",
+                gap: 20,
+                overflow: "hidden",
+              },
+            ]}
           >
-            <View style={{ gap: 10, flex: 1, minWidth: 0 }}>
-              <Text style={{ color: "rgba(255,255,255,0.82)", fontSize: 12, fontWeight: "700" }}>
+            <View style={{ gap: 16, flex: isStackedStats() ? undefined : 1, minWidth: 0 }}>
+              <Text style={{ color: GLASS.cream, fontSize: 13, fontWeight: "600" }}>
                 DECEMBER 2026 so far
               </Text>
-              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 24 }}>
-                <View>
-                  <Text
-                    style={{
-                      color: "#ffffff",
-                      fontSize: 30,
-                      fontWeight: "700",
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {totalPlays()}
-                  </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>plays</Text>
-                </View>
-                <View>
-                  <Text
-                    style={{
-                      color: "#ffffff",
-                      fontSize: 30,
-                      fontWeight: "700",
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {formattedListenedTime()}
-                  </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>listened</Text>
-                </View>
+              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 32 }}>
+                <Stat value={String(totalPlays())} label="plays" />
+                <Stat value={formattedListenedTime()} label="listened" />
               </View>
-              <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 12, numberOfLines: 1 }}>
+              <Text style={{ color: GLASS.textQuiet, fontSize: 13, numberOfLines: 1 }}>
                 Most played: FM Static · Alan Walker · Au/Ra
               </Text>
             </View>
 
             <If when={showFanCovers()}>
-              <View
-                style={{
-                  width: 210,
-                  height: 78,
-                  position: "relative",
-                  flexShrink: 0,
-                  justifyContent: "center",
-                }}
-              >
+              <View style={{ width: 268, height: 112, position: "relative", flexShrink: 0 }}>
                 <Each of={fanTracks()} key={(t) => t.id}>
                   {(track, idx) => {
-                    const offsets = [0, 44, 88, 132];
-                    const angles = ["-7deg", "-2deg", "3deg", "8deg"];
+                    const angles = ["-8deg", "-3deg", "3deg", "8deg"];
                     const zOrders = [2, 3, 4, 1];
                     return (
                       <View
                         style={{
                           position: "absolute",
-                          left: offsets[idx()] ?? 0,
-                          top: 8,
+                          left: idx() * 57,
+                          top: 9,
                           zIndex: zOrders[idx()] ?? 1,
                           transform: [{ rotate: angles[idx()] ?? "0deg" }],
-                          borderRadius: 8,
-                          borderWidth: 1,
-                          borderColor: "rgba(255,255,255,0.14)",
+                          borderRadius: 16,
+                          boxShadow: "0 10px 24px rgba(0, 0, 0, 0.45)",
                         }}
                       >
-                        <AlbumArt track={track()} width={64} height={64} borderRadius={7} />
+                        <AlbumArt track={track()} width={92} height={92} borderRadius={16} />
                       </View>
                     );
                   }}
@@ -308,220 +272,124 @@ export function LibraryScreen() {
             </If>
           </View>
 
-          {/* 4 Bento cards */}
           <View
             style={{
               flexDirection: "row",
               flexWrap: "wrap",
               justifyContent: "space-between",
-              gap: 12,
+              gap: 14,
             }}
           >
-            <View
-              role="button"
+            <OverviewCard
+              icon="heart"
+              title="Liked songs"
+              count={likedTracks().length === 0 ? "No songs yet" : songs(likedTracks().length)}
+              width={cardWidth()}
               onPress={() => libraryTab.set("liked")}
-              style={{
-                width: bentoCardWidth(),
-                minHeight: 98,
-                borderRadius: 16,
-                backgroundColor: "#1a1a1c",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.06)",
-                padding: 16,
-                gap: 4,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "#232326" }}
-              activeStyle={{ scale: 0.98 }}
-            >
-              <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
-                Liked songs
-              </Text>
-              <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 11.5 }}>
-                {likedTracks().length === 0
-                  ? "No songs yet"
-                  : `${likedTracks().length} ${likedTracks().length === 1 ? "song" : "songs"}`}
-              </Text>
-            </View>
-
-            <View
-              role="button"
+            />
+            <OverviewCard
+              icon="library"
+              title="Playlists"
+              count={`${playlists().length} playlists`}
+              width={cardWidth()}
               onPress={() => libraryTab.set("playlists")}
-              style={{
-                width: bentoCardWidth(),
-                minHeight: 98,
-                borderRadius: 16,
-                backgroundColor: "#1a1a1c",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.06)",
-                padding: 16,
-                gap: 4,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "#232326" }}
-              activeStyle={{ scale: 0.98 }}
-            >
-              <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>Playlists</Text>
-              <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 11.5 }}>
-                {playlists().length} playlists
-              </Text>
-            </View>
-
-            <View
-              role="button"
+            />
+            <OverviewCard
+              icon="clock"
+              title="Played lately"
+              count={songs(tracks().length + 36)}
+              width={cardWidth()}
               onPress={() => libraryTab.set("history")}
-              style={{
-                width: bentoCardWidth(),
-                minHeight: 98,
-                borderRadius: 16,
-                backgroundColor: "#1a1a1c",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.06)",
-                padding: 16,
-                gap: 4,
-                overflow: "hidden",
-                position: "relative",
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "#232326" }}
-              activeStyle={{ scale: 0.98 }}
             >
-              <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
-                Played lately
-              </Text>
-              <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 11.5 }}>
-                {tracks().length + 36} songs
-              </Text>
               <View
                 style={{
                   position: "absolute",
-                  right: 8,
-                  bottom: -6,
-                  transform: [{ rotate: "-6deg" }],
-                  borderRadius: 8,
-                  overflow: "hidden",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.12)",
+                  right: -10,
+                  top: -10,
+                  transform: [{ rotate: "9deg" }],
+                  borderRadius: 16,
+                  boxShadow: "0 10px 24px rgba(0, 0, 0, 0.45)",
                   pointerEvents: "none",
                 }}
               >
-                <AlbumArt track={peekTrack()} width={54} height={54} borderRadius={7} />
+                <AlbumArt track={peekTrack()} width={84} height={84} borderRadius={16} />
               </View>
-            </View>
-
-            <View
-              role="button"
+            </OverviewCard>
+            <OverviewCard
+              icon="folder"
+              title="From devices"
+              count={
+                localTracks().length === 0 ? "0 playlists" : `${localTracks().length} local tracks`
+              }
+              width={cardWidth()}
               onPress={() => libraryTab.set("devices")}
-              style={{
-                width: bentoCardWidth(),
-                minHeight: 98,
-                borderRadius: 16,
-                backgroundColor: "#1a1a1c",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.06)",
-                padding: 16,
-                gap: 4,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "#232326" }}
-              activeStyle={{ scale: 0.98 }}
-            >
-              <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
-                From devices
-              </Text>
-              <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 11.5 }}>
-                {localTracks().length === 0
-                  ? "0 playlists"
-                  : `${localTracks().length} local tracks`}
-              </Text>
-            </View>
+            />
           </View>
 
-          <View style={{ gap: 8, marginTop: 6 }}>
-            <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "700" }}>Played lately</Text>
-            <View style={{ gap: 2 }}>
-              <Each of={recentTracks()} key={(t) => t.id}>
-                {(track) => <TrackRow track={track()} />}
-              </Each>
-            </View>
+          <View style={{ gap: 10 }}>
+            <SectionTitle title="Played lately" />
+            <SongList tracks={recentTracks()} />
           </View>
         </If>
 
         <If when={libraryTab() === "playlists"}>
           <View style={{ gap: 14 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Playlists</Text>
-              <View
-                role="button"
-                onPress={() => createPlaylistOpen.set(true)}
-                style={{
-                  height: 32,
-                  paddingHorizontal: 14,
-                  borderRadius: 16,
-                  backgroundColor: "#ffffff",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  cursor: "pointer",
-                }}
-                activeStyle={{ scale: 0.95 }}
-              >
-                <Icon name="plus" size={14} color="#000000" />
-                <Text style={{ color: "#000000", fontSize: 12.5, fontWeight: "600" }}>
-                  New playlist
-                </Text>
-              </View>
-            </View>
+            <SectionTitle
+              title="Playlists"
+              action={
+                <PillButton
+                  primary
+                  icon="plus"
+                  label="New playlist"
+                  onPress={() => createPlaylistOpen.set(true)}
+                />
+              }
+            />
             <If
               when={playlists().length > 0}
               else={
-                <View
-                  style={{
-                    borderRadius: 16,
-                    backgroundColor: "#141416",
-                    borderWidth: 1,
-                    borderColor: "rgba(255,255,255,0.06)",
-                    padding: 28,
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Icon name="library" size={26} color="rgba(255,255,255,0.4)" />
-                  <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "600" }}>
-                    No playlists yet
-                  </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 12.5 }}>
-                    Create your first playlist to organize favorite tracks.
-                  </Text>
-                </View>
+                <EmptyState
+                  icon="library"
+                  title="No playlists yet"
+                  text="Create your first playlist to organize favorite tracks."
+                />
               }
             >
               <View style={{ gap: 10 }}>
                 <Each of={playlists()} key={(p) => p.id}>
                   {(pl) => (
                     <View
-                      style={{
-                        borderRadius: 14,
-                        backgroundColor: "#161618",
-                        borderWidth: 1,
-                        borderColor: "rgba(255,255,255,0.06)",
-                        padding: 14,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                      }}
+                      style={[
+                        glassPane(22),
+                        { padding: 14, flexDirection: "row", alignItems: "center", gap: 14 },
+                      ]}
                     >
-                      <View style={{ gap: 2 }}>
-                        <Text style={{ color: "#ffffff", fontSize: 14, fontWeight: "600" }}>
+                      <View
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 14,
+                          backgroundColor: GLASS.fillHover,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Icon name="library" size={20} color={GLASS.text} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                        <Text
+                          style={{
+                            color: GLASS.text,
+                            fontSize: 15,
+                            fontWeight: "600",
+                            numberOfLines: 1,
+                          }}
+                        >
                           {pl().name}
                         </Text>
-                        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                        <Text
+                          style={{ color: GLASS.textQuiet, fontSize: 12.5, numberOfLines: 1 }}
+                        >
                           {pl().description} · {pl().trackIds.length} songs
                         </Text>
                       </View>
@@ -534,120 +402,58 @@ export function LibraryScreen() {
         </If>
 
         <If when={libraryTab() === "liked"}>
-          <View style={{ gap: 10 }}>
-            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Liked songs</Text>
+          <View style={{ gap: 12 }}>
+            <SectionTitle title="Liked songs" />
             <If
               when={likedTracks().length > 0}
               else={
-                <View
-                  style={{
-                    borderRadius: 16,
-                    backgroundColor: "#141416",
-                    borderWidth: 1,
-                    borderColor: "rgba(255,255,255,0.06)",
-                    padding: 28,
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Icon name="heart" size={24} color="rgba(255,255,255,0.4)" />
-                  <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "600" }}>
-                    No liked songs yet
-                  </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 12.5 }}>
-                    Tap the heart icon on any song to save it here.
-                  </Text>
-                </View>
+                <EmptyState
+                  icon="heart-filled"
+                  title="No liked songs yet"
+                  text="Tap the heart icon on any song to save it here."
+                />
               }
             >
-              <View style={{ gap: 2 }}>
-                <Each of={likedTracks()} key={(t) => t.id}>
-                  {(track) => <TrackRow track={track()} />}
-                </Each>
-              </View>
+              <SongList tracks={likedTracks()} />
             </If>
           </View>
         </If>
 
         <If when={libraryTab() === "history"}>
-          <View style={{ gap: 10 }}>
-            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>History</Text>
-            <View style={{ gap: 2 }}>
-              <Each of={recentTracks()} key={(t) => t.id}>
-                {(track) => <TrackRow track={track()} />}
-              </Each>
-            </View>
+          <View style={{ gap: 12 }}>
+            <SectionTitle title="History" />
+            <SongList tracks={recentTracks()} />
           </View>
         </If>
 
         <If when={libraryTab() === "devices"}>
-          <View style={{ gap: 12 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 10,
-              }}
-            >
-              <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-                From devices
-              </Text>
-              <View
-                role="button"
-                onPress={() => importLocalAudioFiles("files")}
-                style={{
-                  height: 32,
-                  paddingHorizontal: 14,
-                  borderRadius: 16,
-                  backgroundColor: "#ffffff",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  cursor: "pointer",
-                }}
-                activeStyle={{ scale: 0.95 }}
-              >
-                <Icon name="plus" size={14} color="#000000" />
-                <Text style={{ color: "#000000", fontSize: 12.5, fontWeight: "600" }}>
-                  Import audio
-                </Text>
-              </View>
-            </View>
+          <View style={{ gap: 14 }}>
+            <SectionTitle
+              title="From devices"
+              action={
+                <PillButton
+                  primary
+                  icon="plus"
+                  label="Import audio"
+                  onPress={() => importLocalAudioFiles("files")}
+                />
+              }
+            />
             <If
               when={localTracks().length > 0}
               else={
-                <View
-                  style={{
-                    borderRadius: 16,
-                    backgroundColor: "#141416",
-                    borderWidth: 1,
-                    borderColor: "rgba(255,255,255,0.06)",
-                    padding: 28,
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Icon name="folder" size={24} color="rgba(255,255,255,0.4)" />
-                  <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "600" }}>
-                    No local audio files imported
-                  </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 12.5 }}>
-                    Add MP3, M4A, WAV, FLAC, or OGG files from your device.
-                  </Text>
-                </View>
+                <EmptyState
+                  icon="folder"
+                  title="No local audio files imported"
+                  text="Add MP3, M4A, WAV, FLAC, or OGG files from your device."
+                />
               }
             >
-              <View style={{ gap: 2 }}>
-                <Each of={localTracks()} key={(t) => t.id}>
-                  {(track) => <TrackRow track={track()} />}
-                </Each>
-              </View>
+              <SongList tracks={localTracks()} />
             </If>
           </View>
         </If>
       </View>
-    </Scroll>
+    </Page>
   );
 }
