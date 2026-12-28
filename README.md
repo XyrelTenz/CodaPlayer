@@ -2,9 +2,6 @@
 
 An OLED-dark desktop music player built with **NSH** and **Rust**.
 
-> [!WARNING]
-> CodaPlayer is still early/experimental — expect bugs.
-
 ## Preview
 
 | Home | Now Playing (Lyrics) |
