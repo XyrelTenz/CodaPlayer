@@ -25,13 +25,6 @@ export const profilePopoverOpen = signal(false);
 export const heroIndex = signal(0);
 export const toastMessage = signal<string | null>(null);
 
-export const miniPlayerRect = signal<{
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-} | null>(null);
-
 let toastTimer: number | undefined;
 
 export function showToast(msg: string) {

@@ -1,21 +1,17 @@
 import {
   Animated,
-  Easing,
   Scroll,
   Text,
   View,
   computed,
   createAnimatedValue,
   effect,
-  reduceMotion,
   signal,
   windowSize,
 } from "nsh";
 import { Slider } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
 import {
-  EASE_IN_EXIT,
-  EASE_OUT_EXPO,
   SPRING_SNAPPY,
   createKeyedEntrance,
   createPresence,
@@ -54,16 +50,21 @@ import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
 import { LyricsPane } from "./LyricsPane";
 import { MoreActionsMenu } from "./MoreActionsMenu";
-import { FlowerGraphic } from "./NowPlayingMorphOverlay";
-
-const FLOWER_SIZE = 504;
-const FLOWER_START_SCALE = 0.16;
-const FLOWER_INNER_RADIUS = FLOWER_SIZE * 0.48 * 0.95 * 0.76;
-const FLOWER_START_MS = 435;
-const FLOWER_DURATION_MS = 540;
-const SHEET_REVEAL_MS = 810;
-const BLOOM_EXPAND_EASE = Easing.bezier(0.5, 0.04, 0.28, 1);
-const SPIN_EASE = Easing.bezier(0.28, 0.36, 0.46, 1);
+import { FlowerGraphic } from "./FlowerGraphic";
+import {
+  FLOWER_SIZE,
+  contentY,
+  flowerDepth,
+  flowerOpacity,
+  flowerPetals,
+  flowerScale,
+  flowerTurn,
+  flowerY,
+  playerMounted,
+  scrimOpacity,
+  sheetOpacity,
+  usePlayerMorph,
+} from "./playerMorph";
 
 function QueuePane(props: { stacked: boolean }) {
   const cur = () => currentTrack();
@@ -220,131 +221,19 @@ export function NowPlayingSheet() {
   const winH = () => windowSize().height || 760;
   const isStacked = () => winW() < 820;
 
-  // Unified Matugen choreography:
-  // 1) FloatingPlayerPill squeezes into the Matugen teardrop & glides to center (0 -> 455ms).
-  // 2) At center it immediately becomes the Material flower, rotating a full turn while
-  //    expanding smoothly past every corner with a soft ease-out landing (435 -> 975ms).
-  // 3) As soon as the flower hits full corner coverage (~810ms), Now Playing crossfades straight
-  //    in at scale 1 so both finish together with zero slam and zero pause (810 -> 975ms).
-  const mounted = signal(false);
-  const viewOpacity = createAnimatedValue(0);
-  const scrimOpacity = createAnimatedValue(0);
-  const flowerScale = createAnimatedValue(FLOWER_START_SCALE);
-  const flowerRotate = createAnimatedValue(0);
-  const flowerOpacity = createAnimatedValue(0);
-  const sheetOpacity = createAnimatedValue(0);
-  const sheetScale = createAnimatedValue(0.95);
+  usePlayerMorph();
 
-  let runId = 0;
-  let activeAnim: { stop(): void } | null = null;
-  let lastOpen = nowPlayingOpen();
-
-  const stopAll = () => {
-    if (activeAnim) {
-      activeAnim.stop();
-      activeAnim = null;
-    }
-  };
-
+  // Shows the backdrop imperceptibly for a moment after it changes, to draw it while idle
+  const backdropWarmth = createAnimatedValue(0);
   effect(() => {
-    const open = nowPlayingOpen();
-    if (open === lastOpen) return;
-    lastOpen = open;
-    const myRun = ++runId;
-    stopAll();
-
-    if (open) {
-      mounted.set(true);
-      if (reduceMotion()) {
-        viewOpacity.set(1);
-        scrimOpacity.set(0);
-        flowerOpacity.set(0);
-        sheetOpacity.set(1);
-        sheetScale.set(1);
-        return;
-      }
-
-      viewOpacity.set(1);
-      scrimOpacity.set(0);
-      flowerScale.set(FLOWER_START_SCALE);
-      flowerRotate.set(0);
-      flowerOpacity.set(0);
-      sheetOpacity.set(0);
-      sheetScale.set(1);
-
-      // Cover all four corners solidly at the petal dimples on any aspect ratio
-      const halfDiag = Math.hypot(winW(), winH()) / 2;
-      const bloomScale = Math.ceil((halfDiag / FLOWER_INNER_RADIUS) * 1.06 * 10) / 10;
-
-      const anim = Animated.parallel([
-        // Solid OLED scrim behind the transforming pill-teardrop and flower
-        Animated.timing(scrimOpacity, { toValue: 0.98, duration: 280, easing: EASE_OUT_EXPO }),
-
-        // Phase 2 (435 -> 975ms): Material flower replaces the teardrop at matched size,
-        // rotating and growing smoothly past every corner with a soft ease-out finish.
-        Animated.sequence([
-          Animated.delay(FLOWER_START_MS),
-          Animated.timing(flowerOpacity, { toValue: 1, duration: 35, easing: EASE_OUT_EXPO }),
-        ]),
-        Animated.sequence([
-          Animated.delay(FLOWER_START_MS),
-          Animated.timing(flowerScale, {
-            toValue: bloomScale,
-            duration: FLOWER_DURATION_MS,
-            easing: BLOOM_EXPAND_EASE,
-          }),
-        ]),
-        Animated.sequence([
-          Animated.delay(FLOWER_START_MS),
-          Animated.timing(flowerRotate, {
-            toValue: 1,
-            duration: FLOWER_DURATION_MS,
-            easing: SPIN_EASE,
-          }),
-        ]),
-
-        // Phase 3 (810 -> 955ms): Reveal Now Playing at scale 1 the instant the flower
-        // reaches 100% corner coverage (no post-bloom wait and no scale re-rasterization).
-        Animated.sequence([
-          Animated.delay(SHEET_REVEAL_MS),
-          Animated.timing(sheetOpacity, { toValue: 1, duration: 145, easing: EASE_OUT_EXPO }),
-        ]),
-      ]);
-      activeAnim = anim;
-      anim.start(({ finished }) => {
-        if (finished && myRun === runId && nowPlayingOpen()) {
-          activeAnim = null;
-          scrimOpacity.set(0);
-          flowerOpacity.set(0);
-        }
-      });
-      return;
-    }
-
-    if (!mounted()) return;
-    if (reduceMotion()) {
-      viewOpacity.set(0);
-      sheetOpacity.set(0);
-      mounted.set(false);
-      return;
-    }
-
-    // Clean close: gentle fade/settle straight back to the app (no flower or teardrop replay)
-    scrimOpacity.set(0);
-    flowerOpacity.set(0);
-
-    const closeAnim = Animated.parallel([
-      Animated.timing(sheetOpacity, { toValue: 0, duration: 180, easing: EASE_IN_EXIT }),
-      Animated.timing(sheetScale, { toValue: 0.97, duration: 190, easing: EASE_IN_EXIT }),
-      Animated.timing(viewOpacity, { toValue: 0, duration: 200, easing: EASE_IN_EXIT }),
-    ]);
-    activeAnim = closeAnim;
-    closeAnim.start(({ finished }) => {
-      if (finished && myRun === runId && !nowPlayingOpen()) {
-        activeAnim = null;
-        mounted.set(false);
-      }
-    });
+    track().id;
+    track().artworkUrl;
+    winW();
+    winH();
+    const timer = setTimeout(() => {
+      backdropWarmth.keyframes([0.004, 0.004, 0], { duration: 200 });
+    }, 350);
+    return () => clearTimeout(timer);
   });
 
   const panelAnim = createKeyedEntrance(nowPlayingPanel, 200);
@@ -369,11 +258,6 @@ export function NowPlayingSheet() {
     if (!settings().ambientBackdrop) return "#14151a";
     return activeMatugen().surfaceTint;
   };
-
-  const flowerFrame = () => ({
-    left: Math.round((winW() - FLOWER_SIZE) / 2),
-    top: Math.round((winH() - FLOWER_SIZE) / 2),
-  });
 
   // Downscale the heavily blurred backdrop before blurring so the reveal never stalls a frame
   const ambientBackdropFrame = computed(() => {
@@ -405,13 +289,9 @@ export function NowPlayingSheet() {
   };
 
   return (
-    <If when={mounted()}>
+    <>
+      {/* Always mounted, so artwork and flower are drawn before the morph needs them */}
       <View
-        testID="now-playing-view"
-        onPress={() => {
-          if (moreMenuOpen()) moreMenuOpen.set(false);
-          if (volumePopoverOpen()) volumePopoverOpen.set(false);
-        }}
         style={{
           position: "absolute",
           top: 0,
@@ -420,11 +300,9 @@ export function NowPlayingSheet() {
           left: 0,
           zIndex: 55,
           overflow: "hidden",
-          pointerEvents: nowPlayingOpen() ? "auto" : "none",
-          opacity: viewOpacity,
+          pointerEvents: "none",
         }}
       >
-        {/* Soft OLED dark scrim behind the falling teardrop and rotating flower */}
         <View
           style={{
             position: "absolute",
@@ -434,11 +312,31 @@ export function NowPlayingSheet() {
             left: 0,
             backgroundColor: "#08080b",
             opacity: scrimOpacity,
-            pointerEvents: "none",
           }}
         />
-
-        {/* Actual Now Playing stage blooms directly over the full-screen flower (zIndex 72 > flower 71) */}
+        <View
+          testID="np-flower"
+          style={{
+            position: "absolute",
+            left: Math.round((winW() - FLOWER_SIZE) / 2),
+            top: Math.round((winH() - FLOWER_SIZE) / 2),
+            width: FLOWER_SIZE,
+            height: FLOWER_SIZE,
+            opacity: flowerOpacity,
+            transform: [
+              { translateY: flowerY },
+              { scale: flowerScale },
+              {
+                rotate: flowerTurn.interpolate({
+                  inputRange: [0, 360],
+                  outputRange: ["0deg", "360deg"],
+                }),
+              },
+            ],
+          }}
+        >
+          <FlowerGraphic petals={flowerPetals} depth={flowerDepth} palette={activeMatugen} />
+        </View>
         <View
           style={{
             position: "absolute",
@@ -446,11 +344,9 @@ export function NowPlayingSheet() {
             right: 0,
             bottom: 0,
             left: 0,
-            zIndex: 72,
             backgroundColor: shellTint(),
             overflow: "hidden",
-            opacity: sheetOpacity,
-            transform: [{ scale: sheetScale }],
+            opacity: Animated.add(sheetOpacity, backdropWarmth),
           }}
         >
           {/* Seamless full-bleed blurred artwork atmosphere (downscaled for jank-free GPU blur) */}
@@ -561,7 +457,34 @@ export function NowPlayingSheet() {
               }}
             />
           </If>
+        </View>
+      </View>
 
+      <If when={playerMounted()}>
+        <View
+          testID="now-playing-view"
+          onPress={() => {
+            if (moreMenuOpen()) moreMenuOpen.set(false);
+            if (volumePopoverOpen()) volumePopoverOpen.set(false);
+          }}
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            zIndex: 56,
+            overflow: "hidden",
+            pointerEvents: nowPlayingOpen() ? "auto" : "none",
+            // Ahead of its backdrop, so its text never ghosts over the screen behind
+            opacity: sheetOpacity.interpolate({
+              inputRange: [0.4, 1],
+              outputRange: [0, 1],
+              extrapolate: "clamp",
+            }),
+            transform: [{ translateY: contentY }],
+          }}
+        >
           {/* Inner controls, metadata & lyrics/queue */}
           <View
             style={{
@@ -1362,34 +1285,7 @@ export function NowPlayingSheet() {
             </If>
           </View>
         </View>
-
-        {/* Rotating 6-petal Matugen flower blooming dead center, then expanding big */}
-        <View
-          testID="np-flower"
-          style={{
-            position: "absolute",
-            left: flowerFrame().left,
-            top: flowerFrame().top,
-            width: FLOWER_SIZE,
-            height: FLOWER_SIZE,
-            zIndex: 71,
-            pointerEvents: "none",
-            opacity: flowerOpacity,
-            transform: [
-              { scale: flowerScale },
-              {
-                rotate: flowerRotate.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0deg", "360deg"],
-                  extrapolate: "extend",
-                }),
-              },
-            ],
-          }}
-        >
-          <FlowerGraphic size={FLOWER_SIZE} palette={activeMatugen} />
-        </View>
-      </View>
-    </If>
+      </If>
+    </>
   );
 }
