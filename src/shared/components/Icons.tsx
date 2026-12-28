@@ -63,11 +63,24 @@ interface IconDef {
 }
 
 const ICONS: Record<IconName, IconDef> = {
+  // A play button with a coda sign, its ring opened into a C: `packaging/icon.svg`
   logo: {
     paths: [
-      "M5.5 4.2 C5.5 2.7 7.1 1.8 8.4 2.5 L19.6 9.6 C20.8 10.4 20.8 12.1 19.6 12.9 L10.2 18.9 C8.9 19.7 7.2 18.8 7.2 17.2 L7.2 8.2 L12.4 11.4",
+      "M19.7 8.4 A4.19 4.19 0 0 1 19.7 15.6 L8.9 21.8 A4.19 4.19 0 0 1 2.6 18.2 L2.6 5.8 A4.19 4.19 0 0 1 8.9 2.2 Z",
     ],
-    strokeWidth: 2.3,
+    solid: {
+      fills: [
+        "M19.7 8.4 A4.19 4.19 0 0 1 19.7 15.6 L8.9 21.8 A4.19 4.19 0 0 1 2.6 18.2 L2.6 5.8 A4.19 4.19 0 0 1 8.9 2.2 Z",
+      ],
+      cuts: [
+        "M13.5 9.4 A3.81 3.81 0 1 0 13.5 14.6",
+        "M10.73 6.22 v1.97",
+        "M10.73 15.81 v1.97",
+        "M4.95 12 h1.97",
+        "M14.54 12 h1.97",
+      ],
+      strokeWidth: 1.6,
+    },
   },
   sidebar: {
     paths: [

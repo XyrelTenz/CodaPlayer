@@ -456,7 +456,7 @@ export function SidebarDrawer() {
               size={size()}
               onPress={() => goTo("home")}
             >
-              <Icon name="logo" size={isCompactHeight() ? 21 : 23} color="#ffffff" />
+              <Icon name="logo" solid size={isCompactHeight() ? 21 : 23} color="#ffffff" />
             </DockButton>
           </View>
           <View
