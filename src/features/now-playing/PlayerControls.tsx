@@ -28,10 +28,7 @@ function statusLabel(): string | null {
   if (s === "resolving") return "Connecting…";
   if (s === "buffering") return "Buffering…";
   if (s === "preview-clock") return "Preview";
-  const t = currentTrack();
-  if (t.isLocal) return "Local";
-  if (t.isPreview) return "30s preview";
-  return null;
+  return currentTrack().isLocal ? "Local" : null;
 }
 
 /** A start this quick needs no word about it: the label would only flash. */

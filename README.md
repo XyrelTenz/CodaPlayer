@@ -53,7 +53,7 @@ Your playlists and settings stay in `~/.local/share/xyrel.codaplayer`.
 | --- | --- |
 | `mpv` | Plays the music, with the 10-band equalizer |
 | `ffprobe` | Optional: length of local files |
-| `yt-dlp` | Optional: finds a stream when the built-in lookup fails |
+| `yt-dlp` | Recommended: finds the full song when the built-in lookup cannot |
 
 ## Shortcuts
 

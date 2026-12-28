@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::Client;
@@ -9,6 +9,9 @@ use tokio::sync::RwLock;
 
 use crate::models::TrackDto;
 
+const REST_AFTER_REFUSAL_SECS: i64 = 15 * 60;
+const REST_AFTER_TIMEOUT_SECS: i64 = 2 * 60;
+
 #[derive(Clone)]
 pub struct InnerTube {
     http: Client,
@@ -16,6 +19,7 @@ pub struct InnerTube {
     own_visitors: Arc<RwLock<HashMap<&'static str, String>>>,
     stream_cache: Arc<RwLock<HashMap<String, CachedStream>>>,
     preferred_client: Arc<AtomicUsize>,
+    resting_until: Arc<AtomicI64>,
 }
 
 #[derive(Clone)]
@@ -180,7 +184,18 @@ impl InnerTube {
             own_visitors: Arc::new(RwLock::new(HashMap::new())),
             stream_cache: Arc::new(RwLock::new(HashMap::new())),
             preferred_client: Arc::new(AtomicUsize::new(0)),
+            resting_until: Arc::new(AtomicI64::new(0)),
         }
+    }
+
+    /// Whether YouTube Music turned requests down lately, so that none are sent for a while.
+    pub fn resting(&self) -> bool {
+        now_unix() < self.resting_until.load(Ordering::Relaxed)
+    }
+
+    fn rest(&self, secs: i64) {
+        self.resting_until
+            .store(now_unix() + secs, Ordering::Relaxed);
     }
 
     pub fn warm_up(&self) {
@@ -245,6 +260,9 @@ impl InnerTube {
         mut body: Value,
         visitor: Option<&str>,
     ) -> Result<Value, String> {
+        if self.resting() {
+            return Err("resting".to_string());
+        }
         let url = format!(
             "{}/youtubei/v1/{endpoint}?prettyPrint=false",
             spec.api_origin
@@ -262,7 +280,7 @@ impl InnerTube {
             .header("X-Goog-Api-Format-Version", spec.api_format_version)
             .header("X-YouTube-Client-Name", spec.id)
             .header("X-YouTube-Client-Version", spec.version)
-            .timeout(Duration::from_secs(6));
+            .timeout(Duration::from_secs(4));
 
         if spec.send_origin_headers {
             req = req
@@ -273,7 +291,15 @@ impl InnerTube {
             req = req.header("X-Goog-Visitor-Id", v);
         }
 
-        let resp = req.json(&body).send().await.map_err(|e| e.to_string())?;
+        let resp = req.json(&body).send().await.map_err(|e| {
+            if e.is_timeout() {
+                self.rest(REST_AFTER_TIMEOUT_SECS);
+            }
+            e.to_string()
+        })?;
+        if matches!(resp.status().as_u16(), 403 | 429) {
+            self.rest(REST_AFTER_REFUSAL_SECS);
+        }
         if !resp.status().is_success() {
             return Err(format!("HTTP {}", resp.status().as_u16()));
         }
@@ -550,7 +576,6 @@ fn parse_song_row(item: &Value) -> Option<TrackDto> {
         ],
         artwork_url: artwork,
         audio_url: None,
-        is_preview: false,
         stream_resolved: false,
         source_label: "Full".to_string(),
     })

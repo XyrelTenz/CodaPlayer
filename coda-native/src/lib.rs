@@ -189,6 +189,11 @@ impl MusicCatalog {
         serde_json::to_string(&res).ok()
     }
 
+    /// Whether lookups nobody asked for yet should wait: a music source turned some down.
+    pub async fn resting() -> bool {
+        get_state().await.providers.resting()
+    }
+
     /// Fetches synced lyrics as JSON.
     pub async fn lyrics(
         title: String,

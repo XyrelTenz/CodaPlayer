@@ -80,12 +80,20 @@ export async function backendSearch(query: string, limit = 14): Promise<Track[] 
   }
 }
 
+/** Whether lookups nobody asked for yet should wait: a music source turned some down. */
+export async function backendResting(): Promise<boolean> {
+  try {
+    return await MusicCatalog.resting();
+  } catch {
+    return false;
+  }
+}
+
 export async function backendResolve(track: Track): Promise<{
   audioUrl: string;
   directUrl: string;
   userAgent?: string | null;
   artworkUrl?: string;
-  isPreview: boolean;
   sourceLabel: string;
   duration?: number;
 } | null> {

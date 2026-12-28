@@ -420,8 +420,8 @@ async function startTrackAudio(track: Track, startAt = 0) {
     return true;
   };
 
-  // Files and preview clips keep their address; other streams expire, so ask for a fresh one
-  if (track.audioUrl && (track.isLocal || (track.streamResolved && track.source === "itunes"))) {
+  // Files keep their address; streams expire, so ask for a fresh one
+  if (track.audioUrl && track.isLocal) {
     await tryLoadUrl(track.audioUrl, track.userAgent);
     return;
   }
@@ -444,21 +444,27 @@ async function startTrackAudio(track: Track, startAt = 0) {
       audioUrl: resolved.audioUrl,
       userAgent: resolved.userAgent ?? track.userAgent,
       artworkUrl: resolved.artworkUrl ?? track.artworkUrl,
-      isPreview: resolved.isPreview ?? track.isPreview,
       sourceLabel: resolved.sourceLabel ?? track.sourceLabel,
       duration: resolved.duration ?? track.duration,
       streamResolved: true,
     });
     // Lyrics were looked up by the catalog's length: match them to the recording that plays
     const playing = getTrack(track.id);
-    if (playing && !playing.isPreview && Math.abs(playing.duration - track.duration) > 2) {
+    if (playing && Math.abs(playing.duration - track.duration) > 2) {
       hydrateLyricsInBackground(playing, true).catch(() => {});
     }
     await tryLoadUrl(resolved.directUrl ?? resolved.audioUrl, resolved.userAgent);
     return;
   }
 
-  // Graceful fallback when offline or inside sandboxed test runner
+  if (backendHealth()?.audio) {
+    isPlaying.set(false);
+    audioStatus.set("error");
+    audioError.set("Song not found");
+    showToast(`Couldn't find “${track.title}” right now. Try again in a bit.`);
+    return;
+  }
+  // Without an audio engine, only the clock runs
   startSimClock();
 }
 
@@ -467,13 +473,13 @@ export function playTrack(trackId: string, openQueue = false) {
   if (!track) return;
   batch(() => {
     currentTrackId.set(track.id);
+    playerStarted.set(true);
     setClockAnchor(0, false, true);
     duration.set(track.duration);
     isPlaying.set(true);
     audioStatus.set(track.streamResolved && track.audioUrl ? "buffering" : "resolving");
     audioError.set(null);
     if (!queueIds().includes(track.id)) queueIds.update((q) => [track.id, ...q]);
-    playerStarted.set(true);
     if (openQueue) {
       nowPlayingOpen.set(true);
       nowPlayingPanel.set("queue");
@@ -508,13 +514,13 @@ export function togglePlayPause() {
     }
     return;
   }
+  playerStarted.set(true);
   isPlaying.set(true);
   if (currentTime() >= duration() - 0.5) currentTime.set(0);
   if (usingBackendEngine) {
     audioStatus.set("playing");
     backendPlayerPause(false).catch(() => {});
     startEnginePoll(track.id, ++playbackRunId);
-  playerStarted.set(true);
     return;
   }
   if (activeAudioPlayer && track.audioUrl) {

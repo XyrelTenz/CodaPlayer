@@ -1,8 +1,8 @@
 import { backendPlayerEq, probeBackendServer } from "../services/audioBackend";
 import { clearSearchTimer, hydrateLibrary, loadTrendingFeed, recentTracks } from "./library";
-import { cleanupPlaybackTimers, currentTrack } from "./playback";
+import { cleanupPlaybackTimers } from "./playback";
 import { hydrateSettings, settings } from "./settings";
-import { clearHoverTimer, preloadStream } from "./streams";
+import { clearHoverTimer, preloadGuess } from "./streams";
 import { clearToastTimer } from "./ui";
 import { startUpdateChecks, stopUpdateChecks } from "./updates";
 
@@ -14,12 +14,12 @@ export * from "./updates";
 export { preloadOnHover } from "./streams";
 
 /** How many of the last played songs are looked up at launch. */
-const PRELOADED_RECENTS = 5;
+const PRELOADED_RECENTS = 2;
 
 /** Looks up the songs most likely to be played first, one at a time. */
 async function preloadLikelyTracks() {
-  for (const track of [currentTrack(), ...recentTracks().slice(0, PRELOADED_RECENTS)]) {
-    await preloadStream(track);
+  for (const track of recentTracks().slice(0, PRELOADED_RECENTS)) {
+    await preloadGuess(track);
   }
 }
 

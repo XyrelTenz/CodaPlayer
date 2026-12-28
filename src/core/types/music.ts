@@ -74,7 +74,6 @@ export interface Track {
   artworkUrl?: string;
   source?: TrackSource;
   sourceId?: string;
-  isPreview?: boolean;
   streamResolved?: boolean;
   isLocal?: boolean;
   fileSizeBytes?: number;

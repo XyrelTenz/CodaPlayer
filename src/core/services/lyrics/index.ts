@@ -22,8 +22,7 @@ export async function fetchLyricsForTrack(
   onBetter?: (result: LyricsFetchResult) => void,
 ): Promise<LyricsFetchResult | null> {
   const videoId = track.source === "youtube" ? track.sourceId : undefined;
-  // A preview clip's length says nothing about the song's
-  const durationSec = track.isPreview ? 0 : track.duration;
+  const durationSec = track.duration;
   const key = [track.artist, track.title, videoId ?? "", Math.round(durationSec)]
     .join("::")
     .toLowerCase();

@@ -16,7 +16,6 @@ export const downloadedIds = signal<string[]>([]);
 export const searchQuery = signal("");
 export const searchHistory = signal<string[]>(INITIAL_SEARCH_HISTORY);
 export const activeSearchFilter = signal<string | null>(null);
-export const searchMode = signal<"all" | "full" | "catalog">("all");
 export const searchLoading = signal(false);
 export const searchError = signal<string | null>(null);
 export const onlineResults = signal<Track[]>([]);
@@ -286,7 +285,6 @@ export async function importLocalAudioFiles(mode: "files" | "folder") {
         accentColors: ["#38bdf8", "#1e293b", "#172536"],
         audioUrl: f.file ? URL.createObjectURL(f.file) : undefined,
         source: "local",
-        isPreview: false,
         streamResolved: true,
         isLocal: true,
         fileSizeBytes: f.size,

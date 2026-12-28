@@ -1,4 +1,4 @@
-import { probeBackendServer } from "../services/audioBackend";
+import { backendResting, probeBackendServer } from "../services/audioBackend";
 import { resolveTrackStream } from "../services/musicApi";
 import type { Track } from "../types/music";
 
@@ -7,7 +7,7 @@ export type ResolvedStream = NonNullable<Awaited<ReturnType<typeof resolveTrackS
 /** Stream links stop working after some hours: look them up again well before that. */
 const FRESH_MS = 20 * 60_000;
 /** The pointer resting this long on a song means it may be picked; crossing it does not. */
-const HOVER_MS = 70;
+const HOVER_MS = 180;
 
 const streams = new Map<string, { at: number; found: Promise<ResolvedStream | null> }>();
 let hoverTimer: number | undefined;
@@ -25,8 +25,8 @@ export function resolveStream(track: Track): Promise<ResolvedStream | null> {
   };
   streams.set(track.id, entry);
   entry.found.then((stream) => {
-    // A miss or a preview may only be a bad moment: try for the full song next time
-    if ((!stream || stream.isPreview) && streams.get(track.id) === entry) {
+    // A miss may only be a bad moment: try again next time
+    if (!stream && streams.get(track.id) === entry) {
       streams.delete(track.id);
     }
   });
@@ -35,8 +35,13 @@ export function resolveStream(track: Track): Promise<ResolvedStream | null> {
 
 /** Looks a song up before it is played, so that playing it starts at once. */
 export async function preloadStream(track: Track | undefined): Promise<void> {
-  if (!track || track.isLocal || track.source === "itunes") return;
+  if (!track || track.isLocal) return;
   await resolveStream(track);
+}
+
+/** Looks up a song that may never be played: only while the music sources take it well. */
+export async function preloadGuess(track: Track): Promise<void> {
+  if (!(await backendResting())) await preloadStream(track);
 }
 
 /** For `onMouseEnter` of anything that plays a song. */
@@ -44,7 +49,7 @@ export function preloadOnHover(track: Track) {
   if (hoverTimer !== undefined) clearTimeout(hoverTimer);
   hoverTimer = setTimeout(() => {
     hoverTimer = undefined;
-    preloadStream(track);
+    preloadGuess(track);
   }, HOVER_MS);
 }
 

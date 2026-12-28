@@ -69,30 +69,38 @@ pub fn urlencoding(input: &str) -> String {
     out
 }
 
-pub async fn resolve_via_ytdlp(query: &str) -> Option<String> {
+pub struct FoundStream {
+    pub url: String,
+    pub duration: Option<f64>,
+}
+
+pub async fn resolve_via_ytdlp(query: &str) -> Option<FoundStream> {
     let mut cmd = Command::new("yt-dlp");
     cmd.args([
         "-f",
         "bestaudio[ext=m4a]/bestaudio",
-        "-g",
+        "--print",
+        "%(duration)s",
+        "--print",
+        "%(url)s",
         "--no-warnings",
+        "--",
         query,
     ])
     .kill_on_drop(true);
-    let out = tokio::time::timeout(Duration::from_secs(8), cmd.output())
+    let out = tokio::time::timeout(Duration::from_secs(20), cmd.output())
         .await
         .ok()?
         .ok()?;
     if !out.status.success() {
         return None;
     }
-    let url = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .next()
-        .map(str::trim)
-        .unwrap_or("")
-        .to_string();
-    url.starts_with("http").then_some(url)
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut lines = text.lines().map(str::trim);
+    let duration = lines.next()?.parse().ok();
+    let url = lines.next()?.to_string();
+    url.starts_with("http")
+        .then_some(FoundStream { url, duration })
 }
 
 pub async fn fetch_audius_trending(client: &Client, limit: usize) -> Vec<TrackDto> {
@@ -145,6 +153,17 @@ pub async fn search_itunes(client: &Client, query: &str, limit: usize) -> Vec<Tr
     body.results.into_iter().filter_map(map_itunes).collect()
 }
 
+/// The song uploaded by the artist themself: a title alone also matches other people's songs.
+pub fn pick_by_artist<'a>(
+    candidates: &'a [TrackDto],
+    title: &str,
+    artist: &str,
+) -> Option<&'a TrackDto> {
+    candidates
+        .iter()
+        .find(|c| norm(&c.title) == norm(title) && norm(&c.artist) == norm(artist))
+}
+
 pub fn pick_best_track_match<'a>(
     candidates: &'a [TrackDto],
     target_title: &str,
@@ -152,8 +171,10 @@ pub fn pick_best_track_match<'a>(
 ) -> Option<&'a TrackDto> {
     let tt = norm(target_title);
     let ta = norm(target_artist);
+    // Backwards, as the last of equal scores wins: the search's own first pick is the better one
     candidates
         .iter()
+        .rev()
         .filter_map(|c| {
             let ct = norm(&c.title);
             let ca = norm(&c.artist);
@@ -169,6 +190,9 @@ pub fn pick_best_track_match<'a>(
                 score += 90;
             } else if ca.contains(&ta) || ta.contains(&ca) {
                 score += 55;
+            } else {
+                // The same title by somebody else is another song
+                return None;
             }
             Some((score, c))
         })
@@ -242,7 +266,6 @@ fn map_audius(item: AudiusTrack) -> Option<TrackDto> {
         accent_colors: pick_accents(&item.id),
         artwork_url: art,
         audio_url: Some(stream_url),
-        is_preview: false,
         stream_resolved: false,
         source_label: "Full".to_string(),
     })
@@ -264,14 +287,12 @@ struct ItunesTrack {
     track_time_millis: Option<f64>,
     primary_genre_name: Option<String>,
     release_date: Option<String>,
-    preview_url: Option<String>,
     artwork_url100: Option<String>,
 }
 
 fn map_itunes(item: ItunesTrack) -> Option<TrackDto> {
     let tid = item.track_id?;
     let title = item.track_name?.trim().to_string();
-    let preview = item.preview_url?;
     let seed = tid.to_string();
     let artwork = item
         .artwork_url100
@@ -299,9 +320,8 @@ fn map_itunes(item: ItunesTrack) -> Option<TrackDto> {
         art_variant: pick_variant(&title),
         accent_colors: pick_accents(&seed),
         artwork_url: artwork,
-        audio_url: Some(preview),
-        is_preview: true,
-        stream_resolved: true,
-        source_label: "30s Preview".to_string(),
+        audio_url: None,
+        stream_resolved: false,
+        source_label: "Full".to_string(),
     })
 }

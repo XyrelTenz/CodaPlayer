@@ -48,7 +48,6 @@ pub struct TrackDto {
     pub accent_colors: [String; 3],
     pub artwork_url: Option<String>,
     pub audio_url: Option<String>,
-    pub is_preview: bool,
     pub stream_resolved: bool,
     pub source_label: String,
 }
@@ -60,7 +59,6 @@ pub struct ResolveResponse {
     pub direct_url: String,
     pub user_agent: Option<String>,
     pub artwork_url: Option<String>,
-    pub is_preview: bool,
     pub source_label: String,
     pub duration: Option<f64>,
 }
@@ -69,10 +67,10 @@ pub struct ResolveResponse {
 #[serde(rename_all = "camelCase")]
 pub struct HealthResponse {
     pub ok: bool,
-    /// The desktop tiles windows, so it ignores minimize and maximize requests.
-    pub tiles_windows: bool,
     pub engine: String,
     pub audio: bool,
+    /// The desktop tiles windows, so it ignores minimize and maximize requests.
+    pub tiles_windows: bool,
     pub ffmpeg: bool,
     pub ffprobe: bool,
     pub yt_dlp: bool,

@@ -12,8 +12,8 @@ use tokio::sync::RwLock;
 use crate::lyrics;
 use crate::models::{LyricsResponse, ResolveResponse, TrackDto};
 use catalog::{
-    AUDIUS_APP, AUDIUS_BASE, fetch_audius_trending, pick_best_track_match, resolve_via_ytdlp,
-    search_audius, search_itunes, urlencoding, wrap_proxy,
+    AUDIUS_APP, AUDIUS_BASE, fetch_audius_trending, pick_best_track_match, pick_by_artist,
+    resolve_via_ytdlp, search_audius, search_itunes, urlencoding, wrap_proxy,
 };
 pub use innertube::InnerTube;
 
@@ -44,6 +44,11 @@ impl MusicProviders {
             resolve_cache: Arc::new(RwLock::new(HashMap::new())),
             lyrics_cache: Arc::new(RwLock::new(HashMap::new())),
         }
+    }
+
+    /// Whether to hold back lookups nobody asked for yet.
+    pub fn resting(&self) -> bool {
+        self.innertube.resting()
     }
 
     pub async fn trending(&self, limit: usize) -> Vec<TrackDto> {
@@ -103,17 +108,16 @@ impl MusicProviders {
             }
         };
 
-        let mut merged = Vec::with_capacity(yt.len() + audius.len());
-        merged.extend(yt);
+        let mut merged = if yt.is_empty() {
+            search_itunes(&self.client, q, limit).await
+        } else {
+            yt
+        };
         for t in audius {
             if merged.len() >= limit + 6 {
                 break;
             }
             merged.push(t);
-        }
-
-        if merged.is_empty() {
-            merged = search_itunes(&self.client, q, limit).await;
         }
 
         if !merged.is_empty() {
@@ -174,7 +178,6 @@ impl MusicProviders {
                         direct_url: stream.url,
                         user_agent: Some(stream.user_agent),
                         artwork_url: None,
-                        is_preview: false,
                         source_label: "Full".to_string(),
                         duration: stream.duration,
                     },
@@ -210,7 +213,6 @@ impl MusicProviders {
                         direct_url: direct,
                         user_agent: None,
                         artwork_url: None,
-                        is_preview: false,
                         source_label: "Full".to_string(),
                         duration: None,
                     },
@@ -237,7 +239,6 @@ impl MusicProviders {
                         direct_url: stream.url,
                         user_agent: Some(stream.user_agent),
                         artwork_url: best.artwork_url.clone(),
-                        is_preview: false,
                         source_label: "Full".to_string(),
                         duration: stream.duration.or(Some(best.duration)),
                     },
@@ -247,30 +248,8 @@ impl MusicProviders {
             );
         }
 
-        let itunes_hits = search_itunes(&self.client, &format!("{title} {clean_artist}"), 10).await;
-        if let Some(best) = pick_best_track_match(&itunes_hits, title, clean_artist)
-            && let Some(direct) = best.audio_url.clone()
-        {
-            return Some(
-                self.cache_resolved(
-                    cache_key,
-                    ResolveResponse {
-                        audio_url: wrap_proxy(&direct),
-                        direct_url: direct,
-                        user_agent: None,
-                        artwork_url: best.artwork_url.clone(),
-                        is_preview: true,
-                        source_label: "30s Preview".to_string(),
-                        duration: Some(30.0),
-                    },
-                    RESOLVE_CACHE_TTL,
-                )
-                .await,
-            );
-        }
-
         let audius_hits = search_audius(&self.client, &format!("{title} {clean_artist}"), 8).await;
-        if let Some(first) = pick_best_track_match(&audius_hits, title, clean_artist)
+        if let Some(first) = pick_by_artist(&audius_hits, title, clean_artist)
             && let Some(sid) = first.source_id.as_deref()
             && let Some(res) =
                 Box::pin(self.resolve(Some("audius"), Some(sid), title, artist)).await
@@ -279,19 +258,27 @@ impl MusicProviders {
         }
 
         if self.yt_dlp {
-            let query = format!("ytsearch1:{title} {clean_artist} audio");
-            if let Some(url) = resolve_via_ytdlp(&query).await {
+            let query = match source_id.filter(|v| source == Some("youtube") && v.len() == 11) {
+                Some(vid) => format!("https://www.youtube.com/watch?v={vid}"),
+                None => format!("ytsearch1:{title} {clean_artist} audio"),
+            };
+            let itunes_query = format!("{title} {clean_artist}");
+            let (stream, covers) = tokio::join!(
+                resolve_via_ytdlp(&query),
+                search_itunes(&self.client, &itunes_query, 10),
+            );
+            if let Some(stream) = stream {
                 return Some(
                     self.cache_resolved(
                         cache_key,
                         ResolveResponse {
-                            audio_url: wrap_proxy(&url),
-                            direct_url: url,
+                            audio_url: wrap_proxy(&stream.url),
+                            direct_url: stream.url,
                             user_agent: None,
-                            artwork_url: None,
-                            is_preview: false,
+                            artwork_url: pick_best_track_match(&covers, title, clean_artist)
+                                .and_then(|t| t.artwork_url.clone()),
                             source_label: "Full".to_string(),
-                            duration: None,
+                            duration: stream.duration,
                         },
                         RESOLVE_CACHE_TTL,
                     )

@@ -14,7 +14,6 @@ import {
   searchError,
   searchHistory,
   searchLoading,
-  searchMode,
   searchQuery,
   showToast,
   tracks,
@@ -83,12 +82,6 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
   );
 }
 
-const RESULT_MODES = [
-  { id: "all", label: "All" },
-  { id: "full", label: "Full Audio" },
-  { id: "catalog", label: "Previews" },
-] as const;
-
 export function SearchScreen() {
   const winW = () => windowSize().width || 1280;
   const isStacked = () => winW() < 860;
@@ -116,14 +109,6 @@ export function SearchScreen() {
         t.genre.toLowerCase().includes(q);
       return tagOk && qOk;
     });
-  };
-
-  const filteredOnline = () => {
-    const mode = searchMode();
-    const list = onlineResults();
-    if (mode === "full") return list.filter((t) => !t.isPreview);
-    if (mode === "catalog") return list.filter((t) => t.isPreview);
-    return list;
   };
 
   const hasFilter = () => searchQuery().trim().length > 0 || Boolean(activeSearchFilter());
@@ -320,39 +305,6 @@ export function SearchScreen() {
 
           <If when={hasFilter() && !isYoutubeLink()}>
             <View style={{ gap: 10 }}>
-              <If when={onlineResults().length > 0 || searchLoading()}>
-                <View style={[glassPane(20), { overflow: "hidden", alignSelf: "flex-start" }]}>
-                  <Glide
-                    items={RESULT_MODES}
-                    value={searchMode()}
-                    onChange={(id) => searchMode.set(id)}
-                    radius={15}
-                    testID={(mode) => `search-mode-${mode.id}`}
-                    label={(mode) => `Show ${mode.label}`}
-                    style={{ flexDirection: "row", padding: 4, gap: 2 }}
-                    itemStyle={{
-                      height: 30,
-                      paddingHorizontal: 14,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {(mode, marked) => (
-                      <Text
-                        style={{
-                          color: marked ? GLASS.ink : GLASS.text,
-                          fontSize: 12.5,
-                          lineHeight: 18,
-                          fontWeight: "600",
-                        }}
-                      >
-                        {mode.label}
-                      </Text>
-                    )}
-                  </Glide>
-                </View>
-              </If>
-
               <If when={filteredTracks().length > 0}>
                 <View style={{ gap: 4 }}>
                   <Each of={filteredTracks()} key={(t) => `local-${t.id}`}>
@@ -379,10 +331,10 @@ export function SearchScreen() {
                 </Text>
               </If>
 
-              <If when={filteredOnline().length > 0}>
+              <If when={onlineResults().length > 0}>
                 <View style={{ gap: 4 }}>
                   <SectionTitle title="Online" />
-                  <Each of={filteredOnline()} key={(t) => `online-${t.id}`}>
+                  <Each of={onlineResults()} key={(t) => `online-${t.id}`}>
                     {(track) => (
                       <TrackRow
                         track={track()}
@@ -392,27 +344,6 @@ export function SearchScreen() {
                           addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
                           playStreamTrack(track());
                         }}
-                        trailing={
-                          <View
-                            style={{
-                              paddingHorizontal: 9,
-                              paddingVertical: 3,
-                              borderRadius: 10,
-                              backgroundColor: track().isPreview ? GLASS.fillHover : GLASS.cream,
-                              flexShrink: 0,
-                            }}
-                          >
-                            <Text
-                              style={{
-                                color: track().isPreview ? GLASS.text : GLASS.ink,
-                                fontSize: 11,
-                                fontWeight: "700",
-                              }}
-                            >
-                              {track().isPreview ? "30S" : "FULL"}
-                            </Text>
-                          </View>
-                        }
                       />
                     )}
                   </Each>
@@ -421,7 +352,7 @@ export function SearchScreen() {
 
               <If
                 when={
-                  !searchLoading() && filteredTracks().length === 0 && filteredOnline().length === 0
+                  !searchLoading() && filteredTracks().length === 0 && onlineResults().length === 0
                 }
               >
                 <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
