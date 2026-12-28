@@ -1,5 +1,11 @@
 import { Scroll, Text, View, windowSize } from "nsh";
-import { importLocalAudioFiles, localTracks, playTrack, sidebarExpanded } from "../../core/state";
+import {
+  SIDEBAR_INSET,
+  importLocalAudioFiles,
+  localTracks,
+  playTrack,
+  sidebarExpanded,
+} from "../../core/state";
 import { formatFileSize, formatTime } from "../../core/utils/format";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
@@ -11,7 +17,7 @@ export function FoldersScreen() {
 
   const leftPad = () => {
     if (winW() < 620) return 20;
-    return sidebarExpanded() ? 76 : 56;
+    return sidebarExpanded() ? SIDEBAR_INSET : 56;
   };
   const rightPad = () => (winW() < 620 ? 20 : 32);
 

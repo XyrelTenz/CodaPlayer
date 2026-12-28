@@ -2,6 +2,7 @@ import { Scroll, Text, View, windowSize } from "nsh";
 import { STATS_FAN_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
+  SIDEBAR_INSET,
   createPlaylistOpen,
   formattedListenedTime,
   getTrack,
@@ -123,7 +124,7 @@ export function LibraryScreen() {
 
   const leftPad = () => {
     if (winW() < 620) return 20;
-    return sidebarExpanded() ? 76 : 56;
+    return sidebarExpanded() ? SIDEBAR_INSET : 56;
   };
   const rightPad = () => (winW() < 620 ? 20 : 32);
 

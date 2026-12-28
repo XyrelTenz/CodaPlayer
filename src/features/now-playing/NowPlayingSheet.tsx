@@ -17,7 +17,7 @@ import {
   volumePopoverOpen,
 } from "../../core/state";
 import { AlbumArt } from "../../shared/components/AlbumArt";
-import { IconButton } from "./IconButton";
+import { IconButton } from "../../shared/components/IconButton";
 import { LyricsPane } from "./LyricsPane";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { PlayerControls, PlayerToolbar } from "./PlayerControls";

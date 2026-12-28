@@ -1,12 +1,9 @@
-import { Text, View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
+import { Text, View, reduceMotion, windowSize } from "nsh";
+import { Tooltip } from "nsh/base";
+import { SPRING_DRAWER, SPRING_SNAPPY, createPresence } from "../../core/motion";
 import {
-  SPRING_DRAWER,
-  SPRING_SNAPPY,
-  createPresence,
-  runStaggerIn,
-  runStaggerOut,
-} from "../../core/motion";
-import {
+  SIDEBAR_WIDTH,
+  activeMatugen,
   activeView,
   createPlaylistOpen,
   libraryTab,
@@ -14,10 +11,12 @@ import {
   openSettings,
   profilePopoverOpen,
   settings,
+  settingsOpen,
   sidebarExpanded,
   toggleSidebar,
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
+import { IconButton } from "../../shared/components/IconButton";
 import { Icon, type IconName } from "../../shared/components/Icons";
 
 interface NavItem {
@@ -33,9 +32,151 @@ const NAV_ITEMS: NavItem[] = [
   { id: "search", label: "Search", icon: "search" },
 ];
 
+const INDICATOR_WIDTH = 56;
+const INDICATOR_HEIGHT = 32;
+/** The logo and the menu button stay this far in while the sidebar is closed. */
+const CLOSED_ANCHOR_WIDTH = 56;
+
+/** Below these window heights the rail gives up its labels, then its air. */
+const LABELS_MIN_HEIGHT = 660;
+const ROOMY_MIN_HEIGHT = 540;
+
+/**
+ * A destination of the rail. Its indicator grows out from behind the icon, which turns solid;
+ * the label is there as long as the window is tall enough, and a tooltip after that.
+ */
+function RailItem(props: {
+  testID: string;
+  icon: IconName;
+  label: string;
+  /** What screen readers call it, when the label is short for it. */
+  name?: string;
+  selected: boolean;
+  labelled: boolean;
+  onPress: () => void;
+  solidIcon?: IconName;
+}) {
+  const palette = () => activeMatugen();
+  const duration = () => (reduceMotion() ? "0ms" : "220ms");
+  return (
+    <View
+      testID={props.testID}
+      role="button"
+      accessibilityLabel={props.name ?? props.label}
+      accessibilityState={{ selected: props.selected }}
+      tooltip={
+        <Tooltip
+          placement="right"
+          disabled={props.labelled}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 8,
+            backgroundColor: palette().surfaceContainerHighest,
+          }}
+        >
+          <Text style={{ color: palette().onSurface, fontSize: 12, fontWeight: "500" }}>
+            {props.name ?? props.label}
+          </Text>
+        </Tooltip>
+      }
+      onPress={props.onPress}
+      class="group"
+      style={{
+        width: SIDEBAR_WIDTH,
+        alignItems: "center",
+        gap: 4,
+        cursor: "pointer",
+        transitionProperty: "transform",
+        transitionDuration: "120ms",
+      }}
+      activeStyle={{ scale: 0.95 }}
+    >
+      <View
+        style={{
+          width: INDICATOR_WIDTH,
+          height: INDICATOR_HEIGHT,
+          borderRadius: INDICATOR_HEIGHT / 2,
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            borderRadius: INDICATOR_HEIGHT / 2,
+            backgroundColor: palette().secondaryContainer,
+            opacity: props.selected ? 1 : 0,
+            transform: [{ scaleX: props.selected ? 1 : 0.5 }],
+            transitionProperty: "opacity, transform",
+            transitionDuration: duration(),
+            transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)",
+          }}
+        />
+        <View class="absolute inset-0 rounded-full group-hover:bg-white/10" />
+        <Icon
+          name={(props.selected && props.solidIcon) || props.icon}
+          solid={props.selected}
+          size={21}
+          color={props.selected ? palette().onSecondaryContainer : palette().onSurfaceVariant}
+        />
+      </View>
+      <If when={props.labelled}>
+        <Text
+          style={{
+            color: props.selected ? palette().onSurface : palette().onSurfaceVariant,
+            fontSize: 12,
+            lineHeight: 16,
+            fontWeight: props.selected ? "700" : "500",
+            numberOfLines: 1,
+          }}
+        >
+          {props.label}
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+function PopoverRow(props: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <View
+      role="button"
+      onPress={props.onPress}
+      style={{
+        height: 44,
+        borderRadius: 14,
+        paddingHorizontal: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        cursor: "pointer",
+      }}
+      hoverStyle={{ backgroundColor: "rgba(255, 255, 255, 0.08)" }}
+      activeStyle={{ backgroundColor: "rgba(255, 255, 255, 0.12)" }}
+    >
+      <Icon name={props.icon} size={18} color={activeMatugen().onSurfaceVariant} />
+      <Text
+        style={{ flex: 1, color: activeMatugen().onSurface, fontSize: 13.5, fontWeight: "500" }}
+      >
+        {props.label}
+      </Text>
+      <Icon name="chevron-right" size={14} color={activeMatugen().onSurfaceVariant} />
+    </View>
+  );
+}
+
 export function SidebarDrawer() {
-  const isCompactHeight = () => (windowSize().height || 760) < 580;
+  const winH = () => windowSize().height || 760;
+  const labelled = () => winH() >= LABELS_MIN_HEIGHT;
+  const roomy = () => winH() >= ROOMY_MIN_HEIGHT;
   const isNarrowWidth = () => (windowSize().width || 1280) < 620;
+  const palette = () => activeMatugen();
 
   const railPresence = createPresence(() => sidebarExpanded() && !nowPlayingOpen(), {
     useSpring: true,
@@ -52,37 +193,31 @@ export function SidebarDrawer() {
     },
   );
 
-  const itemAnims = Array.from({ length: 8 }, () => createAnimatedValue(0));
+  const showsLiked = () => activeView() === "library" && libraryTab() === "liked";
+  const isSelected = (id: ViewId) => activeView() === id && !(id === "library" && showsLiked());
 
-  effect(() => {
-    const show = sidebarExpanded() && !nowPlayingOpen();
-    if (show) {
-      runStaggerIn(itemAnims, 24, 240, 28);
-    } else {
-      runStaggerOut(itemAnims, 10, 110);
-    }
-  });
-
-  const selectView = (id: ViewId) => {
+  const goTo = (id: ViewId) => {
     activeView.set(id);
     profilePopoverOpen.set(false);
-    if (isNarrowWidth() && sidebarExpanded()) {
-      toggleSidebar();
-    }
+    if (isNarrowWidth() && sidebarExpanded()) toggleSidebar();
+  };
+
+  const selectView = (id: ViewId) => {
+    // Liked songs are a destination of their own here, so Library leads out of them
+    if (id === "library" && showsLiked()) libraryTab.set("all");
+    goTo(id);
   };
 
   const openLiked = () => {
-    activeView.set("library");
     libraryTab.set("liked");
-    profilePopoverOpen.set(false);
-    if (isNarrowWidth() && sidebarExpanded()) {
-      toggleSidebar();
-    }
+    goTo("library");
   };
 
-  const btnSize = () => (isCompactHeight() ? 32 : 36);
-  const railPaddingY = () => (isCompactHeight() ? 12 : 16);
-  const railGap = () => (isCompactHeight() ? 4 : 8);
+  const padY = () => (roomy() ? 16 : 10);
+  const logoSize = () => (roomy() ? 40 : 32);
+  const menuSize = () => (roomy() ? 40 : 32);
+  const createSize = () => (roomy() ? 52 : 40);
+  const itemGap = () => (labelled() ? 10 : roomy() ? 8 : 4);
 
   return (
     <View
@@ -92,7 +227,8 @@ export function SidebarDrawer() {
         left: 0,
         bottom: 0,
         right: 0,
-        zIndex: 60,
+        // In a narrow window the open rail is modal: over the player docked at the bottom too
+        zIndex: railPresence.mounted() && isNarrowWidth() ? 73 : 60,
         pointerEvents: "none",
       }}
     >
@@ -123,13 +259,11 @@ export function SidebarDrawer() {
             top: 0,
             left: 0,
             bottom: 0,
-            width: 56,
-            backgroundColor: "rgba(18, 18, 20, 0.84)",
-            backdropFilter: "blur(10px)",
-            borderRightWidth: 1,
-            borderRightColor: "rgba(255, 255, 255, 0.08)",
-            paddingTop: railPaddingY(),
-            paddingBottom: railPaddingY(),
+            width: SIDEBAR_WIDTH,
+            borderTopRightRadius: 28,
+            borderBottomRightRadius: 28,
+            backgroundColor: palette().surfaceContainer,
+            paddingVertical: padY(),
             alignItems: "center",
             justifyContent: "space-between",
             opacity: railPresence.progress,
@@ -137,249 +271,101 @@ export function SidebarDrawer() {
               {
                 translateX: railPresence.progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [-58, 0],
+                  outputRange: [-SIDEBAR_WIDTH, 0],
                 }),
               },
             ],
             pointerEvents: railPresence.interactive() ? "auto" : "none",
           }}
         >
-          <View style={{ alignItems: "center", gap: railGap() }}>
-            {/* Reserves exact space for the persistent logo + toggle anchored above the rail */}
-            <View
-              style={{
-                width: btnSize(),
-                height: btnSize() + railGap() + 30 + (isCompactHeight() ? 2 : 6),
-              }}
-            />
+          <View style={{ alignItems: "center", gap: itemGap() }}>
+            {/* Room for the logo and menu button, which stay when the rail goes */}
+            <View style={{ height: logoSize() + 4 + menuSize() }} />
 
-            <Each of={NAV_ITEMS} key={(item) => item.id}>
-              {(item, idx) => {
-                const anim = itemAnims[idx()];
-                const active = () => activeView() === item().id;
-                return (
-                  <View
-                    style={{
-                      opacity: anim,
-                      transform: [
-                        {
-                          translateX: anim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [-10, 0],
-                          }),
-                        },
-                        {
-                          scale: anim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0.85, 1],
-                          }),
-                        },
-                      ],
-                    }}
-                  >
-                    <View
-                      testID={`nav-${item().id}`}
-                      role="button"
-                      accessibilityLabel={item().label}
-                      onPress={() => selectView(item().id)}
-                      style={{
-                        width: btnSize(),
-                        height: btnSize(),
-                        borderRadius: btnSize() / 2,
-                        backgroundColor: active() ? "#ffffff" : "transparent",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                        transitionProperty: "background-color, transform",
-                        transitionDuration: reduceMotion() ? 0 : 180,
-                      }}
-                      hoverStyle={{
-                        backgroundColor: active() ? "#ffffff" : "rgba(255,255,255,0.12)",
-                      }}
-                      activeStyle={{ scale: 0.92 }}
-                    >
-                      <Icon
-                        name={item().icon}
-                        size={17}
-                        color={active() ? "#000000" : "rgba(255,255,255,0.78)"}
-                      />
-                    </View>
-                  </View>
-                );
-              }}
-            </Each>
-
-            <View
-              style={{
-                width: 24,
-                height: 1,
-                backgroundColor: "rgba(255,255,255,0.12)",
-                marginVertical: isCompactHeight() ? 4 : 6,
-              }}
-            />
-
-            <View
-              style={{
-                opacity: itemAnims[4],
-                transform: [
-                  {
-                    translateX: itemAnims[4].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-10, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <View
-                testID="nav-liked"
-                role="button"
-                accessibilityLabel="Liked songs"
-                onPress={openLiked}
-                style={{
-                  width: btnSize() - 2,
-                  height: btnSize() - 2,
-                  borderRadius: (btnSize() - 2) / 2,
-                  backgroundColor: "rgba(255,255,255,0.10)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ backgroundColor: "rgba(255,255,255,0.18)" }}
-                activeStyle={{ scale: 0.92 }}
-              >
-                <Icon
-                  name="heart-filled"
-                  size={14}
-                  color={
-                    activeView() === "library" && libraryTab() === "liked" ? "#f43f5e" : "#ffffff"
-                  }
-                />
-              </View>
-            </View>
-
-            <View
-              style={{
-                opacity: itemAnims[5],
-                transform: [
-                  {
-                    translateX: itemAnims[5].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-10, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <View
+            <View style={{ marginBottom: roomy() ? 8 : 2 }}>
+              <IconButton
                 testID="nav-new-playlist"
-                role="button"
-                accessibilityLabel="Create playlist"
+                icon="plus"
+                label="Create playlist"
+                labelSide="right"
+                tone="filled"
+                square
+                height={createSize()}
+                iconSize={roomy() ? 24 : 20}
                 onPress={() => {
                   profilePopoverOpen.set(false);
                   createPlaylistOpen.set(true);
                 }}
-                style={{
-                  width: btnSize() - 2,
-                  height: btnSize() - 2,
-                  borderRadius: (btnSize() - 2) / 2,
-                  backgroundColor: "rgba(255,255,255,0.04)",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.15)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
-                activeStyle={{ scale: 0.92 }}
-              >
-                <Icon name="plus" size={14} color="rgba(255,255,255,0.85)" />
-              </View>
+              />
             </View>
+
+            <Each of={NAV_ITEMS} key={(item) => item.id}>
+              {(item) => (
+                <RailItem
+                  testID={`nav-${item().id}`}
+                  icon={item().icon}
+                  label={item().label}
+                  selected={isSelected(item().id)}
+                  labelled={labelled()}
+                  onPress={() => selectView(item().id)}
+                />
+              )}
+            </Each>
+            <RailItem
+              testID="nav-liked"
+              icon="heart"
+              solidIcon="heart-filled"
+              label="Liked"
+              name="Liked songs"
+              selected={showsLiked()}
+              labelled={labelled()}
+              onPress={openLiked}
+            />
           </View>
 
-          <View style={{ alignItems: "center", gap: railGap() }}>
-            <View
-              style={{
-                opacity: itemAnims[6],
-                transform: [
-                  {
-                    translateX: itemAnims[6].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-10, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <View
-                testID="nav-settings"
-                role="button"
-                accessibilityLabel="Settings"
-                onPress={() => openSettings("audio-lab")}
-                style={{
-                  width: btnSize() - 2,
-                  height: btnSize() - 2,
-                  borderRadius: (btnSize() - 2) / 2,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                activeStyle={{ scale: 0.92 }}
-              >
-                <Icon name="settings" size={17} color="rgba(255,255,255,0.80)" />
-              </View>
-            </View>
-
-            <View
-              style={{
-                opacity: itemAnims[7],
-                transform: [
-                  {
-                    translateX: itemAnims[7].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-10, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <View
-                testID="nav-profile"
-                role="button"
-                accessibilityLabel="Profile"
-                onPress={() => profilePopoverOpen.update((v) => !v)}
-                style={{
-                  width: btnSize() - 4,
-                  height: btnSize() - 4,
-                  borderRadius: (btnSize() - 4) / 2,
-                  backgroundColor: "#e6e2da",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ opacity: 0.9 }}
-                activeStyle={{ scale: 0.92 }}
-              >
-                <Icon name="user" size={16} color="#18181b" />
-              </View>
-            </View>
+          <View style={{ alignItems: "center", gap: itemGap() }}>
+            <RailItem
+              testID="nav-settings"
+              icon="settings"
+              label="Settings"
+              selected={settingsOpen()}
+              labelled={labelled()}
+              onPress={() => openSettings("audio-lab")}
+            />
+            <IconButton
+              testID="nav-profile"
+              icon="user"
+              label="Profile"
+              labelSide="right"
+              tone="tonal"
+              selected={profilePopoverOpen()}
+              height={roomy() ? 40 : 34}
+              iconSize={roomy() ? 19 : 17}
+              onPress={() => profilePopoverOpen.update((v) => !v)}
+            />
           </View>
         </View>
       </If>
 
-      {/* Persistent logo + toggle anchored at exact rail coordinates so they never disappear */}
+      {/* The logo and menu button never go; they move over to the middle of the open rail */}
       <If when={!nowPlayingOpen()}>
         <View
           style={{
             position: "absolute",
-            top: railPaddingY(),
+            top: padY(),
             left: 0,
-            width: 56,
+            width: CLOSED_ANCHOR_WIDTH,
             alignItems: "center",
-            gap: railGap(),
+            gap: 4,
             pointerEvents: "none",
+            transform: [
+              {
+                translateX: railPresence.progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, (SIDEBAR_WIDTH - CLOSED_ANCHOR_WIDTH) / 2],
+                }),
+              },
+            ],
           }}
         >
           <View
@@ -387,40 +373,29 @@ export function SidebarDrawer() {
             accessibilityLabel="Coda Home"
             onPress={() => selectView("home")}
             style={{
-              width: btnSize(),
-              height: btnSize(),
-              borderRadius: btnSize() / 2,
+              width: logoSize(),
+              height: logoSize(),
+              borderRadius: logoSize() / 2,
               alignItems: "center",
               justifyContent: "center",
               cursor: "pointer",
               pointerEvents: "auto",
             }}
             hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
-            activeStyle={{ scale: 0.94 }}
+            activeStyle={{ scale: 0.95 }}
           >
-            <Icon name="logo" size={22} color="#ffffff" />
+            <Icon name="logo" size={24} color="#ffffff" />
           </View>
-          <View
-            testID={sidebarExpanded() ? "sidebar-collapse" : "sidebar-toggle"}
-            role="button"
-            accessibilityLabel={sidebarExpanded() ? "Collapse sidebar" : "Expand sidebar"}
-            onPress={() => toggleSidebar()}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              pointerEvents: "auto",
-            }}
-            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-            activeStyle={{ scale: 0.94 }}
-          >
-            <Icon
-              name="sidebar"
-              size={16}
-              color={sidebarExpanded() ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.82)"}
+          <View style={{ pointerEvents: "auto" }}>
+            <IconButton
+              testID={sidebarExpanded() ? "sidebar-collapse" : "sidebar-toggle"}
+              icon="sidebar"
+              label={sidebarExpanded() ? "Collapse sidebar" : "Expand sidebar"}
+              labelSide="right"
+              height={menuSize()}
+              iconSize={18}
+              iconColor={palette().onSurface}
+              onPress={() => toggleSidebar()}
             />
           </View>
         </View>
@@ -429,26 +404,20 @@ export function SidebarDrawer() {
       {/* Profile popover */}
       <If when={popoverPresence.mounted()}>
         <View
+          testID="profile-popover"
           style={{
             position: "absolute",
-            left: 66,
-            bottom: 16,
-            width: 224,
-            borderRadius: 16,
-            backgroundColor: "#1b1b1d",
-            borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.10)",
-            boxShadow: "0 18px 42px rgba(0,0,0,0.65)",
-            padding: 14,
-            gap: 10,
+            left: SIDEBAR_WIDTH + 12,
+            bottom: padY(),
+            width: 256,
+            borderRadius: 24,
+            backgroundColor: palette().surfaceContainerHigh,
+            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
+            padding: 10,
+            gap: 6,
             opacity: popoverPresence.progress,
+            transformOrigin: "left bottom",
             transform: [
-              {
-                translateX: popoverPresence.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-10, 0],
-                }),
-              },
               {
                 scale: popoverPresence.progress.interpolate({
                   inputRange: [0, 1],
@@ -459,63 +428,56 @@ export function SidebarDrawer() {
             pointerEvents: popoverPresence.interactive() ? "auto" : "none",
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              padding: 12,
+              borderRadius: 16,
+              backgroundColor: palette().surfaceContainerHighest,
+            }}
+          >
             <View
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                backgroundColor: "#e6e2da",
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: palette().primary,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Icon name="user" size={16} color="#18181b" />
+              <Icon name="user" size={19} color={palette().onPrimary} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "600", numberOfLines: 1 }}>
+              <Text
+                style={{
+                  color: palette().onSurface,
+                  fontSize: 15,
+                  fontWeight: "600",
+                  numberOfLines: 1,
+                }}
+              >
                 {settings().profileName || "You"}
               </Text>
-              <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11, numberOfLines: 1 }}>
+              <Text
+                style={{ color: palette().onSurfaceVariant, fontSize: 12, numberOfLines: 1 }}
+              >
                 Local listening profile
               </Text>
             </View>
           </View>
-          <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.08)" }} />
-          <View
-            role="button"
+          <PopoverRow
+            icon="user"
+            label="Manage profile"
             onPress={() => openSettings("profiles")}
-            style={{
-              height: 32,
-              borderRadius: 8,
-              paddingHorizontal: 10,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
-          >
-            <Text style={{ color: "#e4e4e7", fontSize: 12 }}>Manage profile</Text>
-            <Icon name="chevron-right" size={13} color="rgba(255,255,255,0.5)" />
-          </View>
-          <View
-            role="button"
+          />
+          <PopoverRow
+            icon="sliders"
+            label="Audio Lab"
             onPress={() => openSettings("audio-lab")}
-            style={{
-              height: 32,
-              borderRadius: 8,
-              paddingHorizontal: 10,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.10)" }}
-          >
-            <Text style={{ color: "#e4e4e7", fontSize: 12 }}>Audio Lab</Text>
-            <Icon name="chevron-right" size={13} color="rgba(255,255,255,0.5)" />
-          </View>
+          />
         </View>
       </If>
     </View>

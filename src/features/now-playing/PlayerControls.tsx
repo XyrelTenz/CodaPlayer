@@ -20,7 +20,7 @@ import {
   volumePopoverOpen,
 } from "../../core/state";
 import { Icon } from "../../shared/components/Icons";
-import { IconButton } from "./IconButton";
+import { IconButton } from "../../shared/components/IconButton";
 import { WavyProgress } from "./WavyProgress";
 
 function statusLabel(): string | null {

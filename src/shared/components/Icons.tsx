@@ -58,6 +58,8 @@ interface IconDef {
   paths?: string[];
   fills?: string[];
   strokeWidth?: number;
+  /** Its `solid` form: shapes filled under the lines, and lines cut out of those. */
+  solid?: { fills?: string[]; paths?: string[]; cuts?: string[]; strokeWidth?: number };
 }
 
 const ICONS: Record<IconName, IconDef> = {
@@ -78,6 +80,10 @@ const ICONS: Record<IconName, IconDef> = {
       "M3 10.5 L12 3 l9 7.5",
       "M5 9.5 v10 a1 1 0 0 0 1 1 h4 v-6 h4 v6 h4 a1 1 0 0 0 1 -1 v-10",
     ],
+    solid: {
+      fills: ["M12 3 L5 9 v10.5 a1 1 0 0 0 1 1 h3.6 v-5.6 h4.8 v5.6 h3.6 a1 1 0 0 0 1 -1 v-10.5 z"],
+      paths: ["M3 10.5 L12 3 l9 7.5"],
+    },
   },
   library: {
     paths: [
@@ -86,14 +92,35 @@ const ICONS: Record<IconName, IconDef> = {
       "M11.8 13.7 v-5.2 l4.2 -1 v4.5",
       "M14.2 13.8 a1.6 1.6 0 1 0 0 -3.2",
     ],
+    solid: {
+      fills: [
+        "M5 4 h14 a2 2 0 0 1 2 2 v12 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 v-12 a2 2 0 0 1 2 -2 z",
+      ],
+      paths: [
+        "M5 4 h14 a2 2 0 0 1 2 2 v12 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 v-12 a2 2 0 0 1 2 -2 z",
+      ],
+      cuts: [
+        "M10 15.5 a1.8 1.8 0 1 0 0 -3.6 a1.8 1.8 0 0 0 0 3.6 z",
+        "M11.8 13.7 v-5.2 l4.2 -1 v3",
+      ],
+    },
   },
   folder: {
     paths: [
       "M3 7 a2 2 0 0 1 2 -2 h4 l2 2 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 z",
     ],
+    solid: {
+      fills: [
+        "M3 7 a2 2 0 0 1 2 -2 h4 l2 2 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-14 a2 2 0 0 1 -2 -2 z",
+      ],
+    },
   },
   search: {
     paths: ["M11 4 a7 7 0 1 0 0 14 a7 7 0 0 0 0 -14 z", "M20 20 l-4 -4"],
+    solid: {
+      paths: ["M11 4 a7 7 0 1 0 0 14 a7 7 0 0 0 0 -14 z", "M20 20 l-4 -4"],
+      strokeWidth: 2.7,
+    },
   },
   heart: {
     paths: [
@@ -293,6 +320,8 @@ export function Icon(props: {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  /** The filled form of an icon that has one, for the place the app is at. */
+  solid?: boolean;
 }) {
   return (
     <Canvas
@@ -301,7 +330,8 @@ export function Icon(props: {
         const def = ICONS[props.name];
         if (!def) return;
         const color = props.color ?? "#f5f5f5";
-        const sw = props.strokeWidth ?? def.strokeWidth ?? 1.8;
+        const shape = (props.solid && def.solid) || def;
+        const sw = props.strokeWidth ?? shape.strokeWidth ?? def.strokeWidth ?? 1.8;
         cx.clearRect(0, 0, size.width, size.height);
         cx.save();
         cx.scale(size.width / 24, size.height / 24);
@@ -310,8 +340,12 @@ export function Icon(props: {
         cx.lineWidth = sw;
         cx.strokeStyle = color;
         cx.fillStyle = color;
-        if (def.fills) for (const d of def.fills) cx.fill(new Path2D(d));
-        if (def.paths) for (const d of def.paths) cx.stroke(new Path2D(d));
+        for (const d of shape.fills ?? []) cx.fill(new Path2D(d));
+        for (const d of shape.paths ?? []) cx.stroke(new Path2D(d));
+        if (props.solid && def.solid?.cuts) {
+          cx.globalCompositeOperation = "destination-out";
+          for (const d of def.solid.cuts) cx.stroke(new Path2D(d));
+        }
         cx.restore();
       }}
     />

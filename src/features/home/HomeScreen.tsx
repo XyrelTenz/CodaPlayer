@@ -2,6 +2,7 @@ import { Scroll, Text, View, windowSize } from "nsh";
 import { HERO_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
+  SIDEBAR_INSET,
   currentTrackId,
   getTrack,
   heroIndex,
@@ -110,7 +111,7 @@ export function HomeScreen() {
 
   const leftPad = () => {
     if (winW() < 620) return 20;
-    return sidebarExpanded() ? 76 : 36;
+    return sidebarExpanded() ? SIDEBAR_INSET : 36;
   };
   const rightPad = () => (isSmallWidth() ? 20 : 32);
 

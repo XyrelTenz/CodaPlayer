@@ -12,7 +12,7 @@ import {
 } from "../../core/state";
 import type { Track } from "../../core/types/music";
 import { AlbumArt } from "../../shared/components/AlbumArt";
-import { IconButton } from "./IconButton";
+import { IconButton } from "../../shared/components/IconButton";
 
 function SectionTitle(props: { children: string }) {
   return (

@@ -1,5 +1,4 @@
 import {
-  Animated,
   createAnimatedValue,
   effect,
   reduceMotion,
@@ -105,31 +104,4 @@ export function createKeyedEntrance(keyAccessor: Accessor<unknown>, duration = 2
   });
 
   return progress;
-}
-
-export function runStaggerIn(values: AnimatedValue[], stepMs = 24, duration = 250, delayMs = 0) {
-  if (reduceMotion()) {
-    for (const v of values) v.set(1);
-    return;
-  }
-  for (const v of values) v.set(0);
-  const anims = values.map((v) =>
-    Animated.timing(v, { toValue: 1, duration, easing: EASE_OUT_EXPO }),
-  );
-  const seq =
-    delayMs > 0
-      ? Animated.sequence([Animated.delay(delayMs), Animated.stagger(stepMs, anims)])
-      : Animated.stagger(stepMs, anims);
-  seq.start();
-}
-
-export function runStaggerOut(values: AnimatedValue[], stepMs = 14, duration = 120) {
-  if (reduceMotion()) {
-    for (const v of values) v.set(0);
-    return;
-  }
-  const anims = [...values]
-    .reverse()
-    .map((v) => Animated.timing(v, { toValue: 0, duration, easing: EASE_IN_EXIT }));
-  Animated.stagger(stepMs, anims).start();
 }

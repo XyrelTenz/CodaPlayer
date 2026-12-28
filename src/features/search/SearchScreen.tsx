@@ -2,6 +2,7 @@ import { Scroll, Text, View, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
+  SIDEBAR_INSET,
   activeSearchFilter,
   addSearchHistory,
   onlineResults,
@@ -85,7 +86,7 @@ export function SearchScreen() {
 
   const leftPad = () => {
     if (winW() < 620) return 20;
-    return sidebarExpanded() ? 76 : 56;
+    return sidebarExpanded() ? SIDEBAR_INSET : 56;
   };
   const rightPad = () => (winW() < 620 ? 20 : 28);
 

@@ -18,7 +18,7 @@ import {
   toggleShuffle,
 } from "../../core/state";
 import { AlbumArt } from "../../shared/components/AlbumArt";
-import { IconButton } from "../now-playing/IconButton";
+import { IconButton } from "../../shared/components/IconButton";
 import {
   pillContentOpacity,
   pillMetrics,
