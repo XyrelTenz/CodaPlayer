@@ -92,7 +92,7 @@ test("morphs top-center pill into Now Playing, Lyrics, Queue, and More menu", as
   await app.waitFor("id:now-playing-view");
   await app.wait(1700);
   expect(app.shows("id:lyrics-list")).toBe(true);
-  expect(app.texts()).toContain("Late night static humming down the wire");
+  expect(app.shows("Late night static humming down the wire")).toBe(true);
 });
 
 test("opens two-pane Settings modal and selects Audio Lab EQ preset", async () => {

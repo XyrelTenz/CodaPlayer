@@ -1,6 +1,12 @@
 import { expect, test } from "nsh/test";
 import { parseLrc } from "./parsers";
-import { LINE_LEAD_SECS, activeLineIndex, fitsDuration, lineActivationTimes } from "./timing";
+import {
+  LINE_LEAD_SECS,
+  activeLineIndex,
+  fitsDuration,
+  lineActivationTimes,
+  timedWords,
+} from "./timing";
 
 test("parseLrc applies the offset tag and repeated timestamps", () => {
   const lines = parseLrc("[ti:Song]\n[offset:+500]\n[00:10.00]Verse\n[00:20.50][01:00.25]Chorus");
@@ -34,4 +40,29 @@ test("fitsDuration rejects lyrics of a longer cut", () => {
   expect(fitsDuration(lines, 240)).toBe(true);
   expect(fitsDuration(lines, 180)).toBe(false);
   expect(fitsDuration(lines, 0)).toBe(true);
+});
+
+test("timedWords spreads a line-timed lyric through to its last word", () => {
+  const words = timedWords({ time: 10, end: 13, text: "Won't go away" });
+  expect(words.map((w) => w.text)).toEqual(["Won't", "go", "away"]);
+  expect(words.map((w) => w.spaceAfter)).toEqual([true, true, false]);
+  expect(words[0].start).toBe(10);
+  expect(words[1].start).toBe(words[0].end);
+  expect(words[2].end).toBe(13);
+});
+
+test("timedWords stops before the next line and not long after the words run out", () => {
+  const last = (next: number) => timedWords({ time: 10, text: "Hey" }, { time: next, text: "b" })[0];
+  expect(last(10.8).end).toBeLessThan(10.8);
+  expect(last(60).end).toBeLessThan(12);
+});
+
+test("timedWords keeps a source's own word times and splits unspaced scripts", () => {
+  const own = [{ text: "Hi", start: 1, end: 2, spaceAfter: false }];
+  expect(timedWords({ time: 1, text: "Hi", words: own })).toEqual(own);
+  expect(timedWords({ time: 1, end: 3, text: "君の名" }).map((w) => w.text)).toEqual([
+    "君",
+    "の",
+    "名",
+  ]);
 });

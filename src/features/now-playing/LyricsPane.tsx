@@ -1,13 +1,17 @@
-import { Scroll, Text, View, computed, effect, reduceMotion } from "nsh";
+import { Scroll, Text, View, computed, effect, reduceMotion, type TextStyle } from "nsh";
 import {
   WORD_LEAD_SECS,
   activeLineIndex,
   lineActivationTimes,
   lineEnd,
+  progressBetween,
+  timedWords,
 } from "../../core/services/lyrics";
 import { activeMatugen, currentTrack, lyricTime, seekTo, settings } from "../../core/state";
 import type { LyricLine, LyricWord } from "../../core/types/music";
 import { formatTime } from "../../core/utils/format";
+import { Icon } from "../../shared/components/Icons";
+import { Sweep } from "./Sweep";
 
 const INTERLUDE_SECS = 4.0;
 const HANDS_OFF_MS = 3500;
@@ -15,68 +19,68 @@ const HANDS_OFF_MS = 3500;
 const ACTIVE_LINE_ANCHOR = 0.3;
 const LINE_TRANSITION_MS = 240;
 const LINE_EASE = "cubic-bezier(0.2, 0, 0, 1)";
-const UNSUNG_ALPHA = 0.4;
+const SUNG_COLOR = "#f8f6fb";
+const UNSUNG_COLOR = "rgba(248, 246, 251, 0.42)";
+const RTL_RE = /[\u0590-\u08ff]/;
 
 type ScrollHandle = {
   scrollTo(options: { x?: number; y?: number; animated?: boolean }): void;
 };
 
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
-}
+const NOTES = [0, 1, 2];
 
-function InterludeDots(props: { progress: number; stacked: boolean }) {
-  const dotSize = props.stacked ? 8.5 : 11;
+/** Three notes that fill one after the other while nothing is sung. */
+function InterludeNotes(props: { progress: number; stacked: boolean }) {
+  const size = () => (props.stacked ? 22 : 30);
   return (
     <View
+      testID="lyrics-interlude"
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: props.stacked ? 7 : 10,
-        paddingVertical: 6,
+        gap: props.stacked ? 10 : 14,
+        paddingVertical: 4,
       }}
     >
-      {[0, 1, 2].map((i) => {
-        // Steps coarse enough that a dot only restyles when the change shows
-        const lit = computed(() => Math.round(clamp01(props.progress * 3 - i) * 20) / 20);
-        return (
-          <View
-            style={{
-              width: dotSize,
-              height: dotSize,
-              borderRadius: dotSize / 2,
-              backgroundColor: "#f4f2f7",
-              opacity: 0.3 + lit() * 0.62,
-              transform: [{ scale: 0.94 + lit() * 0.12 }],
-              transitionProperty: "opacity, transform",
-              transitionDuration: "180ms",
-            }}
-          />
-        );
-      })}
+      {NOTES.map((i) => (
+        <Sweep
+          fill={progressBetween(i, i + 1, props.progress * NOTES.length)}
+          lift={size() * 0.22}
+          dim={() => <Icon name="note" size={size()} color={UNSUNG_COLOR} />}
+          lit={() => <Icon name="note" size={size()} color={SUNG_COLOR} />}
+        />
+      ))}
     </View>
   );
 }
 
-/** One word of the line being sung: a span, so filling it never moves the text around it. */
-function SungWord(props: { word: LyricWord }) {
-  // Rounded so that only the word being sung restyles each frame, not the whole line
-  const fill = computed(() => {
-    const { start, end } = props.word;
-    const t = lyricTime() + WORD_LEAD_SECS;
-    return Math.round(clamp01((t - start) / Math.max(0.05, end - start)) * 40) / 40;
-  });
-  const singing = () => fill() > 0 && fill() < 1;
+/** One word of the line being sung, lit as far as it has been sung. */
+function SungWord(props: { word: LyricWord; style: TextStyle; lift: number; rtl: boolean }) {
+  const fill = computed(() =>
+    progressBetween(props.word.start, props.word.end, lyricTime() + WORD_LEAD_SECS),
+  );
+  const glow = computed(() => settings().lyricsBloom && fill() > 0 && fill() < 1);
   return (
-    <Text
-      style={{
-        color: `rgba(248, 246, 251, ${UNSUNG_ALPHA + fill() * (1 - UNSUNG_ALPHA)})`,
-        textShadow:
-          settings().lyricsBloom && singing() ? `0 0 18px ${activeMatugen().lyricGlow}` : "none",
-      }}
-    >
-      {props.word.text + (props.word.spaceAfter ? " " : "")}
-    </Text>
+    <Sweep
+      fill={fill()}
+      lift={props.lift}
+      rtl={props.rtl}
+      // The glow belongs to the layer that is not masked, which would cut it off at the word's box
+      dim={() => (
+        <Text
+          style={[
+            props.style,
+            {
+              color: UNSUNG_COLOR,
+              textShadow: glow() ? `0 0 18px ${activeMatugen().lyricGlow}` : "none",
+            },
+          ]}
+        >
+          {props.word.text}
+        </Text>
+      )}
+      lit={() => <Text style={[props.style, { color: SUNG_COLOR }]}>{props.word.text}</Text>}
+    />
   );
 }
 
@@ -211,7 +215,7 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
           </If>
 
           <If when={introProgress() !== null}>
-            <InterludeDots progress={introProgress() ?? 0} stacked={props.stacked} />
+            <InterludeNotes progress={introProgress() ?? 0} stacked={props.stacked} />
           </If>
 
           <Each of={lines()} key={(l) => `${l.time}-${l.isBacking ? "b" : "m"}-${l.text}`}>
@@ -238,7 +242,17 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                 return d === 2 ? 0.38 : 0.22;
               };
               const fontSize = () => Math.round(baseFs() * (backing() ? 0.66 : 1));
-              const words = () => (active() ? (line().words ?? []) : []);
+              const words = computed(() =>
+                isSynced() ? timedWords(line(), lines()[idx() + 1]) : [],
+              );
+              const rtl = () => RTL_RE.test(line().text);
+              const textStyle = (): TextStyle => ({
+                color: "#f4f2f7",
+                fontSize: fontSize(),
+                fontWeight: backing() ? "600" : isSynced() ? "700" : "500",
+                lineHeight: Math.round(fontSize() * 1.16),
+                letterSpacing: backing() ? -0.4 : -1.1,
+              });
               const gapProgress = () => interludeProgress(idx());
 
               return (
@@ -250,10 +264,11 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                   style={{ gap: 12, marginTop: backing() ? -Math.round(lineGap() * 0.45) : 0 }}
                 >
                   <If when={gapProgress() !== null}>
-                    <InterludeDots progress={gapProgress() ?? 0} stacked={props.stacked} />
+                    <InterludeNotes progress={gapProgress() ?? 0} stacked={props.stacked} />
                   </If>
                   <View
                     role="button"
+                    accessibilityLabel={line().text}
                     onPress={() => {
                       if (line().time < 0) return;
                       manualScrollUntil = 0;
@@ -261,7 +276,7 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                     }}
                     style={{
                       flexDirection: "row",
-                      alignItems: "baseline",
+                      alignItems: settings().showTimestamps ? "baseline" : "stretch",
                       gap: 14,
                       cursor: line().time >= 0 ? "pointer" : "default",
                       opacity: opacity(),
@@ -286,22 +301,43 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                         {formatTime(line().time)}
                       </Text>
                     </If>
-                    <Text
-                      style={{
-                        flex: 1,
-                        color: "#f4f2f7",
-                        fontSize: fontSize(),
-                        fontWeight: backing() ? "600" : isSynced() ? "700" : "500",
-                        lineHeight: Math.round(fontSize() * 1.16),
-                        letterSpacing: backing() ? -0.4 : -1.1,
-                      }}
+                    {/* Words are laid out alike sung or not, so lighting a line never moves it */}
+                    <If
+                      when={words().length > 0}
+                      else={<Text style={[textStyle(), { flex: 1 }]}>{line().text}</Text>}
                     >
-                      <If when={words().length > 0} else={line().text}>
+                      <View
+                        style={{
+                          flex: 1,
+                          flexDirection: rtl() ? "row-reverse" : "row",
+                          flexWrap: "wrap",
+                        }}
+                      >
                         <Each of={words()} key={(w, wi) => `${wi}-${w.start}-${w.text}`}>
-                          {(word) => <SungWord word={word()} />}
+                          {(word) => (
+                            <View
+                              style={{
+                                [rtl() ? "marginLeft" : "marginRight"]: word().spaceAfter
+                                  ? Math.round(fontSize() * 0.22)
+                                  : 0,
+                              }}
+                            >
+                              <If
+                                when={active()}
+                                else={<Text style={textStyle()}>{word().text}</Text>}
+                              >
+                                <SungWord
+                                  word={word()}
+                                  style={textStyle()}
+                                  lift={fontSize() * 0.12}
+                                  rtl={rtl()}
+                                />
+                              </If>
+                            </View>
+                          )}
                         </Each>
-                      </If>
-                    </Text>
+                      </View>
+                    </If>
                   </View>
                 </View>
               );

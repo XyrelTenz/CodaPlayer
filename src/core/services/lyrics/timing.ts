@@ -1,4 +1,4 @@
-import type { LyricLine } from "../../types/music";
+import type { LyricLine, LyricWord } from "../../types/music";
 
 /**
  * How early a line lights up. The highlight and scroll need a moment to land, so starting
@@ -51,4 +51,47 @@ export function fitsDuration(lines: LyricLine[], durationSec: number): boolean {
   let last = -1;
   for (const line of lines) last = Math.max(last, line.time);
   return last <= durationSec + 2;
+}
+
+/** Kana and Han are written without spaces: each character is a beat, and may wrap. */
+const BEATS_RE = /[\u3040-\u30ff\u3400-\u9fff]|[^\s\u3040-\u30ff\u3400-\u9fff]+/g;
+
+/** The longest a line is assumed to be sung for, when only the next line's start is known. */
+function singableSecs(text: string): number {
+  return 0.8 + text.length * 0.11;
+}
+
+/**
+ * The words of a line with their times. Sources that only time whole lines get them spread
+ * over the line by length, reaching the last word as the line ends.
+ */
+export function timedWords(line: LyricLine, next?: LyricLine): LyricWord[] {
+  if (line.words && line.words.length > 0) return line.words;
+  const beats = [...line.text.matchAll(BEATS_RE)];
+  if (beats.length === 0) return [];
+
+  const until = next && next.time > line.time ? next.time : Number.POSITIVE_INFINITY;
+  const end = line.end ?? Math.min(until - 0.1, line.time + singableSecs(line.text));
+  const span = Math.max(0.3, end - line.time);
+  // Short words still take a moment to sing
+  const weights = beats.map((beat) => beat[0].length + 1.5);
+  const total = weights.reduce((sum, w) => sum + w, 0);
+
+  let sung = 0;
+  return beats.map((beat, i) => {
+    const start = line.time + (sung / total) * span;
+    sung += weights[i];
+    const after = line.text[(beat.index ?? 0) + beat[0].length];
+    return {
+      text: beat[0],
+      start,
+      end: line.time + (sung / total) * span,
+      spaceAfter: after !== undefined && /\s/.test(after),
+    };
+  });
+}
+
+/** How much of a span of time has passed, 0 to 1. */
+export function progressBetween(start: number, end: number, time: number): number {
+  return Math.max(0, Math.min(1, (time - start) / Math.max(0.05, end - start)));
 }

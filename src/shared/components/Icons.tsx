@@ -21,6 +21,7 @@ export type IconName =
   | "repeat-one"
   | "queue"
   | "lyrics"
+  | "note"
   | "volume"
   | "volume-muted"
   | "more"
@@ -212,6 +213,14 @@ const ICONS: Record<IconName, IconDef> = {
   "play-next": { paths: ["M4 7 h10", "M4 12 h7", "M4 17 h10", "M16 10 l4 2.5 l-4 2.5 z"] },
   "playlist-add": { paths: ["M4 7 h11", "M4 12 h11", "M4 17 h7", "M17 13 v7", "M13.5 16.5 h7"] },
   share: { paths: ["M14 5 l6 6 l-6 6", "M20 11 h-9 c-3.8 0 -6 2.5 -6 6.5"] },
+  note: {
+    paths: ["M9 17.5 V5 L19 3 V15.5"],
+    fills: [
+      "M9 17.5 A3 2.6 0 1 1 3 17.5 A3 2.6 0 1 1 9 17.5 Z",
+      "M19 15.5 A3 2.6 0 1 1 13 15.5 A3 2.6 0 1 1 19 15.5 Z",
+    ],
+    strokeWidth: 2.2,
+  },
   disc: {
     paths: [
       "M12 3.5 a8.5 8.5 0 1 0 0 17 a8.5 8.5 0 0 0 0 -17 z",
