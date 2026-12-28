@@ -1,0 +1,35 @@
+# Maintainer: XyrelTenz <https://github.com/XyrelTenz>
+pkgname=codaplayer-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='OLED-dark desktop music player with synced lyrics'
+arch=('x86_64')
+url='https://github.com/XyrelTenz/CodaPlayer'
+license=('LicenseRef-unspecified')
+depends=('gtk4' 'glibc' 'libgcc' 'mpv' 'hicolor-icon-theme')
+optdepends=(
+  'yt-dlp: fallback stream lookup'
+  'ffmpeg: duration of local files'
+)
+provides=('codaplayer')
+conflicts=('codaplayer')
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/CodaPlayer-$pkgver-linux-x86_64.tar.gz")
+sha256sums=('2ec223a89f2361eea0956e3152c58cfc184491b13da2d658dc694c385e622843')
+_appid=xyrel.codaplayer
+
+package() {
+  install -d "$pkgdir/usr/lib" "$pkgdir/usr/bin"
+  cp -r --no-preserve=ownership "$srcdir/CodaPlayer" "$pkgdir/usr/lib/codaplayer"
+  ln -s /usr/lib/codaplayer/CodaPlayer "$pkgdir/usr/bin/codaplayer"
+  install -Dm644 "$pkgdir/usr/lib/codaplayer/$_appid.png" \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/$_appid.png"
+  install -Dm644 "$pkgdir/usr/lib/codaplayer/$_appid.metainfo.xml" \
+    "$pkgdir/usr/share/metainfo/$_appid.metainfo.xml"
+  install -Dm644 "$pkgdir/usr/lib/codaplayer/$_appid.desktop" \
+    "$pkgdir/usr/share/applications/$_appid.desktop"
+  local desktop="$pkgdir/usr/share/applications/$_appid.desktop"
+  sed -i -e 's|^Exec=[^ ]*|Exec=/usr/bin/codaplayer|' -e '/^Icon=/d' -e '/^Categories=/d' "$desktop"
+  printf '%s\n' "Icon=$_appid" 'Categories=AudioVideo;Audio;Player;' \
+    'Comment=Music player with synced lyrics' 'Keywords=music;lyrics;player;songs;' >>"$desktop"
+}
