@@ -20,6 +20,7 @@ import { deriveMatugenPalette, type MatugenPalette } from "../utils/matugen";
 import {
   getTrack,
   patchTrack,
+  queuedTracks,
   recordPlay,
   totalListenedSeconds,
   trackMap,
@@ -93,6 +94,8 @@ let seekGuardUntil = 0;
 
 /** Past this gap from the engine's position the clock jumps; within it, it eases over. */
 const MAX_CLOCK_JITTER_SECS = 0.14;
+/** Shown for the moment until the stream says how long the song is. */
+const UNKNOWN_LENGTH_SECS = 210;
 /** How often the clock moves while no lyrics are on screen. */
 const IDLE_TICK_MS = 140;
 /** How long after a seek the engine may still report where it was before. */
@@ -471,11 +474,12 @@ async function startTrackAudio(track: Track, startAt = 0) {
 export function playTrack(trackId: string, openQueue = false) {
   const track = getTrack(trackId);
   if (!track) return;
+  if (!tracks().includes(track)) upsertTrack(track);
   batch(() => {
     currentTrackId.set(track.id);
     playerStarted.set(true);
     setClockAnchor(0, false, true);
-    duration.set(track.duration);
+    duration.set(track.duration || UNKNOWN_LENGTH_SECS);
     isPlaying.set(true);
     audioStatus.set(track.streamResolved && track.audioUrl ? "buffering" : "resolving");
     audioError.set(null);
@@ -493,6 +497,19 @@ export function playTrack(trackId: string, openQueue = false) {
 export function playStreamTrack(track: Track, openQueue = false) {
   upsertTrack(track);
   playTrack(track.id, openQueue);
+}
+
+/** Plays the songs of a page: in order, shuffled, or as the player is set from one of them. */
+export function playAll(list: Track[], start: number | "inOrder" | "shuffled") {
+  if (list.length === 0) return;
+  const first =
+    start === "shuffled" ? Math.floor(Math.random() * list.length) : start === "inOrder" ? 0 : start;
+  batch(() => {
+    queuedTracks.set(list);
+    queueIds.set(list.map((t) => t.id));
+    if (typeof start !== "number") shuffle.set(start === "shuffled");
+  });
+  playTrack(list[first].id);
 }
 
 export function togglePlayPause() {

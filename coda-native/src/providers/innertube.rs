@@ -1,3 +1,5 @@
+mod pages;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
@@ -148,15 +150,6 @@ fn parse_duration_text(text: &str) -> Option<f64> {
         [h, m, s] => Some(h * 3600.0 + m * 60.0 + s),
         _ => None,
     }
-}
-
-fn upgrade_yt_thumb(url: &str) -> String {
-    if url.contains("googleusercontent.com") || url.contains("yt3.ggpht.com") {
-        if let Some((base, _)) = url.rsplit_once('=') {
-            return format!("{base}=w1200-h1200-l90-rj");
-        }
-    }
-    url.to_string()
 }
 
 fn now_unix() -> i64 {
@@ -343,7 +336,7 @@ impl InnerTube {
                 let Some(item) = row.get("musicResponsiveListItemRenderer") else {
                     continue;
                 };
-                if let Some(dto) = parse_song_row(item) {
+                if let Some(dto) = pages::row_track(item) {
                     out.push(dto);
                     if out.len() >= limit {
                         return out;
@@ -481,107 +474,5 @@ fn pick_best_audio(resp: &Value, spec: &ClientSpec) -> Option<PickedAudio> {
             duration: dur,
             expires_at: now_unix() + lifetime - 60,
         },
-    })
-}
-
-fn parse_song_row(item: &Value) -> Option<TrackDto> {
-    let video_id = item
-        .pointer("/playlistItemData/videoId")
-        .or_else(|| item.pointer("/overlay/musicItemThumbnailOverlayRenderer/content/musicPlayButtonRenderer/playNavigationEndpoint/watchEndpoint/videoId"))
-        .and_then(|v| v.as_str())?
-        .to_string();
-    if video_id.len() != 11 {
-        return None;
-    }
-
-    let cols = item.get("flexColumns").and_then(|v| v.as_array())?;
-    let title = cols
-        .first()
-        .and_then(|c| c.pointer("/musicResponsiveListItemFlexColumnRenderer/text"))
-        .map(runs_text)
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    if title.is_empty() {
-        return None;
-    }
-
-    let meta_runs = cols
-        .get(1)
-        .and_then(|c| c.pointer("/musicResponsiveListItemFlexColumnRenderer/text/runs"))
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
-
-    let mut artist = String::new();
-    let mut album = String::new();
-    let mut duration = 0.0;
-    let mut segments: Vec<String> = Vec::new();
-    let mut buf = String::new();
-    for r in meta_runs {
-        let t = r.get("text").and_then(|v| v.as_str()).unwrap_or("");
-        if t.trim() == "•" || t.trim() == "·" {
-            if !buf.trim().is_empty() {
-                segments.push(buf.trim().to_string());
-            }
-            buf.clear();
-        } else {
-            buf.push_str(t);
-        }
-    }
-    if !buf.trim().is_empty() {
-        segments.push(buf.trim().to_string());
-    }
-
-    for seg in &segments {
-        if let Some(d) = parse_duration_text(seg) {
-            duration = d;
-        } else if seg.eq_ignore_ascii_case("Song") || seg.eq_ignore_ascii_case("Video") {
-            continue;
-        } else if artist.is_empty() {
-            artist = seg.clone();
-        } else if album.is_empty() && !seg.contains("play") && !seg.contains("view") {
-            album = seg.clone();
-        }
-    }
-    if artist.is_empty() {
-        artist = "Unknown Artist".to_string();
-    }
-    if album.is_empty() {
-        album = "Single".to_string();
-    }
-    if duration <= 0.0 {
-        duration = 210.0;
-    }
-
-    let artwork = item
-        .pointer("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails")
-        .and_then(|v| v.as_array())
-        .and_then(|arr| arr.last())
-        .and_then(|t| t.get("url").and_then(|u| u.as_str()))
-        .map(upgrade_yt_thumb);
-
-    Some(TrackDto {
-        id: format!("yt-{video_id}"),
-        source: "youtube".to_string(),
-        source_id: Some(video_id),
-        title,
-        artist,
-        album,
-        duration,
-        year: None,
-        genre: "Music".to_string(),
-        moods: vec!["Chill".to_string()],
-        plays: 0,
-        art_variant: "nightRoad".to_string(),
-        accent_colors: [
-            "#a78bfa".to_string(),
-            "#1e1b4b".to_string(),
-            "#22183a".to_string(),
-        ],
-        artwork_url: artwork,
-        audio_url: None,
-        stream_resolved: false,
-        source_label: "Full".to_string(),
     })
 }

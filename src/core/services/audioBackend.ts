@@ -1,5 +1,6 @@
 import { signal } from "nsh";
 import { AudioEngine, MusicCatalog } from "coda-native";
+import type { MediaPage, SearchKind, SearchResults } from "../types/media";
 import type { Track } from "../types/music";
 
 export interface BackendHealth {
@@ -72,9 +73,21 @@ export async function backendTrending(limit = 14): Promise<Track[] | null> {
   }
 }
 
-export async function backendSearch(query: string, limit = 14): Promise<Track[] | null> {
+export async function backendSearch(
+  query: string,
+  kind: SearchKind,
+): Promise<SearchResults | null> {
   try {
-    return parseJson<Track[]>(await MusicCatalog.search(query, limit));
+    return parseJson<SearchResults>(await MusicCatalog.search(query, kind));
+  } catch {
+    return null;
+  }
+}
+
+/** The page of an artist, album or playlist. */
+export async function backendPage(id: string): Promise<MediaPage | null> {
+  try {
+    return parseJson<MediaPage>(await MusicCatalog.page(id));
   } catch {
     return null;
   }

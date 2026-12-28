@@ -78,6 +78,7 @@ export interface Track {
   isLocal?: boolean;
   fileSizeBytes?: number;
   sourceLabel?: string;
+  explicit?: boolean;
 }
 
 export interface Playlist {

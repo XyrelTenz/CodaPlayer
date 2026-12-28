@@ -7,6 +7,7 @@ import {
   sidebarExpanded,
 } from "../../core/state";
 import type { Track } from "../../core/types/music";
+import { formatTime } from "../../core/utils/format";
 import { GLASS, glassPane } from "../glass";
 import { AlbumArt } from "./AlbumArt";
 import { Icon, type IconName } from "./Icons";
@@ -221,11 +222,41 @@ export function EmptyState(props: {
   );
 }
 
+function ExplicitBadge() {
+  return (
+    <View
+      accessibilityLabel="Explicit"
+      style={{
+        width: 15,
+        height: 15,
+        borderRadius: 4,
+        flexShrink: 0,
+        backgroundColor: "rgba(255, 255, 255, 0.16)",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text style={{ color: GLASS.icon, fontSize: 9.5, lineHeight: 12, fontWeight: "700" }}>E</Text>
+    </View>
+  );
+}
+
+/** A song's length, or nothing while it is not known. */
+export function TrackLength(props: { track: Track }) {
+  return (
+    <If when={props.track.duration > 0}>
+      <RowMeta>{formatTime(props.track.duration)}</RowMeta>
+    </If>
+  );
+}
+
 export function TrackRow(props: {
   track: Track;
   subtitle: string;
   onPress: () => void;
   onMouseEnter?: () => void;
+  /** Its place on an album, shown instead of the artwork the songs share. */
+  position?: number;
   trailing?: JSX.Element;
 }) {
   const isCurrent = () => currentTrackId() === props.track.id && isPlaying();
@@ -262,22 +293,56 @@ export function TrackRow(props: {
         }}
         activeStyle={{ scale: 0.985 }}
       >
-        <AlbumArt
-          track={props.track}
-          width={48}
-          height={48}
-          borderRadius={12}
-          showWordmark={false}
-        />
+        <If
+          when={props.position}
+          else={
+            <AlbumArt
+              track={props.track}
+              width={48}
+              height={48}
+              borderRadius={12}
+              showWordmark={false}
+            />
+          }
+        >
+          {(position) => (
+            <Text
+              style={{
+                width: 30,
+                color: GLASS.textQuiet,
+                fontSize: 14,
+                lineHeight: 40,
+                textAlign: "center",
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {position()}
+            </Text>
+          )}
+        </If>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <Text
             style={{ color: GLASS.text, fontSize: 14.5, lineHeight: 20, fontWeight: "600", numberOfLines: 1 }}
           >
             {props.track.title}
           </Text>
-          <Text style={{ color: GLASS.textQuiet, fontSize: 12.5, lineHeight: 17, numberOfLines: 1 }}>
-            {props.subtitle}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <If when={Boolean(props.track.explicit)}>
+              <ExplicitBadge />
+            </If>
+            <Text
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                color: GLASS.textQuiet,
+                fontSize: 12.5,
+                lineHeight: 17,
+                numberOfLines: 1,
+              }}
+            >
+              {props.subtitle}
+            </Text>
+          </View>
         </View>
         <If when={isCurrent()}>
           <Icon name="speaker" size={16} color={activeMatugen().primary} />

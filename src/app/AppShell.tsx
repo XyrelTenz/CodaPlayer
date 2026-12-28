@@ -5,15 +5,18 @@ import {
   activeView,
   addToPlaylistTrackId,
   cleanupAll,
+  closePage,
   createPlaylistOpen,
   dismissUpdate,
   hydrateAll,
   moreMenuOpen,
   nowPlayingOpen,
   nowPlayingPanel,
+  openPages,
   openSettings,
   profilePopoverOpen,
   settingsOpen,
+  showView,
   skipNext,
   skipPrev,
   songDetailsTrackId,
@@ -29,6 +32,7 @@ import { WindowControls } from "../features/chrome/WindowControls";
 import { FoldersScreen } from "../features/folders/FoldersScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
 import { LibraryScreen } from "../features/library/LibraryScreen";
+import { PageStack } from "../features/media/PageStack";
 import { NowPlayingSheet } from "../features/now-playing/NowPlayingSheet";
 import { SearchScreen } from "../features/search/SearchScreen";
 import { SettingsSheet } from "../features/settings/SettingsSheet";
@@ -47,8 +51,8 @@ export function AppShell() {
     when: "notEditing",
     overFocused: "pointer",
   });
-  keymap.bind("mod+k", () => activeView.set("search"));
-  keymap.bind("mod+f", () => activeView.set("search"));
+  keymap.bind("mod+k", () => showView("search"));
+  keymap.bind("mod+f", () => showView("search"));
   keymap.bind("mod+b", () => toggleSidebar());
   keymap.bind("mod+,", () => openSettings("audio-lab"));
   keymap.bind("mod+left", () => skipPrev());
@@ -67,7 +71,9 @@ export function AppShell() {
     else if (volumePopoverOpen()) volumePopoverOpen.set(false);
     else if (profilePopoverOpen()) profilePopoverOpen.set(false);
     else if (nowPlayingOpen()) nowPlayingOpen.set(false);
+    else if (openPages().length > 0) closePage();
   });
+  keymap.bind("alt+left", () => closePage());
 
   keepInTray(currentWindow());
   cleanup(cleanupAll);
@@ -106,7 +112,11 @@ export function AppShell() {
               }),
             },
           ],
+          // Kept under an open page, to be as it was left
+          visibility: openPages().length > 0 ? "hidden" : "visible",
+          pointerEvents: openPages().length > 0 ? "none" : "auto",
         }}
+        accessibilityElementsHidden={openPages().length > 0}
       >
         {/* Kept while other screens show: drawing its artwork again on return drops frames */}
         <View
@@ -118,7 +128,7 @@ export function AppShell() {
             bottom: 0,
             left: 0,
             // Not `display: none`, which lets go of what was drawn
-            visibility: activeView() === "home" ? "visible" : "hidden",
+            visibility: activeView() === "home" && openPages().length === 0 ? "visible" : "hidden",
             pointerEvents: activeView() === "home" ? "auto" : "none",
           }}
         >
@@ -134,6 +144,8 @@ export function AppShell() {
           <FoldersScreen />
         </If>
       </View>
+
+      <PageStack />
 
       <SidebarDrawer />
 

@@ -50,6 +50,67 @@ pub struct TrackDto {
     pub audio_url: Option<String>,
     pub stream_resolved: bool,
     pub source_label: String,
+    #[serde(default)]
+    pub explicit: bool,
+}
+
+/// An artist, album or playlist, to open as a page.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaItem {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    /// What it is in a word: Artist, Album, EP, Single, Playlist.
+    pub label: String,
+    pub subtitle: String,
+    pub artwork_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResults {
+    /// The query as it was understood, when that is not how it was typed.
+    pub corrected: Option<String>,
+    pub top: Option<MediaItem>,
+    pub songs: Vec<TrackDto>,
+    pub videos: Vec<TrackDto>,
+    pub albums: Vec<MediaItem>,
+    pub artists: Vec<MediaItem>,
+    pub playlists: Vec<MediaItem>,
+}
+
+impl SearchResults {
+    pub fn has_any(&self) -> bool {
+        !(self.songs.is_empty()
+            && self.videos.is_empty()
+            && self.albums.is_empty()
+            && self.artists.is_empty()
+            && self.playlists.is_empty())
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shelf {
+    pub title: String,
+    pub items: Vec<MediaItem>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaPage {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub label: String,
+    pub subtitle: String,
+    pub description: Option<String>,
+    pub artwork_url: Option<String>,
+    pub banner_url: Option<String>,
+    pub artist: Option<MediaItem>,
+    pub tracks: Vec<TrackDto>,
+    pub shelves: Vec<Shelf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

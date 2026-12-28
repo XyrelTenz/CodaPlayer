@@ -268,6 +268,7 @@ fn map_audius(item: AudiusTrack) -> Option<TrackDto> {
         audio_url: Some(stream_url),
         stream_resolved: false,
         source_label: "Full".to_string(),
+        explicit: false,
     })
 }
 
@@ -323,5 +324,6 @@ fn map_itunes(item: ItunesTrack) -> Option<TrackDto> {
         audio_url: None,
         stream_resolved: false,
         source_label: "Full".to_string(),
+        explicit: false,
     })
 }

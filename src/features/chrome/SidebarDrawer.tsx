@@ -22,6 +22,7 @@ import {
   openSettings,
   profilePopoverOpen,
   settings,
+  showView,
   sidebarExpanded,
   toggleSidebar,
 } from "../../core/state";
@@ -269,7 +270,7 @@ export function SidebarDrawer() {
     if (id === "liked") libraryTab.set("liked");
     // Liked songs are a place of their own here, so Library leads out of them
     else if (id === "library" && libraryTab() === "liked") libraryTab.set("all");
-    activeView.set(id === "liked" ? "library" : id);
+    showView(id === "liked" ? "library" : id);
     profilePopoverOpen.set(false);
     if (isNarrowWidth() && sidebarExpanded()) toggleSidebar();
   };

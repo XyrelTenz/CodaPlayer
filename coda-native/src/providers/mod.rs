@@ -10,7 +10,7 @@ use tokio::process::Command;
 use tokio::sync::RwLock;
 
 use crate::lyrics;
-use crate::models::{LyricsResponse, ResolveResponse, TrackDto};
+use crate::models::{LyricsResponse, MediaPage, ResolveResponse, SearchResults, TrackDto};
 use catalog::{
     AUDIUS_APP, AUDIUS_BASE, fetch_audius_trending, pick_best_track_match, pick_by_artist,
     resolve_via_ytdlp, search_audius, search_itunes, urlencoding, wrap_proxy,
@@ -30,6 +30,8 @@ pub struct MusicProviders {
     search_cache: Arc<RwLock<HashMap<String, (Instant, Vec<TrackDto>)>>>,
     resolve_cache: Arc<RwLock<HashMap<String, (Instant, ResolveResponse)>>>,
     lyrics_cache: Arc<RwLock<HashMap<String, LyricsResponse>>>,
+    results_cache: Arc<RwLock<HashMap<String, (Instant, SearchResults)>>>,
+    page_cache: Arc<RwLock<HashMap<String, (Instant, MediaPage)>>>,
 }
 
 impl MusicProviders {
@@ -43,6 +45,8 @@ impl MusicProviders {
             search_cache: Arc::new(RwLock::new(HashMap::new())),
             resolve_cache: Arc::new(RwLock::new(HashMap::new())),
             lyrics_cache: Arc::new(RwLock::new(HashMap::new())),
+            results_cache: Arc::new(RwLock::new(HashMap::new())),
+            page_cache: Arc::new(RwLock::new(HashMap::new())),
         }
     }
 
@@ -127,6 +131,58 @@ impl MusicProviders {
                 .insert(key, (Instant::now(), merged.clone()));
         }
         merged
+    }
+
+    /// Everything a search finds: the first of each kind, or many of one `kind`.
+    pub async fn explore(&self, query: &str, kind: &str) -> SearchResults {
+        let q = query.trim();
+        if q.len() < 2 {
+            return SearchResults::default();
+        }
+        let key = format!("{kind}::{}", q.to_lowercase());
+        if let Some((at, results)) = self.results_cache.read().await.get(&key)
+            && at.elapsed() < CACHE_TTL
+        {
+            return results.clone();
+        }
+        let found = match kind {
+            "all" => {
+                let (found, songs) =
+                    tokio::join!(self.innertube.search_all(q, None), self.search(q, 20));
+                let mut found = found.unwrap_or_default();
+                found.songs = songs;
+                found
+            }
+            "songs" => SearchResults {
+                songs: self.search(q, 20).await,
+                ..Default::default()
+            },
+            _ => self
+                .innertube
+                .search_all(q, Some(kind))
+                .await
+                .unwrap_or_default(),
+        };
+        if found.top.is_some() || kind != "all" && found.has_any() {
+            let mut cache = self.results_cache.write().await;
+            cache.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+            cache.insert(key, (Instant::now(), found.clone()));
+        }
+        found
+    }
+
+    /// The page of an artist, album or playlist.
+    pub async fn page(&self, id: &str) -> Option<MediaPage> {
+        if let Some((at, page)) = self.page_cache.read().await.get(id)
+            && at.elapsed() < CACHE_TTL
+        {
+            return Some(page.clone());
+        }
+        let page = self.innertube.page(id).await?;
+        let mut cache = self.page_cache.write().await;
+        cache.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+        cache.insert(id.to_string(), (Instant::now(), page.clone()));
+        Some(page)
     }
 
     async fn cache_resolved(

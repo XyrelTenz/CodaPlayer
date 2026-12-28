@@ -164,14 +164,18 @@ impl MusicCatalog {
         serde_json::to_string(&items).unwrap_or_else(|_| "[]".to_string())
     }
 
-    /// Search tracks as JSON.
-    pub async fn search(query: String, limit: u32) -> String {
+    /// What a search finds, as JSON: songs, videos, albums, artists and playlists (`kind` "all"),
+    /// or more of one of them.
+    pub async fn search(query: String, kind: String) -> String {
         let s = get_state().await;
-        let items = s
-            .providers
-            .search(&query, (limit as usize).clamp(1, 30))
-            .await;
-        serde_json::to_string(&items).unwrap_or_else(|_| "[]".to_string())
+        serde_json::to_string(&s.providers.explore(&query, &kind).await)
+            .unwrap_or_else(|_| "{}".to_string())
+    }
+
+    /// The page of an artist, album or playlist, as JSON.
+    pub async fn page(id: String) -> Option<String> {
+        let s = get_state().await;
+        serde_json::to_string(&s.providers.page(&id).await?).ok()
     }
 
     /// Resolves a playable stream URL and optional request user-agent as JSON.

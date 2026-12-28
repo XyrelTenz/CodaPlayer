@@ -2,7 +2,7 @@ import { Text, View, windowSize } from "nsh";
 import {
   activeMatugen,
   activeSearchFilter,
-  activeView,
+  showView,
   addToPlaylistTrackId,
   addToQueue,
   currentTrack,
@@ -10,6 +10,7 @@ import {
   downloadedIds,
   moreMenuOpen,
   nowPlayingOpen,
+  performOnlineSearch,
   openSettings,
   playNextInQueue,
   searchQuery,
@@ -78,7 +79,8 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
     searchQuery.set(q);
     moreMenuOpen.set(false);
     nowPlayingOpen.set(false);
-    activeView.set("search");
+    showView("search");
+    performOnlineSearch(q);
   };
 
   return (

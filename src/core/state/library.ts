@@ -1,6 +1,7 @@
 import { Picker, Storage, batch, computed, signal } from "nsh";
 import { INITIAL_SEARCH_HISTORY, INITIAL_TRACKS, RECENT_PLAYED_IDS } from "../data/catalog";
-import { fetchAudiusTrending, searchUnifiedTracks } from "../services/musicApi";
+import { fetchAudiusTrending, searchCatalog } from "../services/musicApi";
+import type { SearchKind, SearchResults } from "../types/media";
 import type { ArtVariant, Playlist, Track } from "../types/music";
 import { formatHoursMinutes } from "../utils/format";
 import { showToast } from "./ui";
@@ -8,6 +9,8 @@ import { showToast } from "./ui";
 const STORAGE_LIBRARY_KEY = "codaplayer.library.v1";
 
 export const tracks = signal<Track[]>(INITIAL_TRACKS);
+/** What was queued from a page; a song joins `tracks` once it plays. */
+export const queuedTracks = signal<Track[]>([]);
 export const recentPlayedIds = signal<string[]>(RECENT_PLAYED_IDS);
 export const likedIds = signal<string[]>([]);
 export const playlists = signal<Playlist[]>([]);
@@ -18,7 +21,8 @@ export const searchHistory = signal<string[]>(INITIAL_SEARCH_HISTORY);
 export const activeSearchFilter = signal<string | null>(null);
 export const searchLoading = signal(false);
 export const searchError = signal<string | null>(null);
-export const onlineResults = signal<Track[]>([]);
+export const searchKind = signal<SearchKind>("all");
+export const searchResults = signal<SearchResults | null>(null);
 export const trendingTracks = signal<Track[]>([]);
 export const trendingLoading = signal(false);
 
@@ -60,9 +64,9 @@ export function upsertTrack(track: Track) {
 }
 
 export function patchTrack(trackId: string, patch: Partial<Track>) {
-  tracks.update((list) => list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
-  trendingTracks.update((list) => list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
-  onlineResults.update((list) => list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
+  for (const list of [tracks, queuedTracks, trendingTracks]) {
+    list.update((all) => all.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
+  }
 }
 
 export async function loadTrendingFeed(force = false) {
@@ -79,41 +83,40 @@ export async function loadTrendingFeed(force = false) {
   }
 }
 
+function clearResults() {
+  ++searchRunId;
+  searchKind.set("all");
+  searchResults.set(null);
+  searchLoading.set(false);
+  searchError.set(null);
+}
+
 export async function performOnlineSearch(rawQuery: string) {
+  clearSearchTimer();
   const q = rawQuery.trim();
-  const myRun = ++searchRunId;
   if (q.length < 2 || q.includes("youtube.com/") || q.includes("youtu.be/")) {
-    onlineResults.set([]);
-    searchLoading.set(false);
-    searchError.set(null);
+    clearResults();
     return;
   }
-
+  const myRun = ++searchRunId;
   searchLoading.set(true);
   searchError.set(null);
   try {
-    const merged = await searchUnifiedTracks(q, 18);
-    if (myRun !== searchRunId) return;
-    onlineResults.set(merged);
-    if (merged.length === 0) {
-      searchError.set("No online tracks found (or offline)");
-    }
+    const found = await searchCatalog(q, searchKind());
+    if (myRun === searchRunId) searchResults.set(found);
   } catch {
-    if (myRun !== searchRunId) return;
-    searchError.set("Unable to reach music catalog right now");
+    if (myRun === searchRunId) searchError.set("Unable to reach music catalog right now");
   } finally {
     if (myRun === searchRunId) searchLoading.set(false);
   }
 }
 
-export function scheduleOnlineSearch(rawQuery: string, delayMs = 180) {
+/** Waits for a pause in typing, so that a word is one search and not one per letter. */
+export function scheduleOnlineSearch(rawQuery: string, delayMs = 350) {
   clearSearchTimer();
   const q = rawQuery.trim();
   if (q.length < 2) {
-    ++searchRunId;
-    onlineResults.set([]);
-    searchLoading.set(false);
-    searchError.set(null);
+    clearResults();
     return;
   }
   searchDebounceTimer = setTimeout(() => {
@@ -122,8 +125,18 @@ export function scheduleOnlineSearch(rawQuery: string, delayMs = 180) {
   }, delayMs);
 }
 
+export function showSearchKind(kind: SearchKind) {
+  if (kind === searchKind()) return;
+  batch(() => {
+    searchKind.set(kind);
+    searchResults.set(null);
+  });
+  performOnlineSearch(searchQuery() || activeSearchFilter() || "");
+}
+
 export const trackMap = computed(() => {
   const map = new Map<string, Track>();
+  for (const t of queuedTracks()) map.set(t.id, t);
   for (const t of tracks()) map.set(t.id, t);
   return map;
 });

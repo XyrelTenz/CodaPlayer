@@ -4,32 +4,23 @@ import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
   activeSearchFilter,
   addSearchHistory,
-  onlineResults,
   performOnlineSearch,
-  playStreamTrack,
-  playTrack,
-  preloadOnHover,
   removeSearchHistory,
   scheduleOnlineSearch,
-  searchError,
   searchHistory,
-  searchLoading,
   searchQuery,
   showToast,
-  tracks,
 } from "../../core/state";
 import type { MoodCard } from "../../core/types/music";
-import { formatTime } from "../../core/utils/format";
-import { Glide } from "../../shared/components/Glide";
 import { Icon } from "../../shared/components/Icons";
 import {
   Page,
   PageTitle,
   RoundButton,
   SectionTitle,
-  TrackRow,
 } from "../../shared/components/Page";
 import { GLASS, glassPane } from "../../shared/glass";
+import { SearchResults } from "./SearchResults";
 
 function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
   const active = () => activeSearchFilter() === props.card.matchTag;
@@ -82,33 +73,85 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
   );
 }
 
+function History() {
+  return (
+    <View style={{ gap: 4 }}>
+      <Each of={searchHistory()} key={(term) => term}>
+        {(term) => (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              padding: 6,
+              marginHorizontal: -6,
+              borderRadius: 22,
+            }}
+            hoverStyle={{ backgroundColor: GLASS.fillHover }}
+          >
+            <View
+              role="button"
+              onPress={() => {
+                searchQuery.set(term());
+                activeSearchFilter.set(null);
+                performOnlineSearch(term());
+              }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                cursor: "pointer",
+              }}
+            >
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: GLASS.fill,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="clock" size={16} color={GLASS.icon} />
+              </View>
+              <Text
+                style={{
+                  flex: 1,
+                  color: GLASS.text,
+                  fontSize: 14.5,
+                  lineHeight: 20,
+                  fontWeight: "600",
+                  numberOfLines: 1,
+                }}
+              >
+                {term()}
+              </Text>
+            </View>
+            <RoundButton
+              icon="close"
+              label={`Remove ${term()}`}
+              size={30}
+              onPress={() => removeSearchHistory(term())}
+            />
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
 export function SearchScreen() {
   const winW = () => windowSize().width || 1280;
   const isStacked = () => winW() < 860;
+  const hasRoomForHistory = () => winW() >= 1080;
   const isSingleColCards = () => winW() < 480;
 
   const isYoutubeLink = () => {
     const q = searchQuery().trim().toLowerCase();
     return q.includes("youtube.com/") || q.includes("youtu.be/");
-  };
-
-  const filteredTracks = () => {
-    const q = searchQuery().trim().toLowerCase();
-    const tag = activeSearchFilter();
-    if (!q && !tag) return [];
-    return tracks().filter((t) => {
-      const tagOk =
-        !tag ||
-        t.genre.toLowerCase().includes(tag.toLowerCase()) ||
-        t.moods.some((m) => m.toLowerCase() === tag.toLowerCase());
-      if (!q) return tagOk;
-      const qOk =
-        t.title.toLowerCase().includes(q) ||
-        t.artist.toLowerCase().includes(q) ||
-        t.album.toLowerCase().includes(q) ||
-        t.genre.toLowerCase().includes(q);
-      return tagOk && qOk;
-    });
   };
 
   const hasFilter = () => searchQuery().trim().length > 0 || Boolean(activeSearchFilter());
@@ -124,8 +167,9 @@ export function SearchScreen() {
       >
         <View
           style={{
-            width: isStacked() ? "100%" : "36%",
-            maxWidth: isStacked() ? undefined : 380,
+            width: isStacked() ? "100%" : hasFilter() ? undefined : "36%",
+            flex: !isStacked() && hasFilter() ? 1 : undefined,
+            maxWidth: isStacked() ? undefined : hasFilter() ? 700 : 380,
             minWidth: 0,
             gap: 18,
           }}
@@ -137,6 +181,9 @@ export function SearchScreen() {
               glassPane(25),
               {
                 height: 50,
+                width: "100%",
+                // As wide with results as without, so that typing moves nothing
+                maxWidth: isStacked() ? undefined : 380,
                 paddingLeft: 18,
                 paddingRight: 8,
                 flexDirection: "row",
@@ -235,167 +282,56 @@ export function SearchScreen() {
             </View>
           </If>
 
-          <If when={!hasFilter()}>
-            <View style={{ gap: 4 }}>
-              <Each of={searchHistory()} key={(term) => term}>
-                {(term) => (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                      padding: 6,
-                      marginHorizontal: -6,
-                      borderRadius: 22,
-                    }}
-                    hoverStyle={{ backgroundColor: GLASS.fillHover }}
-                  >
-                    <View
-                      role="button"
-                      onPress={() => {
-                        searchQuery.set(term());
-                        activeSearchFilter.set(null);
-                        performOnlineSearch(term());
-                      }}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 12,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: GLASS.fill,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Icon name="clock" size={16} color={GLASS.icon} />
-                      </View>
-                      <Text
-                        style={{
-                          flex: 1,
-                          color: GLASS.text,
-                          fontSize: 14.5,
-                          lineHeight: 20,
-                          fontWeight: "600",
-                          numberOfLines: 1,
-                        }}
-                      >
-                        {term()}
-                      </Text>
-                    </View>
-                    <RoundButton
-                      icon="close"
-                      label={`Remove ${term()}`}
-                      size={30}
-                      onPress={() => removeSearchHistory(term())}
-                    />
-                  </View>
-                )}
-              </Each>
-            </View>
+          <If when={!hasFilter()} else={<If when={!isYoutubeLink()}>{<SearchResults />}</If>}>
+            <History />
           </If>
+        </View>
 
-          <If when={hasFilter() && !isYoutubeLink()}>
-            <View style={{ gap: 10 }}>
-              <If when={filteredTracks().length > 0}>
-                <View style={{ gap: 4 }}>
-                  <Each of={filteredTracks()} key={(t) => `local-${t.id}`}>
-                    {(track) => (
-                      <TrackRow
-                        track={track()}
-                        subtitle={`${track().artist} · ${track().album}`}
-                        onMouseEnter={() => preloadOnHover(track())}
-                        onPress={() => {
-                          addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
-                          playTrack(track().id);
-                        }}
-                      />
-                    )}
-                  </Each>
-                </View>
-              </If>
-
-              <If when={searchLoading()}>
-                <Text
-                  style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 4 }}
-                >
-                  Searching…
-                </Text>
-              </If>
-
-              <If when={onlineResults().length > 0}>
-                <View style={{ gap: 4 }}>
-                  <SectionTitle title="Online" />
-                  <Each of={onlineResults()} key={(t) => `online-${t.id}`}>
-                    {(track) => (
-                      <TrackRow
-                        track={track()}
-                        subtitle={`${track().artist} · ${formatTime(track().duration)}`}
-                        onMouseEnter={() => preloadOnHover(track())}
-                        onPress={() => {
-                          addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
-                          playStreamTrack(track());
-                        }}
-                      />
-                    )}
-                  </Each>
-                </View>
-              </If>
-
-              <If
-                when={
-                  !searchLoading() && filteredTracks().length === 0 && onlineResults().length === 0
-                }
+        <If
+          when={!hasFilter()}
+          else={
+            <If when={hasRoomForHistory()}>
+              <View style={{ width: 280, paddingTop: 64, gap: 10 }}>
+                <SectionTitle title="Recent searches" />
+                <History />
+              </View>
+            </If>
+          }
+        >
+          <View style={{ flex: 1, minWidth: 0, width: "100%", gap: 22 }}>
+            <View style={{ gap: 12 }}>
+              <SectionTitle title="Moods & moments" />
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
               >
-                <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
-                  {searchError() ?? "No matching tracks found."}
-                </Text>
-              </If>
+                <Each of={MOOD_CARDS} key={(c) => c.id}>
+                  {(card) => <CategoryCard card={card()} fullWidth={isSingleColCards()} />}
+                </Each>
+              </View>
             </View>
-          </If>
-        </View>
 
-        <View style={{ flex: 1, minWidth: 0, width: "100%", gap: 22 }}>
-          <View style={{ gap: 12 }}>
-            <SectionTitle title="Moods & moments" />
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
-              <Each of={MOOD_CARDS} key={(c) => c.id}>
-                {(card) => <CategoryCard card={card()} fullWidth={isSingleColCards()} />}
-              </Each>
+            <View style={{ gap: 12 }}>
+              <SectionTitle title="Genres" />
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <Each of={GENRE_CARDS} key={(c) => c.id}>
+                  {(card) => <CategoryCard card={card()} fullWidth={isSingleColCards()} />}
+                </Each>
+              </View>
             </View>
           </View>
-
-          <View style={{ gap: 12 }}>
-            <SectionTitle title="Genres" />
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
-              <Each of={GENRE_CARDS} key={(c) => c.id}>
-                {(card) => <CategoryCard card={card()} fullWidth={isSingleColCards()} />}
-              </Each>
-            </View>
-          </View>
-        </View>
+        </If>
       </View>
     </Page>
   );

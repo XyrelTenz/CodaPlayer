@@ -1,9 +1,11 @@
+import type { SearchKind, SearchResults } from "../types/media";
 import type { ArtVariant, Track } from "../types/music";
 import {
   backendResolve,
   backendSearch,
   backendServerOnline,
   backendTrending,
+  probeBackendServer,
 } from "./audioBackend";
 
 export { fetchLyricsForTrack, parseLrc, parseTtml } from "./lyrics";
@@ -123,15 +125,14 @@ async function searchAudiusTracks(query: string, limit = 16): Promise<Track[]> {
   return data.data.map(mapAudiusTrack).filter((t): t is Track => Boolean(t));
 }
 
-/** Searches every source through the native catalog, or Audius alone without it. */
-export async function searchUnifiedTracks(query: string, limit = 16): Promise<Track[]> {
-  const q = query.trim();
-  if (!q) return [];
-  if (backendServerOnline()) {
-    const viaBackend = await backendSearch(q, limit);
-    if (viaBackend && viaBackend.length > 0) return viaBackend;
+/** Searches through the native catalog, or Audius' songs alone without it. */
+export async function searchCatalog(query: string, kind: SearchKind): Promise<SearchResults> {
+  if (await probeBackendServer()) {
+    const found = await backendSearch(query, kind);
+    if (found) return found;
   }
-  return searchAudiusTracks(q, limit);
+  const songs = kind === "all" || kind === "songs" ? await searchAudiusTracks(query) : [];
+  return { songs, videos: [], albums: [], artists: [], playlists: [] };
 }
 
 export async function resolveTrackStream(track: Track): Promise<{

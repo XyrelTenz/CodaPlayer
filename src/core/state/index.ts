@@ -11,6 +11,7 @@ export * from "./settings";
 export * from "./library";
 export * from "./playback";
 export * from "./updates";
+export * from "./pages";
 export { preloadOnHover } from "./streams";
 
 /** How many of the last played songs are looked up at launch. */
