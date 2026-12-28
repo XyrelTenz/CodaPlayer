@@ -4,6 +4,7 @@ import {
   currentTrack,
   cycleRepeatMode,
   playTrack,
+  preloadOnHover,
   playingNextTracks,
   repeatMode,
   shuffle,
@@ -27,6 +28,7 @@ function QueueRow(props: { track: Track; current?: boolean }) {
     <View
       testID={props.current ? undefined : `queue-item-${props.track.id}`}
       role={props.current ? undefined : "button"}
+      onMouseEnter={props.current ? undefined : () => preloadOnHover(props.track)}
       onPress={props.current ? undefined : () => playTrack(props.track.id)}
       style={{
         flexDirection: "row",

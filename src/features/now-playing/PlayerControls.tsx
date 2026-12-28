@@ -1,4 +1,4 @@
-import { Text, View } from "nsh";
+import { Text, View, cleanup, signal } from "nsh";
 import {
   activeMatugen,
   audioStatus,
@@ -34,6 +34,36 @@ function statusLabel(): string | null {
   return null;
 }
 
+/** A start this quick needs no word about it: the label would only flash. */
+const STATUS_DELAY_MS = 400;
+
+const isWaiting = () => audioStatus() === "resolving" || audioStatus() === "buffering";
+
+function StatusChip(props: { delayed: boolean }) {
+  const palette = () => activeMatugen();
+  const shown = signal(!props.delayed);
+  const timer = props.delayed ? setTimeout(() => shown.set(true), STATUS_DELAY_MS) : undefined;
+  cleanup(() => clearTimeout(timer));
+  return (
+    <View
+      style={{
+        flexShrink: 0,
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+        borderRadius: 8,
+        backgroundColor: palette().secondaryContainer,
+        opacity: shown() ? 1 : 0,
+        transitionProperty: "opacity",
+        transitionDuration: "160ms",
+      }}
+    >
+      <Text style={{ color: palette().onSecondaryContainer, fontSize: 11, fontWeight: "600" }}>
+        {statusLabel()}
+      </Text>
+    </View>
+  );
+}
+
 function TrackHeading(props: { stacked: boolean }) {
   const palette = () => activeMatugen();
   return (
@@ -65,19 +95,9 @@ function TrackHeading(props: { stacked: boolean }) {
           {currentTrack().artist} · {currentTrack().album}
         </Text>
         <If when={statusLabel() !== null}>
-          <View
-            style={{
-              flexShrink: 0,
-              paddingHorizontal: 10,
-              paddingVertical: 3,
-              borderRadius: 8,
-              backgroundColor: palette().secondaryContainer,
-            }}
-          >
-            <Text style={{ color: palette().onSecondaryContainer, fontSize: 11, fontWeight: "600" }}>
-              {statusLabel()}
-            </Text>
-          </View>
+          <If when={isWaiting()} else={<StatusChip delayed={false} />}>
+            <StatusChip delayed />
+          </If>
         </If>
       </View>
     </View>

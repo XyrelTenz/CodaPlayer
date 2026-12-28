@@ -8,6 +8,7 @@ import {
   performOnlineSearch,
   playStreamTrack,
   playTrack,
+  preloadOnHover,
   removeSearchHistory,
   scheduleOnlineSearch,
   searchError,
@@ -393,6 +394,7 @@ export function SearchScreen() {
                     {(track) => (
                       <View
                         role="button"
+                        onMouseEnter={() => preloadOnHover(track())}
                         onPress={() => {
                           addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
                           playTrack(track().id);
@@ -468,6 +470,7 @@ export function SearchScreen() {
                     {(track) => (
                       <View
                         role="button"
+                        onMouseEnter={() => preloadOnHover(track())}
                         onPress={() => {
                           addSearchHistory(searchQuery() || activeSearchFilter() || track().title);
                           playStreamTrack(track());

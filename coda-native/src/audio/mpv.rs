@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -12,7 +12,11 @@ use tokio::sync::Mutex;
 use crate::models::PlayerState;
 
 const EQ_FREQS: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-const MPV_SOCKET: &str = "/tmp/codaplayer-mpv.sock";
+/// One socket per process, so that two running copies do not take over each other's player.
+static MPV_SOCKET: LazyLock<String> = LazyLock::new(|| {
+    let dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".to_string());
+    format!("{dir}/codaplayer-mpv-{}.sock", std::process::id())
+});
 
 #[derive(Clone)]
 pub struct MpvEngine {
@@ -64,12 +68,12 @@ impl MpvEngine {
         let mut inner = self.inner.lock().await;
         if let Some(child) = inner.child.as_mut()
             && child.try_wait().ok().flatten().is_none()
-            && PathBuf::from(MPV_SOCKET).exists()
+            && PathBuf::from(MPV_SOCKET.as_str()).exists()
         {
             return Ok(());
         }
 
-        let _ = tokio::fs::remove_file(MPV_SOCKET).await;
+        let _ = tokio::fs::remove_file(MPV_SOCKET.as_str()).await;
         let child = Command::new("mpv")
             .args([
                 "--no-video",
@@ -82,7 +86,7 @@ impl MpvEngine {
                 "--demuxer-readahead-secs=10",
                 "--audio-client-name=CodaPlayer",
                 "--volume-max=100",
-                &format!("--input-ipc-server={MPV_SOCKET}"),
+                &format!("--input-ipc-server={}", *MPV_SOCKET),
             ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -95,7 +99,7 @@ impl MpvEngine {
         drop(inner);
 
         for _ in 0..100 {
-            if UnixStream::connect(MPV_SOCKET).await.is_ok() {
+            if UnixStream::connect(MPV_SOCKET.as_str()).await.is_ok() {
                 return Ok(());
             }
             tokio::time::sleep(Duration::from_millis(15)).await;
@@ -105,7 +109,7 @@ impl MpvEngine {
 
     async fn send_cmd(&self, command: Value) -> Result<Value, String> {
         self.ensure_running().await?;
-        let mut stream = UnixStream::connect(MPV_SOCKET)
+        let mut stream = UnixStream::connect(MPV_SOCKET.as_str())
             .await
             .map_err(|e| format!("IPC connect failed: {e}"))?;
         let mut line =
@@ -141,7 +145,7 @@ impl MpvEngine {
         if self.ensure_running().await.is_err() {
             return results;
         }
-        let Ok(mut stream) = UnixStream::connect(MPV_SOCKET).await else {
+        let Ok(mut stream) = UnixStream::connect(MPV_SOCKET.as_str()).await else {
             return results;
         };
         let mut payload = String::new();
@@ -193,7 +197,7 @@ impl MpvEngine {
 
     async fn send_cmds_batch(&self, commands: &[Value]) -> Result<Vec<Option<Value>>, String> {
         self.ensure_running().await?;
-        let mut stream = UnixStream::connect(MPV_SOCKET)
+        let mut stream = UnixStream::connect(MPV_SOCKET.as_str())
             .await
             .map_err(|e| format!("IPC connect failed: {e}"))?;
         let mut payload = String::new();
@@ -306,7 +310,7 @@ impl MpvEngine {
     }
 
     pub async fn stop(&self) -> Result<PlayerState, String> {
-        if self.available && PathBuf::from(MPV_SOCKET).exists() {
+        if self.available && PathBuf::from(MPV_SOCKET.as_str()).exists() {
             let _ = self.send_cmd(json!(["stop"])).await;
         }
         let mut inner = self.inner.lock().await;
@@ -423,6 +427,6 @@ impl MpvEngine {
         if let Some(mut child) = inner.child.take() {
             let _ = child.kill().await;
         }
-        let _ = tokio::fs::remove_file(MPV_SOCKET).await;
+        let _ = tokio::fs::remove_file(MPV_SOCKET.as_str()).await;
     }
 }

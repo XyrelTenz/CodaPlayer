@@ -9,6 +9,7 @@ import {
   mostPlayedTracks,
   playStreamTrack,
   playTrack,
+  preloadOnHover,
   recentTracks,
   settings,
   sidebarExpanded,
@@ -34,6 +35,7 @@ function TrackCard(props: {
       testID={`card-${props.shelfKey}-${props.track.id}`}
       role="button"
       accessibilityLabel={`Play ${props.track.title} by ${props.track.artist}`}
+      onMouseEnter={() => preloadOnHover(props.track)}
       onPress={() => (props.onPress ? props.onPress() : playTrack(props.track.id))}
       style={{
         width: props.size,
@@ -269,6 +271,7 @@ export function HomeScreen() {
                 testID="hero-play-btn"
                 role="button"
                 accessibilityLabel={isHeroPlaying() ? "Pause hero track" : "Play hero track"}
+                onMouseEnter={() => preloadOnHover(heroTrack())}
                 onPress={() => {
                   if (currentTrackId() === heroTrack().id) togglePlayPause();
                   else playTrack(heroTrack().id);

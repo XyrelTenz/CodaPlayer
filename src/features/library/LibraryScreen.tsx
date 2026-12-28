@@ -11,6 +11,7 @@ import {
   likedTracks,
   localTracks,
   playTrack,
+  preloadOnHover,
   playlists,
   recentTracks,
   sidebarExpanded,
@@ -46,6 +47,7 @@ function TrackRow(props: { track: Track }) {
     >
       <View
         role="button"
+        onMouseEnter={() => preloadOnHover(props.track)}
         onPress={() => playTrack(props.track.id)}
         style={{
           flex: 1,

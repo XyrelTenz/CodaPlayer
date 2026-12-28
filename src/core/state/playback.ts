@@ -1,6 +1,6 @@
 import { AudioPlayer, Clipboard, batch, computed, signal } from "nsh";
 import { QUEUE_DEFAULT_IDS } from "../data/catalog";
-import { fetchLyricsForTrack, resolveTrackStream } from "../services/musicApi";
+import { fetchLyricsForTrack } from "../services/musicApi";
 import {
   backendHealth,
   backendPlayerLoad,
@@ -27,6 +27,7 @@ import {
   upsertTrack,
 } from "./library";
 import { settings } from "./settings";
+import { preloadStream, resolveStream } from "./streams";
 import { nowPlayingOpen, nowPlayingPanel, showToast } from "./ui";
 
 export type AudioStatus =
@@ -78,6 +79,8 @@ let sleepHandle: number | undefined;
 let activeAudioPlayer: AudioPlayer | null = null;
 let usingBackendEngine = false;
 let playbackRunId = 0;
+/** Settles once the engine has paused the last song; loading earlier could pause the new one. */
+let lastSongPaused: Promise<unknown> = Promise.resolve();
 
 let clockAnchorPos = 0;
 let clockAnchorAt = 0;
@@ -249,7 +252,7 @@ function disposePlayer() {
   stopLyricClock();
   if (usingBackendEngine) {
     usingBackendEngine = false;
-    backendPlayerPause(true).catch(() => {});
+    lastSongPaused = backendPlayerPause(true).catch(() => {});
   }
   if (activeAudioPlayer) {
     try {
@@ -401,12 +404,15 @@ async function startTrackAudio(track: Track, startAt = 0) {
   const tryLoadUrl = async (url: string, userAgent?: string) => {
     if (backendServerOnline() && backendHealth()?.audio) {
       audioStatus.set("buffering");
+      await lastSongPaused;
+      if (runId !== playbackRunId || currentTrackId() !== track.id) return true;
       const loaded = await backendPlayerLoad(url, startAt, muted() ? 0 : volume(), userAgent);
       if (runId !== playbackRunId || currentTrackId() !== track.id) return true;
       if (loaded?.active) {
         usingBackendEngine = true;
         audioStatus.set("playing");
         startEnginePoll(track.id, runId);
+        preloadStream(getTrack(nextTrackId() ?? ""));
         return true;
       }
     }
@@ -414,14 +420,14 @@ async function startTrackAudio(track: Track, startAt = 0) {
     return true;
   };
 
-  // Local file or already-resolved direct HTTPS URL plays immediately
-  if (track.audioUrl && (track.isLocal || track.streamResolved)) {
+  // Files and preview clips keep their address; other streams expire, so ask for a fresh one
+  if (track.audioUrl && (track.isLocal || (track.streamResolved && track.source === "itunes"))) {
     await tryLoadUrl(track.audioUrl, track.userAgent);
     return;
   }
 
   audioStatus.set("resolving");
-  const resolved = await resolveTrackStream(track);
+  const resolved = await resolveStream(track);
   if (runId !== playbackRunId || currentTrackId() !== track.id || !isPlaying()) {
     return;
   }
@@ -577,6 +583,20 @@ export function cycleRepeatMode() {
   repeatMode.update((m) => (m === "off" ? "all" : m === "all" ? "one" : "off"));
 }
 
+let shufflePick: string | undefined;
+
+/** What plays after the current song, decided ahead so that it can be looked up in time. */
+function nextTrackId(): string | undefined {
+  const list = queueIds();
+  const current = currentTrackId();
+  if (!shuffle() || list.length < 2) return list[(list.indexOf(current) + 1) % list.length];
+  if (!shufflePick || shufflePick === current || !list.includes(shufflePick)) {
+    const others = list.filter((id) => id !== current);
+    shufflePick = others[Math.floor(Math.random() * others.length)];
+  }
+  return shufflePick;
+}
+
 export function handleTrackEnd() {
   if (repeatMode() === "one") {
     seekTo(0);
@@ -589,14 +609,10 @@ export function handleTrackEnd() {
     stopSimTimer();
     return;
   }
-  if (shuffle() && list.length > 1) {
-    const others = list.filter((id) => id !== currentTrackId());
-    playTrack(others[Math.floor(Math.random() * others.length)]);
-    return;
-  }
   const idx = list.indexOf(currentTrackId());
-  if (idx >= 0 && idx + 1 < list.length) playTrack(list[idx + 1]);
-  else if (repeatMode() === "all" || settings().autoplay) playTrack(list[0]);
+  const hasNext = (shuffle() && list.length > 1) || (idx >= 0 && idx + 1 < list.length);
+  const next = nextTrackId();
+  if (next && (hasNext || repeatMode() === "all" || settings().autoplay)) playTrack(next);
   else {
     isPlaying.set(false);
     stopSimTimer();
@@ -605,15 +621,8 @@ export function handleTrackEnd() {
 }
 
 export function skipNext() {
-  const list = queueIds();
-  if (list.length === 0) return;
-  if (shuffle() && list.length > 1) {
-    const others = list.filter((id) => id !== currentTrackId());
-    playTrack(others[Math.floor(Math.random() * others.length)]);
-    return;
-  }
-  const idx = list.indexOf(currentTrackId());
-  playTrack(idx >= 0 ? list[(idx + 1) % list.length] : list[0]);
+  const next = nextTrackId();
+  if (next) playTrack(next);
 }
 
 export function skipPrev() {

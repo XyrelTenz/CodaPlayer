@@ -1,13 +1,25 @@
 import { backendPlayerEq, probeBackendServer } from "../services/audioBackend";
-import { clearSearchTimer, hydrateLibrary, loadTrendingFeed } from "./library";
-import { cleanupPlaybackTimers } from "./playback";
+import { clearSearchTimer, hydrateLibrary, loadTrendingFeed, recentTracks } from "./library";
+import { cleanupPlaybackTimers, currentTrack } from "./playback";
 import { hydrateSettings, settings } from "./settings";
+import { clearHoverTimer, preloadStream } from "./streams";
 import { clearToastTimer } from "./ui";
 
 export * from "./ui";
 export * from "./settings";
 export * from "./library";
 export * from "./playback";
+export { preloadOnHover } from "./streams";
+
+/** How many of the last played songs are looked up at launch. */
+const PRELOADED_RECENTS = 5;
+
+/** Looks up the songs most likely to be played first, one at a time. */
+async function preloadLikelyTracks() {
+  for (const track of [currentTrack(), ...recentTracks().slice(0, PRELOADED_RECENTS)]) {
+    await preloadStream(track);
+  }
+}
 
 let hydrated = false;
 
@@ -20,6 +32,7 @@ export async function hydrateAll() {
       if (online) {
         const cur = settings();
         backendPlayerEq(cur.eqBands, cur.normalizeVolume).catch(() => {});
+        preloadLikelyTracks().catch(() => {});
       }
       return loadTrendingFeed();
     })
@@ -29,5 +42,6 @@ export async function hydrateAll() {
 export function cleanupAll() {
   cleanupPlaybackTimers();
   clearSearchTimer();
+  clearHoverTimer();
   clearToastTimer();
 }
