@@ -9,7 +9,7 @@ test("renders restored OLED Home screen with hero carousel and shelves", async (
   });
 
   expect(app.shows("id:home-screen")).toBe(true);
-  expect(app.shows("id:mini-player")).toBe(true);
+  expect(app.shows("id:mini-player")).toBe(false);
   expect(app.shows("id:sidebar-toggle")).toBe(true);
   expect(app.texts()).toContain("Hello, You");
   expect(app.texts()).toContain("Continue Far Away");
@@ -18,6 +18,9 @@ test("renders restored OLED Home screen with hero carousel and shelves", async (
 
   await app.press("id:hero-dot-1");
   expect(app.texts()).toContain("Continue Darkside");
+
+  await app.press("id:card-recent-far-away");
+  expect(app.shows("id:mini-player")).toBe(true);
 });
 
 test("expands and collapses sidebar rail and navigates Library, Search, and Folders", async () => {
@@ -60,6 +63,7 @@ test("morphs top-center pill into Now Playing, Lyrics, Queue, and More menu", as
     colorScheme: "dark",
   });
 
+  await app.press("id:card-recent-far-away");
   await app.press("id:mini-player-open");
   await app.waitFor("id:now-playing-view");
   await app.wait(650);
@@ -128,6 +132,7 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
     colorScheme: "dark",
   });
 
+  await compact.press("id:card-recent-far-away");
   const cMini = compact.layout("id:mini-player");
   expect(cMini!.y).toBeGreaterThan(600);
   expect(cMini!.x + cMini!.width).toBeLessThanOrEqual(480);
@@ -152,6 +157,7 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
     platform: "linux",
     colorScheme: "dark",
   });
+  await tablet.press("id:card-recent-far-away");
   const tMini = tablet.layout("id:mini-player");
   const tWc = tablet.layout("id:window-controls");
   expect(tMini!.y).toBeLessThan(60);

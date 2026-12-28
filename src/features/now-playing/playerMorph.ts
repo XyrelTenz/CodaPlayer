@@ -10,7 +10,7 @@ import {
   windowSize,
 } from "nsh";
 import { EASE_EMPHASIZED, EASE_IN_EXIT, SPRING_SPATIAL } from "../../core/motion";
-import { nowPlayingOpen } from "../../core/state";
+import { nowPlayingOpen, playerStarted } from "../../core/state";
 
 /*
  * The pill opening into Now Playing, one native timeline from the press:
@@ -64,8 +64,8 @@ export function pillMetrics() {
 
 /** Whether the pill is squeezed to a bead, which LayoutAnimation animates. */
 export const pillSqueezed = signal(false);
-/** Whether the pill takes part at all: it is hidden behind an open player. */
-export const pillShown = signal(true);
+/** Whether the pill takes part at all: not before a song is played, nor behind an open player. */
+export const pillShown = signal(false);
 /** Whether the player is on screen, its exit included. */
 export const playerMounted = signal(false);
 
@@ -97,7 +97,7 @@ let runId = 0;
 
 function rest(open: boolean) {
   pillSqueezed.set(false);
-  pillShown.set(!open);
+  pillShown.set(!open && playerStarted());
   playerMounted.set(open);
   pillOpacity.set(open ? 0 : 1);
   pillContentOpacity.set(open ? 0 : 1);
@@ -203,19 +203,39 @@ function close(id: number) {
   );
 }
 
+/** The pill arriving with the first song. */
+function appear(id: number) {
+  rest(false);
+  pillOpacity.set(0);
+  pillScale.set(0.94);
+  play(
+    id,
+    Animated.parallel([
+      Animated.timing(pillOpacity, { toValue: 1, duration: 160, easing: EASE_EMPHASIZED }),
+      Animated.spring(pillScale, { toValue: 1, ...SPRING_SPATIAL }),
+    ]),
+    () => rest(false),
+  );
+}
+
 /** Plays the morph as `nowPlayingOpen` changes; a change mid-way takes over from where it is. */
 export function usePlayerMorph() {
   let lastOpen = nowPlayingOpen();
+  let started = playerStarted();
   rest(lastOpen);
   effect(() => {
     const next = nowPlayingOpen();
-    if (next === lastOpen) return;
+    const arrives = playerStarted() && !started;
+    if (next === lastOpen && !arrives) return;
+    started ||= arrives;
+    const moves = next !== lastOpen;
     lastOpen = next;
     untracked(() => {
       const id = ++runId;
       running?.stop();
       running = null;
       if (reduceMotion()) rest(next);
+      else if (!moves) appear(id);
       else if (next) open(id);
       else close(id);
     });

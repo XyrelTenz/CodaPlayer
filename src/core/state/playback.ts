@@ -40,6 +40,8 @@ export type AudioStatus =
   | "error";
 
 export const currentTrackId = signal<string>("far-away");
+/** Whether anything was played since the app opened: until then there is no player to show. */
+export const playerStarted = signal(false);
 export const queueIds = signal<string[]>(QUEUE_DEFAULT_IDS);
 export const isPlaying = signal(false);
 export const audioStatus = signal<AudioStatus>("idle");
@@ -471,6 +473,7 @@ export function playTrack(trackId: string, openQueue = false) {
     audioStatus.set(track.streamResolved && track.audioUrl ? "buffering" : "resolving");
     audioError.set(null);
     if (!queueIds().includes(track.id)) queueIds.update((q) => [track.id, ...q]);
+    playerStarted.set(true);
     if (openQueue) {
       nowPlayingOpen.set(true);
       nowPlayingPanel.set("queue");
@@ -511,6 +514,7 @@ export function togglePlayPause() {
     audioStatus.set("playing");
     backendPlayerPause(false).catch(() => {});
     startEnginePoll(track.id, ++playbackRunId);
+  playerStarted.set(true);
     return;
   }
   if (activeAudioPlayer && track.audioUrl) {
