@@ -10,6 +10,7 @@ export {
   lineActivationTimes,
   lineEnd,
   progressBetween,
+  syllables,
   timedWords,
 } from "./timing";
 export type { LyricsFetchResult } from "./types";

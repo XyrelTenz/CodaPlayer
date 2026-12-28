@@ -91,6 +91,79 @@ export function timedWords(line: LyricLine, next?: LyricLine): LyricWord[] {
   });
 }
 
+const VOWELS = "aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüýÿ";
+const LATIN_WORD_RE = /[a-zà-öø-ÿ]+/i;
+/** Consonants that are one sound, or start a syllable together. */
+const CLUSTER_RE = /^(?:[bcfgkp][lr]|[dt]r|[cgpstw]h|sh|qu|[cn]k|s[cklmnptw])/;
+/** Endings after which an inner "e" is silent: some-thing, love-ly. */
+const AFTER_SILENT_E_RE =
+  /^(?:thing|time|one|body|where|how|what|day|ly|less|ness|ful|ment|self|selves)/;
+
+/** Where the syllables of a word written in Latin letters start, by its spelling. */
+function syllableStarts(word: string): number[] {
+  const isPlainVowel = (i: number) => word[i] !== "y" && VOWELS.includes(word[i]);
+  // "y" opens a syllable before a vowel, as in "you" and "beyond", but not in "crying"
+  const isVowel = (i: number) =>
+    word[i] === "y"
+      ? !((i === 0 || isPlainVowel(i - 1)) && i + 1 < word.length && isPlainVowel(i + 1))
+      : isPlainVowel(i);
+  const isSilentE = (i: number) => {
+    if (word[i] !== "e" || i === 0 || isVowel(i - 1)) return false;
+    const rest = word.slice(i + 1);
+    const before = word.slice(0, i);
+    if (rest === "") return !/(?:[^aeiouyl]l|^mayb)$/.test(before);
+    if (rest === "d") return !/(?:[td]|[^aeiouyl]l)$/.test(before);
+    if (rest === "s") return !/(?:[cgsxz]|[cs]h|[^aeiouyl]l)$/.test(before);
+    return AFTER_SILENT_E_RE.test(rest);
+  };
+
+  /** Each vowel sound, as where it starts and ends. */
+  const nuclei: [number, number][] = [];
+  for (let i = 0; i < word.length; i++) {
+    if (!isVowel(i)) continue;
+    let end = i + 1;
+    while (end < word.length && isVowel(end) && !word.startsWith("ing", end)) end++;
+    // A word always has a syllable, as "the" and "me" do
+    if (!isSilentE(i) || (nuclei.length === 0 && end === word.length)) nuclei.push([i, end]);
+    i = end - 1;
+  }
+
+  const starts = [0];
+  for (let n = 1; n < nuclei.length; n++) {
+    let from = nuclei[n - 1][1];
+    const to = nuclei[n][0];
+    // A silent "e" stays with the syllable it ends
+    const silent = word.slice(from, to).lastIndexOf("e");
+    if (silent >= 0) from += silent + 1;
+    const between = word.slice(from, to);
+    const whole = between.length < 2 || silent >= 0 || CLUSTER_RE.test(between);
+    starts.push(whole ? from : from + 1);
+  }
+  return starts;
+}
+
+/**
+ * A word cut into its syllables, sharing its time by length. Scripts whose letters join, or
+ * that are already timed by character, stay whole.
+ */
+export function syllables(word: LyricWord): LyricWord[] {
+  const core = LATIN_WORD_RE.exec(word.text);
+  if (!core) return [word];
+  const cuts = syllableStarts(core[0].toLowerCase()).map((at) => (at === 0 ? 0 : core.index + at));
+  if (cuts.length === 1) return [word];
+  const length = word.text.length;
+  const span = word.end - word.start;
+  return cuts.map((from, i) => {
+    const to = cuts[i + 1] ?? length;
+    return {
+      text: word.text.slice(from, to),
+      start: word.start + (from / length) * span,
+      end: word.start + (to / length) * span,
+      spaceAfter: i === cuts.length - 1 && word.spaceAfter,
+    };
+  });
+}
+
 /** How much of a span of time has passed, 0 to 1. */
 export function progressBetween(start: number, end: number, time: number): number {
   return Math.max(0, Math.min(1, (time - start) / Math.max(0.05, end - start)));

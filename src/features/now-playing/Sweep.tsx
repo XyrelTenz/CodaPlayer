@@ -1,20 +1,33 @@
-import { Animated, View, computed, createAnimatedValue, effect, reduceMotion } from "nsh";
+import {
+  Animated,
+  Easing,
+  View,
+  computed,
+  createAnimatedValue,
+  effect,
+  reduceMotion,
+  untracked,
+} from "nsh";
 import type { JSX } from "nsh";
-import { EASE_OUT_EXPO } from "../../core/motion";
 
-/** Loose enough to dip past its rest once: the hop a word makes as it is sung. */
-const SPRING_BOUNCE = { stiffness: 420, damping: 13, mass: 1 } as const;
+/** A hop goes up in the first part of its time and floats down in the rest. */
+const RISE = 0.42;
+const HOP_EASE = Easing.inOut(Easing.sin);
+/** A small correction of the clock may light the same thing twice; it hops once. */
+const HOP_AGAIN_MS = 700;
 /** The soft leading edge of the light, in percent of the width. */
 const EDGE = 16;
 
 /**
  * Fills its content with light from the reading side as `fill` goes from 0 to 1, like a
- * progress bar in its shape, and hops as the light first reaches it.
+ * progress bar in its shape, and makes one smooth hop as the light first reaches it.
  */
 export function Sweep(props: {
   fill: number;
   /** How far it hops, in points. */
   lift: number;
+  /** How long the hop takes, in milliseconds. */
+  hopMs?: number;
   rtl?: boolean;
   dim: () => JSX.Element;
   lit: () => JSX.Element;
@@ -25,15 +38,22 @@ export function Sweep(props: {
 
   const hop = createAnimatedValue(0);
   let wasReached = reached();
+  let hoppedAt = 0;
   effect(() => {
     const now = reached();
-    if (now && !wasReached && !reduceMotion()) {
-      Animated.sequence([
-        Animated.timing(hop, { toValue: 1, duration: 110, easing: EASE_OUT_EXPO }),
-        Animated.spring(hop, { toValue: 0, ...SPRING_BOUNCE }),
-      ]).start();
-    }
+    const starts = now && !wasReached;
     wasReached = now;
+    if (!starts) return;
+    untracked(() => {
+      // Seeking past something lights it without its turn having come
+      if (props.fill >= 1 || reduceMotion() || Date.now() - hoppedAt < HOP_AGAIN_MS) return;
+      hoppedAt = Date.now();
+      const ms = props.hopMs ?? 480;
+      Animated.sequence([
+        Animated.timing(hop, { toValue: 1, duration: ms * RISE, easing: HOP_EASE }),
+        Animated.timing(hop, { toValue: 0, duration: ms * (1 - RISE), easing: HOP_EASE }),
+      ]).start();
+    });
   });
 
   const mask = () => {
