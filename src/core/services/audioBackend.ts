@@ -6,6 +6,8 @@ export interface BackendHealth {
   ok: boolean;
   engine: "native" | "builtin" | "proxy";
   audio: boolean;
+  /** The desktop tiles windows, so it ignores minimize and maximize requests. */
+  tilesWindows: boolean;
   ffmpeg: boolean;
   ffprobe: boolean;
   ytDlp: boolean;

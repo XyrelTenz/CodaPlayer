@@ -69,6 +69,8 @@ pub struct ResolveResponse {
 #[serde(rename_all = "camelCase")]
 pub struct HealthResponse {
     pub ok: bool,
+    /// The desktop tiles windows, so it ignores minimize and maximize requests.
+    pub tiles_windows: bool,
     pub engine: String,
     pub audio: bool,
     pub ffmpeg: bool,

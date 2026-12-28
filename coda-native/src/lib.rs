@@ -76,6 +76,7 @@ impl AudioEngine {
                 "builtin".to_string()
             },
             audio: s.mpv.available,
+            tiles_windows: config::tiles_windows(),
             ffmpeg: s.has_ffmpeg,
             ffprobe: s.has_ffprobe,
             yt_dlp: s.has_ytdlp,
