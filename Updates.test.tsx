@@ -83,3 +83,30 @@ test("sends package manager installs to the release page instead of installing",
     "https://github.com/XyrelTenz/CodaPlayer/releases/tag/v9.9.9",
   ]);
 });
+
+test("About checks for updates when asked, and offers a skipped version again", async () => {
+  let answer: () => unknown = () => null;
+  const app = await openApp(
+    { checkForUpdate: () => answer() },
+    { "codaplayer.skipped-update.v1": "9.9.9" },
+  );
+  await app.keyboard.press("ctrl+,");
+  await app.press("id:settings-nav-about");
+  expect(app.shows("id:about-version")).toBe(true);
+
+  await app.press("id:about-check");
+  expect(app.shows("You're up to date")).toBe(true);
+
+  answer = () => {
+    throw new Error("offline");
+  };
+  await app.press("id:about-check");
+  expect(app.shows("Couldn't check for updates")).toBe(true);
+
+  answer = () => release;
+  await app.press("id:about-check");
+  expect(app.shows("A new version is ready")).toBe(true);
+  await app.press("id:update-later");
+  await app.wait(400);
+  expect(app.shows("Version 9.9.9 is ready")).toBe(true);
+});

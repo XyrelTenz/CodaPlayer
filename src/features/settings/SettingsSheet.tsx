@@ -22,6 +22,7 @@ import { Glide } from "../../shared/components/Glide";
 import { Icon, type IconName } from "../../shared/components/Icons";
 import { RoundButton } from "../../shared/components/Page";
 import { GLASS } from "../../shared/glass";
+import { AboutPane } from "./AboutPane";
 import { AudioLabPane } from "./AudioLabPane";
 
 interface NavDef {
@@ -103,6 +104,13 @@ const NAV_ITEMS: NavDef[] = [
     group: 2,
     keywords: "name greeting profile",
   },
+  {
+    id: "about",
+    label: "About",
+    icon: "info",
+    group: 2,
+    keywords: "version update check release source code",
+  },
 ];
 
 const FIRST_OF_SECOND_GROUP = NAV_ITEMS.find((item) => item.group === 2)?.id;
@@ -118,6 +126,7 @@ const TITLES: Record<SettingsSectionId, string> = {
   storage: "Storage",
   "device-integration": "Device integration",
   profiles: "Profiles",
+  about: "About",
 };
 
 function ToggleRow(props: {
@@ -545,6 +554,10 @@ function SectionBody() {
           />
         </View>
       </If>
+
+      <If when={sec() === "about"}>
+        <AboutPane />
+      </If>
     </View>
   );
 }
@@ -594,7 +607,7 @@ export function SettingsSheet() {
           style={{
             width: isStacked() ? "96%" : 780,
             maxWidth: "96%",
-            height: isStacked() ? "90%" : 560,
+            height: isStacked() ? "90%" : 600,
             maxHeight: "90%",
             borderRadius: 32,
             overflow: "hidden",

@@ -8,7 +8,8 @@ export type SettingsSectionId =
   | "modules"
   | "storage"
   | "device-integration"
-  | "profiles";
+  | "profiles"
+  | "about";
 
 export type AudioQuality = "Auto" | "Lossless" | "High" | "Normal";
 

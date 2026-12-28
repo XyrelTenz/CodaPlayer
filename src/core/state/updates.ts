@@ -20,6 +20,28 @@ export const updateProgress = signal(0);
 
 let checkTimer: number | undefined;
 
+/** How the last check the user asked for went. */
+export const updateCheck = signal<"idle" | "checking" | "current" | "failed">("idle");
+
+/** Looks for a new version because the user asks, so one they skipped counts as well. */
+export async function checkForUpdatesNow() {
+  if (updateCheck() === "checking" || updateStep() === "downloading") return;
+  updateCheck.set("checking");
+  try {
+    const update = await checkForUpdate();
+    if (update) offer(update);
+    updateCheck.set(update ? "idle" : "current");
+  } catch {
+    updateCheck.set("failed");
+  }
+}
+
+function offer(update: AppUpdate) {
+  updateStep.set("offered");
+  availableUpdate.set(update);
+  updateDialogOpen.set(true);
+}
+
 async function check() {
   // Not over a download, and once per version: "Later" holds until the next launch
   if (updateStep() === "downloading") return;
@@ -27,9 +49,7 @@ async function check() {
     const update = await checkForUpdate();
     if (!update || update.version === availableUpdate()?.version) return;
     if ((await Storage.getItem(STORAGE_SKIPPED_KEY)) === update.version) return;
-    updateStep.set("offered");
-    availableUpdate.set(update);
-    updateDialogOpen.set(true);
+    offer(update);
   } catch {
     // Offline, or nothing is released yet: the next check tries again
   }
