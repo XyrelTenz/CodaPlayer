@@ -1,3 +1,5 @@
+use std::io::Write;
+use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, LazyLock};
@@ -26,6 +28,8 @@ pub struct MpvEngine {
 
 struct MpvInner {
     child: Option<Child>,
+    /// mpv quits once this closes, which it does however the app ends, a crash included.
+    lifeline: Option<OwnedFd>,
     state: PlayerState,
     last_seen: Instant,
 }
@@ -55,6 +59,7 @@ impl MpvEngine {
             available,
             inner: Arc::new(Mutex::new(MpvInner {
                 child: None,
+                lifeline: None,
                 state: PlayerState::default(),
                 last_seen: Instant::now(),
             })),
@@ -74,6 +79,11 @@ impl MpvEngine {
         }
 
         let _ = tokio::fs::remove_file(MPV_SOCKET.as_str()).await;
+        let (mut ours, theirs) =
+            std::os::unix::net::UnixStream::pair().map_err(|e| format!("No mpv socket: {e}"))?;
+        // Nobody reads this end, so mpv must not fill it with events
+        ours.write_all(b"{\"command\":[\"disable_event\",\"all\"]}\n")
+            .map_err(|e| format!("No mpv socket: {e}"))?;
         let child = Command::new("mpv")
             .args([
                 "--no-video",
@@ -86,9 +96,10 @@ impl MpvEngine {
                 "--demuxer-readahead-secs=10",
                 "--audio-client-name=CodaPlayer",
                 "--volume-max=100",
+                "--input-ipc-client=fd://0",
                 &format!("--input-ipc-server={}", *MPV_SOCKET),
             ])
-            .stdin(Stdio::null())
+            .stdin(OwnedFd::from(theirs))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .kill_on_drop(true)
@@ -96,6 +107,7 @@ impl MpvEngine {
             .map_err(|e| format!("Failed to spawn mpv: {e}"))?;
 
         inner.child = Some(child);
+        inner.lifeline = Some(ours.into());
         drop(inner);
 
         for _ in 0..100 {
@@ -427,6 +439,7 @@ impl MpvEngine {
         if let Some(mut child) = inner.child.take() {
             let _ = child.kill().await;
         }
+        inner.lifeline = None;
         let _ = tokio::fs::remove_file(MPV_SOCKET.as_str()).await;
     }
 }
