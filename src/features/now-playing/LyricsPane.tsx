@@ -5,7 +5,6 @@ import {
   lineActivationTimes,
   lineEnd,
   progressBetween,
-  syllables,
   timedWords,
 } from "../../core/services/lyrics";
 import { activeMatugen, currentTrack, lyricTime, seekTo, settings } from "../../core/state";
@@ -46,7 +45,6 @@ function InterludeNotes(props: { progress: number; stacked: boolean }) {
       {NOTES.map((i) => (
         <Sweep
           fill={progressBetween(i, i + 1, props.progress * NOTES.length)}
-          lift={size() * 0.22}
           dim={() => <Icon name="note" size={size()} color={UNSUNG_COLOR} />}
           lit={() => <Icon name="note" size={size()} color={SUNG_COLOR} />}
         />
@@ -55,12 +53,8 @@ function InterludeNotes(props: { progress: number; stacked: boolean }) {
   );
 }
 
-/** A hop lasts about as long as its syllable, but never so short that it twitches. */
-const hopMs = (sung: LyricWord) =>
-  Math.max(340, Math.min(620, (sung.end - sung.start) * 1000 + 160));
-
-/** One syllable of the line being sung, lit as far as it has been sung. */
-function SungSyllable(props: { word: LyricWord; style: TextStyle; lift: number; rtl: boolean }) {
+/** One word of the line being sung, lit as far as it has been sung. */
+function SungWord(props: { word: LyricWord; style: TextStyle; rtl: boolean }) {
   const fill = computed(() =>
     progressBetween(props.word.start, props.word.end, lyricTime() + WORD_LEAD_SECS),
   );
@@ -68,8 +62,6 @@ function SungSyllable(props: { word: LyricWord; style: TextStyle; lift: number; 
   return (
     <Sweep
       fill={fill()}
-      lift={props.lift}
-      hopMs={hopMs(props.word)}
       rtl={props.rtl}
       // The glow belongs to the layer that is not masked, which would cut it off at the word's box
       dim={() => (
@@ -323,27 +315,21 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                           {(word) => (
                             <View
                               style={{
-                                flexDirection: "row",
                                 [rtl() ? "marginLeft" : "marginRight"]: word().spaceAfter
                                   ? Math.round(fontSize() * 0.22)
                                   : 0,
                               }}
                             >
-                              <Each of={syllables(word())} key={(s, si) => `${si}-${s.text}`}>
-                                {(syllable) => (
-                                  <If
-                                    when={active()}
-                                    else={<Text style={textStyle()}>{syllable().text}</Text>}
-                                  >
-                                    <SungSyllable
-                                      word={syllable()}
-                                      style={textStyle()}
-                                      lift={fontSize() * 0.11}
-                                      rtl={rtl()}
-                                    />
-                                  </If>
-                                )}
-                              </Each>
+                              <If
+                                when={active()}
+                                else={<Text style={textStyle()}>{word().text}</Text>}
+                              >
+                                <SungWord
+                                  word={word()}
+                                  style={textStyle()}
+                                  rtl={rtl()}
+                                />
+                              </If>
                             </View>
                           )}
                         </Each>

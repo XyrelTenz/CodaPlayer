@@ -5,7 +5,6 @@ import {
   activeLineIndex,
   fitsDuration,
   lineActivationTimes,
-  syllables,
   timedWords,
 } from "./timing";
 
@@ -65,46 +64,5 @@ test("timedWords keeps a source's own word times and splits unspaced scripts", (
     "君",
     "の",
     "名",
-  ]);
-});
-
-test("syllables cuts words where they are sung", () => {
-  const cut = (text: string) =>
-    syllables({ text, start: 0, end: 1, spaceAfter: false })
-      .map((s) => s.text)
-      .join("-");
-  const sung = [
-    "a-way",
-    "trou-bled",
-    "some-thing",
-    "lit-tle",
-    "may-be",
-    "cry-ing",
-    "go-ing",
-    "pla-ying",
-    "be-yond",
-    "(wan-ted)",
-    "mo-ther",
-    "Hu-wag",
-    // One syllable, however long
-    "don't",
-    "loved,",
-    "called",
-    "breathe",
-    "eyes",
-    "bye",
-    "the",
-    // Not cut: joined letters, and nothing to go by
-    "שלום",
-    "123",
-  ];
-  expect(sung.map((word) => cut(word.replaceAll("-", "")))).toEqual(sung);
-});
-
-test("syllables share the word's time and keep its space at the end", () => {
-  const parts = syllables({ text: "away", start: 2, end: 4, spaceAfter: true });
-  expect(parts.map((p) => [p.start, p.end, Boolean(p.spaceAfter)])).toEqual([
-    [2, 2.5, false],
-    [2.5, 4, true],
   ]);
 });
