@@ -19,7 +19,8 @@ pub struct InnerTube {
     own_visitors: Arc<RwLock<HashMap<&'static str, String>>>,
     stream_cache: Arc<RwLock<HashMap<String, CachedStream>>>,
     preferred_client: Arc<AtomicUsize>,
-    resting_until: Arc<AtomicI64>,
+    refused_until: Arc<AtomicI64>,
+    slow_until: Arc<AtomicI64>,
 }
 
 #[derive(Clone)]
@@ -184,18 +185,19 @@ impl InnerTube {
             own_visitors: Arc::new(RwLock::new(HashMap::new())),
             stream_cache: Arc::new(RwLock::new(HashMap::new())),
             preferred_client: Arc::new(AtomicUsize::new(0)),
-            resting_until: Arc::new(AtomicI64::new(0)),
+            refused_until: Arc::new(AtomicI64::new(0)),
+            slow_until: Arc::new(AtomicI64::new(0)),
         }
     }
 
     /// Whether YouTube Music turned requests down lately, so that none are sent for a while.
-    pub fn resting(&self) -> bool {
-        now_unix() < self.resting_until.load(Ordering::Relaxed)
+    fn refused(&self) -> bool {
+        now_unix() < self.refused_until.load(Ordering::Relaxed)
     }
 
-    fn rest(&self, secs: i64) {
-        self.resting_until
-            .store(now_unix() + secs, Ordering::Relaxed);
+    /// Whether to send only what the user is waiting for: it refused or was too slow lately.
+    pub fn resting(&self) -> bool {
+        self.refused() || now_unix() < self.slow_until.load(Ordering::Relaxed)
     }
 
     pub fn warm_up(&self) {
@@ -260,8 +262,8 @@ impl InnerTube {
         mut body: Value,
         visitor: Option<&str>,
     ) -> Result<Value, String> {
-        if self.resting() {
-            return Err("resting".to_string());
+        if self.refused() {
+            return Err("refused lately".to_string());
         }
         let url = format!(
             "{}/youtubei/v1/{endpoint}?prettyPrint=false",
@@ -280,7 +282,8 @@ impl InnerTube {
             .header("X-Goog-Api-Format-Version", spec.api_format_version)
             .header("X-YouTube-Client-Name", spec.id)
             .header("X-YouTube-Client-Version", spec.version)
-            .timeout(Duration::from_secs(4));
+            // A refusal takes over 6 seconds to come, and has to be seen to be respected
+            .timeout(Duration::from_secs(8));
 
         if spec.send_origin_headers {
             req = req
@@ -293,12 +296,14 @@ impl InnerTube {
 
         let resp = req.json(&body).send().await.map_err(|e| {
             if e.is_timeout() {
-                self.rest(REST_AFTER_TIMEOUT_SECS);
+                self.slow_until
+                    .store(now_unix() + REST_AFTER_TIMEOUT_SECS, Ordering::Relaxed);
             }
             e.to_string()
         })?;
         if matches!(resp.status().as_u16(), 403 | 429) {
-            self.rest(REST_AFTER_REFUSAL_SECS);
+            self.refused_until
+                .store(now_unix() + REST_AFTER_REFUSAL_SECS, Ordering::Relaxed);
         }
         if !resp.status().is_success() {
             return Err(format!("HTTP {}", resp.status().as_u16()));
