@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <mask id="coda">
+    <rect width="24" height="24" fill="#fff"/>
+    <path d="M13.5 9.4A3.81 3.81 0 1 0 13.5 14.6M10.73 6.22v1.97M10.73 15.81v1.97M4.95 12h1.97M14.54 12h1.97" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
+  </mask>
+  <path d="M19.7 8.4A4.19 4.19 0 0 1 19.7 15.6L8.9 21.8A4.19 4.19 0 0 1 2.6 18.2L2.6 5.8A4.19 4.19 0 0 1 8.9 2.2Z" fill="#fff" mask="url(#coda)"/>
+</svg>

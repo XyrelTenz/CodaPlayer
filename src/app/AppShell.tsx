@@ -17,7 +17,6 @@ import {
   skipNext,
   skipPrev,
   songDetailsTrackId,
-  stopBackendPlayback,
   togglePlayPause,
   toggleSidebar,
   updateDialogOpen,
@@ -25,6 +24,7 @@ import {
 } from "../core/state";
 import { FloatingPlayerPill } from "../features/chrome/FloatingPlayerPill";
 import { SidebarDrawer } from "../features/chrome/SidebarDrawer";
+import { keepInTray } from "../features/chrome/tray";
 import { WindowControls } from "../features/chrome/WindowControls";
 import { FoldersScreen } from "../features/folders/FoldersScreen";
 import { HomeScreen } from "../features/home/HomeScreen";
@@ -69,17 +69,8 @@ export function AppShell() {
     else if (nowPlayingOpen()) nowPlayingOpen.set(false);
   });
 
-  const stopUnsubs: Array<() => void> = [];
-  try {
-    const win = currentWindow();
-    stopUnsubs.push(win.on("closePress", () => stopBackendPlayback()));
-    stopUnsubs.push(win.on("close", () => stopBackendPlayback()));
-  } catch {}
-
-  cleanup(() => {
-    for (const unsub of stopUnsubs) unsub();
-    cleanupAll();
-  });
+  keepInTray(currentWindow());
+  cleanup(cleanupAll);
 
   return (
     <View
