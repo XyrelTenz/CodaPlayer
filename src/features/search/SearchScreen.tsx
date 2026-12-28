@@ -84,6 +84,8 @@ function History() {
               alignItems: "center",
               gap: 8,
               padding: 6,
+              // Puts the remove button under the one that clears the search field
+              paddingRight: 16,
               marginHorizontal: -6,
               borderRadius: 22,
             }}
@@ -169,7 +171,7 @@ export function SearchScreen() {
           style={{
             width: isStacked() ? "100%" : hasFilter() ? undefined : "36%",
             flex: !isStacked() && hasFilter() ? 1 : undefined,
-            maxWidth: isStacked() ? undefined : hasFilter() ? 700 : 380,
+            maxWidth: isStacked() ? undefined : hasFilter() ? undefined : 380,
             minWidth: 0,
             gap: 18,
           }}
@@ -207,7 +209,7 @@ export function SearchScreen() {
                 addSearchHistory(q);
                 performOnlineSearch(q);
               }}
-              placeholder="Songs, artists, albums, playlists, or a YouTube link"
+              placeholder="Songs, artists, albums, playlists"
               style={{
                 flex: 1,
                 color: "#ffffff",
@@ -291,8 +293,11 @@ export function SearchScreen() {
           when={!hasFilter()}
           else={
             <If when={hasRoomForHistory()}>
-              <View style={{ width: 280, paddingTop: 64, gap: 10 }}>
-                <SectionTitle title="Recent searches" />
+              <View style={{ width: 280, flexShrink: 0, paddingTop: 64, gap: 15 }}>
+                {/* As tall as the search field beside it, which puts the list beside the filters */}
+                <View style={{ height: 50, justifyContent: "center" }}>
+                  <SectionTitle title="Recent searches" />
+                </View>
                 <History />
               </View>
             </If>
