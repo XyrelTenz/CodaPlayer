@@ -59,6 +59,7 @@ fn native(registry: &mut Registry) {
     registry.module::<AudioEngine>().module::<MusicCatalog>();
 }
 
+/// In-process audio playback engine.
 #[module]
 pub struct AudioEngine;
 
@@ -90,6 +91,7 @@ impl AudioEngine {
         serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string())
     }
 
+    /// Loads and starts playing a media URL.
     pub async fn load(
         url: String,
         start_at: f64,
@@ -104,12 +106,14 @@ impl AudioEngine {
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
+    /// Pauses or resumes playback.
     pub async fn set_paused(paused: bool) -> Result<String, String> {
         let s = get_state().await;
         let st = s.mpv.set_paused(paused).await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
+    /// Stops playback and resets position.
     pub async fn stop() -> Result<String, String> {
         let s = get_state().await;
         let st = s.mpv.stop().await?;
@@ -138,6 +142,7 @@ impl AudioEngine {
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
+    /// Terminates the audio engine process.
     pub async fn shutdown() {
         if let Some(s) = STATE.get() {
             s.mpv.shutdown().await;
@@ -145,6 +150,7 @@ impl AudioEngine {
     }
 }
 
+/// In-process catalog search, stream resolution, and lyrics lookup.
 #[module]
 pub struct MusicCatalog;
 

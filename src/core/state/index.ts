@@ -4,11 +4,13 @@ import { cleanupPlaybackTimers, currentTrack } from "./playback";
 import { hydrateSettings, settings } from "./settings";
 import { clearHoverTimer, preloadStream } from "./streams";
 import { clearToastTimer } from "./ui";
+import { startUpdateChecks, stopUpdateChecks } from "./updates";
 
 export * from "./ui";
 export * from "./settings";
 export * from "./library";
 export * from "./playback";
+export * from "./updates";
 export { preloadOnHover } from "./streams";
 
 /** How many of the last played songs are looked up at launch. */
@@ -27,6 +29,7 @@ export async function hydrateAll() {
   if (hydrated) return;
   hydrated = true;
   await Promise.all([hydrateSettings(), hydrateLibrary()]);
+  startUpdateChecks();
   probeBackendServer()
     .then((online) => {
       if (online) {
@@ -44,4 +47,5 @@ export function cleanupAll() {
   clearSearchTimer();
   clearHoverTimer();
   clearToastTimer();
+  stopUpdateChecks();
 }

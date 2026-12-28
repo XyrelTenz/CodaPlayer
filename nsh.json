@@ -1,9 +1,15 @@
 {
   "name": "CodaPlayer",
-  "id": "com.example.codaplayer",
+  "id": "xyrel.codaplayer",
   "version": "1.0.0",
   "build": 1,
   "appearance": "dark",
+  "icon": "packaging/icon.svg",
+  "singleInstance": true,
+  "updater": {
+    "github": "XyrelTenz/CodaPlayer",
+    "publicKey": "CBA313pWoq8MvfkI9TyK6BX4SysHZwOpd+Q+4afaNPU="
+  },
   "dependencies": {
     "coda-native": {
       "path": "coda-native"
@@ -14,6 +20,7 @@
     "clipboard": true,
     "picker": true,
     "windows": true,
+    "openUrl": { "schemes": ["https"] },
     "network": {
       "hosts": ["*"]
     }

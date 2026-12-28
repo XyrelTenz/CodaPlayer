@@ -6,6 +6,7 @@ import {
   addToPlaylistTrackId,
   cleanupAll,
   createPlaylistOpen,
+  dismissUpdate,
   hydrateAll,
   moreMenuOpen,
   nowPlayingOpen,
@@ -19,6 +20,7 @@ import {
   stopBackendPlayback,
   togglePlayPause,
   toggleSidebar,
+  updateDialogOpen,
   volumePopoverOpen,
 } from "../core/state";
 import { FloatingPlayerPill } from "../features/chrome/FloatingPlayerPill";
@@ -34,6 +36,7 @@ import { AddToPlaylistModal } from "../shared/overlays/AddToPlaylistModal";
 import { CreatePlaylistModal } from "../shared/overlays/CreatePlaylistModal";
 import { SongDetailsModal } from "../shared/overlays/SongDetailsModal";
 import { ToastHost } from "../shared/overlays/ToastHost";
+import { UpdateDialog } from "../shared/overlays/UpdateDialog";
 
 export function AppShell() {
   hydrateAll();
@@ -55,7 +58,8 @@ export function AppShell() {
     nowPlayingPanel.set("lyrics");
   });
   keymap.bind("escape", () => {
-    if (addToPlaylistTrackId()) addToPlaylistTrackId.set(null);
+    if (updateDialogOpen()) dismissUpdate();
+    else if (addToPlaylistTrackId()) addToPlaylistTrackId.set(null);
     else if (songDetailsTrackId()) songDetailsTrackId.set(null);
     else if (createPlaylistOpen()) createPlaylistOpen.set(false);
     else if (settingsOpen()) settingsOpen.set(false);
@@ -153,6 +157,7 @@ export function AppShell() {
       <CreatePlaylistModal />
       <AddToPlaylistModal />
       <SongDetailsModal />
+      <UpdateDialog />
       <ToastHost />
     </View>
   );

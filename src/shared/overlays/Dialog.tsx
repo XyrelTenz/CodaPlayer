@@ -8,12 +8,13 @@ export function Dialog(props: {
   title: string;
   width: number;
   zIndex: number;
-  onClose: () => void;
+  /** None while it cannot be closed. */
+  onClose?: () => void;
   children: JSX.Element;
 }) {
   return (
     <View
-      onPress={props.onClose}
+      onPress={() => props.onClose?.()}
       style={{
         position: "absolute",
         top: 0,
@@ -75,7 +76,15 @@ export function Dialog(props: {
           >
             {props.title}
           </Text>
-          <RoundButton icon="close" label="Close" filled size={32} onPress={props.onClose} />
+          <If when={props.onClose}>
+            <RoundButton
+              icon="close"
+              label="Close"
+              filled
+              size={32}
+              onPress={() => props.onClose?.()}
+            />
+          </If>
         </View>
         {props.children}
       </View>
