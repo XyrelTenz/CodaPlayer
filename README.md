@@ -1,4 +1,4 @@
-# CodaPlayer
+# <img src="packaging/icon.svg" width="48" height="48" alt="" align="absmiddle"> CodaPlayer
 
 An OLED-dark desktop music player built with **NSH** and **Rust**.
 
