@@ -251,6 +251,12 @@ export function SearchResults() {
     <View testID="search-results" style={{ gap: 22 }}>
       <KindFilter />
 
+      <If when={isEmpty() || searchError()}>
+        <Text style={{ color: GLASS.textQuiet, fontSize: 14, lineHeight: 20 }}>
+          {searchLoading() ? "Searching…" : (searchError() ?? "Nothing found.")}
+        </Text>
+      </If>
+
       <If when={found()?.corrected}>
         {(corrected) => (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
@@ -324,12 +330,6 @@ export function SearchResults() {
             </Each>
           </View>
         </View>
-      </If>
-
-      <If when={isEmpty()}>
-        <Text style={{ color: GLASS.textQuiet, fontSize: 14, lineHeight: 20 }}>
-          {searchLoading() ? "Searching…" : (searchError() ?? "Nothing found.")}
-        </Text>
       </If>
     </View>
   );

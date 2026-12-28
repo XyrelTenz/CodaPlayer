@@ -131,3 +131,23 @@ test("a page that cannot be loaded says so and offers another try", async () => 
   await app.press("id:nav-home");
   expect(app.shows("id:media-page")).toBe(false);
 });
+
+test("search says so when the music catalog turns requests down", async () => {
+  const app = await open("./App.tsx", {
+    width: 1280,
+    height: 760,
+    platform: "linux",
+    colorScheme: "dark",
+    modules: {
+      "coda-native": {
+        "MusicCatalog.search": () => JSON.stringify({ ...none, songs: [song(1, "Paradise", 257)] }),
+        "MusicCatalog.resting": () => true,
+      },
+    },
+  });
+  await app.press("id:sidebar-toggle");
+  await app.press("id:nav-search");
+  await app.type("id:search-input", "chase atlantic");
+  await app.waitFor("YouTube Music isn't answering right now. Try again in a few minutes.");
+  expect(app.texts()).toContain("4:17");
+});

@@ -1,5 +1,6 @@
 import { Picker, Storage, batch, computed, signal } from "nsh";
 import { INITIAL_SEARCH_HISTORY, INITIAL_TRACKS, RECENT_PLAYED_IDS } from "../data/catalog";
+import { backendResting } from "../services/audioBackend";
 import { fetchAudiusTrending, searchCatalog } from "../services/musicApi";
 import type { SearchKind, SearchResults } from "../types/media";
 import type { ArtVariant, Playlist, Track } from "../types/music";
@@ -103,7 +104,16 @@ export async function performOnlineSearch(rawQuery: string) {
   searchError.set(null);
   try {
     const found = await searchCatalog(q, searchKind());
-    if (myRun === searchRunId) searchResults.set(found);
+    // Songs can also come from elsewhere; the rest only from there
+    const isMissing =
+      [found.videos, found.albums, found.artists, found.playlists].every((l) => l.length === 0) &&
+      (searchKind() !== "songs" || found.songs.length === 0);
+    const resting = isMissing && (await backendResting());
+    if (myRun !== searchRunId) return;
+    searchResults.set(found);
+    if (resting) {
+      searchError.set("YouTube Music isn't answering right now. Try again in a few minutes.");
+    }
   } catch {
     if (myRun === searchRunId) searchError.set("Unable to reach music catalog right now");
   } finally {
@@ -112,7 +122,7 @@ export async function performOnlineSearch(rawQuery: string) {
 }
 
 /** Waits for a pause in typing, so that a word is one search and not one per letter. */
-export function scheduleOnlineSearch(rawQuery: string, delayMs = 350) {
+export function scheduleOnlineSearch(rawQuery: string, delayMs = 500) {
   clearSearchTimer();
   const q = rawQuery.trim();
   if (q.length < 2) {

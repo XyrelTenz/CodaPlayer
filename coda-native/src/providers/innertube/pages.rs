@@ -12,7 +12,8 @@ const PLAYLISTS: &str = "EgeKAQQoAEABahIQBRAJEAMQChAEEBUQEBAOEBE%3D";
 
 /// Sharp at the sizes lists show, without holding a poster in memory for each row.
 const LIST_ART: u32 = 320;
-const PAGE_ART: u32 = 800;
+/// For what is also shown large: pages, and songs once they play.
+const LARGE_ART: u32 = 800;
 
 impl InnerTube {
     /// The first results of every kind, or those of one (`videos`, `albums`, `artists`,
@@ -211,7 +212,7 @@ pub(super) fn row_track(row: &Value) -> Option<TrackDto> {
     }
     let mut found = track(id, title);
     found.explicit = is_explicit(row);
-    found.artwork_url = row.get("thumbnail").and_then(|t| picture(t, LIST_ART));
+    found.artwork_url = row.get("thumbnail").and_then(|t| picture(t, LARGE_ART));
     found.duration = parse_duration_text(&text(
         row,
         "/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text",
@@ -223,6 +224,9 @@ pub(super) fn row_track(row: &Value) -> Option<TrackDto> {
         match parse_duration_text(&part) {
             Some(length) => found.duration = length,
             None if part == "Song" || part == "Video" => {}
+            None if part.ends_with(" views") || part.ends_with(" plays") => {
+                found.album = "Video".to_string();
+            }
             None if part == "Episode" => return None,
             None => rest.push(part),
         }
@@ -387,8 +391,7 @@ fn parse_collection(resp: &Value, id: &str) -> Option<MediaPage> {
     let sections = array(columns, "/secondaryContents/sectionListRenderer/contents");
     let is_album = id.starts_with("MPRE");
     let title = text(header, "/title");
-    let art = header.get("thumbnail").and_then(|t| picture(t, PAGE_ART));
-    let list_art = header.get("thumbnail").and_then(|t| picture(t, LIST_ART));
+    let art = header.get("thumbnail").and_then(|t| picture(t, LARGE_ART));
 
     let artist_name = text(header, "/straplineTextOne");
     let artist = array(header, "/straplineTextOne/runs")
@@ -422,7 +425,7 @@ fn parse_collection(resp: &Value, id: &str) -> Option<MediaPage> {
                     found.artist = artist_name.clone();
                 }
                 found.album = title.clone();
-                found.artwork_url = found.artwork_url.or_else(|| list_art.clone());
+                found.artwork_url = found.artwork_url.or_else(|| art.clone());
             }
             Some(found)
         })
@@ -509,6 +512,7 @@ mod tests {
         assert_eq!(found.albums[0].subtitle, "Chase Atlantic · 2016");
         assert!(found.artists.is_empty() && found.playlists.is_empty());
         assert_eq!(found.videos[0].artist, "Chase Atlantic");
+        assert_eq!(found.videos[0].album, "Video");
     }
 
     #[test]
