@@ -69,7 +69,8 @@ install() {
   [ ! -e "$APP_DIR" ] || mv "$APP_DIR" "$tmp/old"
   mv "$tmp/app" "$APP_DIR"
   ln -sfn "$APP_DIR/CodaPlayer" "$BIN"
-  cp "$APP_DIR/$APP_ID.png" "$ICON"
+  # A link, so the icon changes along with an update made from inside the app
+  ln -sf "$APP_DIR/$APP_ID.png" "$ICON"
   sed -e "s|^Exec=[^ ]*|Exec=\"$APP_DIR/CodaPlayer\"|" -e '/^Icon=/d' -e '/^Categories=/d' \
     "$APP_DIR/$APP_ID.desktop" >"$DESKTOP"
   printf '%s\n' "Icon=$APP_ID" 'Categories=AudioVideo;Audio;Player;' \
