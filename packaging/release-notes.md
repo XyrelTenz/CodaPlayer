@@ -1,6 +1,5 @@
-## First release
+## New icon
 
-- Glass sidebar, pages and dialogs that take on the colour of the song
-- Lyrics that light up word by word as they are sung
-- 10-band equalizer and local file playback
-- A pop-up when a new version is out
+- A new app icon: a play button with a coda sign inside
+- The logo in the sidebar matches it
+- Installed 1.0.0 with curl? Run the install command once more to change the icon in your app menu
