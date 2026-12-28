@@ -13,7 +13,7 @@ An OLED-dark desktop music player built with **NSH** and **Rust**.
 
 | Now Playing (Queue) | Library |
 | --- | --- |
-| ![Now Playing Queue](previews/screenshots/now-playing-queue.jpg) | ![Library](previews/screenshots/library.png) |
+| ![Now Playing Queue](previews/screenshots/now-playing-queue.jpg) | ![Library](previews/screenshots/library.jpg) |
 
 ## Install
 
