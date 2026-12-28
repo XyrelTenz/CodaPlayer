@@ -16,6 +16,7 @@
     }
   },
   "capabilities": {
+    "application": true,
     "audio": true,
     "clipboard": true,
     "picker": true,

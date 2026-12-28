@@ -15,7 +15,7 @@ provides=('codaplayer')
 conflicts=('codaplayer')
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/CodaPlayer-$pkgver-linux-x86_64.tar.gz")
-sha256sums=('2ec223a89f2361eea0956e3152c58cfc184491b13da2d658dc694c385e622843')
+sha256sums=('ba5e2081d2bebd82d5b5bdfe94cd02a07282896d4a3ba9fc84daa8feb5ef2476')
 _appid=xyrel.codaplayer
 
 package() {
