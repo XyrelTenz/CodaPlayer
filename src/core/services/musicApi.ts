@@ -41,7 +41,11 @@ function hashIndex(seed: string, len: number): number {
   return h % len;
 }
 
-async function fetchJson<T>(url: string, headers?: Record<string, string>, timeoutMs = 8000): Promise<T | null> {
+async function fetchJson<T>(
+  url: string,
+  headers?: Record<string, string>,
+  timeoutMs = 8000,
+): Promise<T | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -246,7 +250,9 @@ export async function resolveTrackStream(track: Track): Promise<{
   duration?: number;
 } | null> {
   if (track.isLocal) {
-    return track.audioUrl ? { audioUrl: track.audioUrl, directUrl: track.audioUrl, isPreview: false } : null;
+    return track.audioUrl
+      ? { audioUrl: track.audioUrl, directUrl: track.audioUrl, isPreview: false }
+      : null;
   }
 
   if (backendServerOnline()) {

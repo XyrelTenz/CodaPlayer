@@ -84,10 +84,7 @@ export function createPresence(
 }
 
 /** Replays a smooth 0 -> 1 entrance curve whenever `keyAccessor()` changes. */
-export function createKeyedEntrance(
-  keyAccessor: Accessor<unknown>,
-  duration = 280,
-): AnimatedValue {
+export function createKeyedEntrance(keyAccessor: Accessor<unknown>, duration = 280): AnimatedValue {
   const progress = createAnimatedValue(1);
   let first = true;
 
@@ -110,12 +107,7 @@ export function createKeyedEntrance(
   return progress;
 }
 
-export function runStaggerIn(
-  values: AnimatedValue[],
-  stepMs = 24,
-  duration = 250,
-  delayMs = 0,
-) {
+export function runStaggerIn(values: AnimatedValue[], stepMs = 24, duration = 250, delayMs = 0) {
   if (reduceMotion()) {
     for (const v of values) v.set(1);
     return;
@@ -131,11 +123,7 @@ export function runStaggerIn(
   seq.start();
 }
 
-export function runStaggerOut(
-  values: AnimatedValue[],
-  stepMs = 14,
-  duration = 120,
-) {
+export function runStaggerOut(values: AnimatedValue[], stepMs = 14, duration = 120) {
   if (reduceMotion()) {
     for (const v of values) v.set(0);
     return;

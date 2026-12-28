@@ -30,7 +30,14 @@ function drawHighwayScene(
   cx.fillRect(0, 0, w, h);
 
   const horizonY = heroMode ? h * 0.25 : h * 0.34;
-  const sunGlow = cx.createRadialGradient(w * 0.28, horizonY * 0.55, w * 0.02, w * 0.28, horizonY * 0.55, w * 0.58);
+  const sunGlow = cx.createRadialGradient(
+    w * 0.28,
+    horizonY * 0.55,
+    w * 0.02,
+    w * 0.28,
+    horizonY * 0.55,
+    w * 0.58,
+  );
   sunGlow.addColorStop(0, "rgba(255, 224, 178, 0.92)");
   sunGlow.addColorStop(0.32, "rgba(229, 134, 49, 0.65)");
   sunGlow.addColorStop(0.7, "rgba(85, 65, 58, 0.25)");
@@ -397,7 +404,13 @@ function drawVariant(
     cx.fillRect(0, h * 0.68, w, h * 0.32);
   }
 
-  if (showWordmark && wordmark && w >= 110 && variant !== "butterfly" && variant !== "blueHorizon") {
+  if (
+    showWordmark &&
+    wordmark &&
+    w >= 110 &&
+    variant !== "butterfly" &&
+    variant !== "blueHorizon"
+  ) {
     cx.fillStyle = variant === "sketchDiary" ? "rgba(20,14,10,0.82)" : "rgba(255,255,255,0.92)";
     cx.font = `800 ${Math.round(w * 0.11)}px sans-serif`;
     cx.textAlign = "center";

@@ -1,9 +1,5 @@
 import { Picker, Storage, batch, computed, signal } from "nsh";
-import {
-  INITIAL_SEARCH_HISTORY,
-  INITIAL_TRACKS,
-  RECENT_PLAYED_IDS,
-} from "../data/catalog";
+import { INITIAL_SEARCH_HISTORY, INITIAL_TRACKS, RECENT_PLAYED_IDS } from "../data/catalog";
 import { fetchAudiusTrending, searchUnifiedTracks } from "../services/musicApi";
 import type { ArtVariant, Playlist, Track } from "../types/music";
 import { formatHoursMinutes } from "../utils/format";
@@ -65,15 +61,9 @@ export function upsertTrack(track: Track) {
 }
 
 export function patchTrack(trackId: string, patch: Partial<Track>) {
-  tracks.update((list) =>
-    list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
-  );
-  trendingTracks.update((list) =>
-    list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
-  );
-  onlineResults.update((list) =>
-    list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)),
-  );
+  tracks.update((list) => list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
+  trendingTracks.update((list) => list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
+  onlineResults.update((list) => list.map((t) => (t.id === trackId ? { ...t, ...patch } : t)));
 }
 
 export async function loadTrendingFeed(force = false) {
@@ -165,9 +155,7 @@ export const likedTracks = computed<Track[]>(() => {
 
 export const localTracks = computed<Track[]>(() => tracks().filter((t) => t.isLocal));
 
-export const formattedListenedTime = computed(() =>
-  formatHoursMinutes(totalListenedSeconds()),
-);
+export const formattedListenedTime = computed(() => formatHoursMinutes(totalListenedSeconds()));
 
 export function isLiked(trackId: string): boolean {
   return likedIds().includes(trackId);
@@ -175,18 +163,14 @@ export function isLiked(trackId: string): boolean {
 
 export function toggleLike(trackId: string) {
   const existed = likedIds().includes(trackId);
-  likedIds.update((ids) =>
-    existed ? ids.filter((id) => id !== trackId) : [trackId, ...ids],
-  );
+  likedIds.update((ids) => (existed ? ids.filter((id) => id !== trackId) : [trackId, ...ids]));
   showToast(existed ? "Removed from Liked songs" : "Saved to Liked songs");
   persistLibrary();
 }
 
 export function toggleDownload(trackId: string) {
   const existed = downloadedIds().includes(trackId);
-  downloadedIds.update((ids) =>
-    existed ? ids.filter((id) => id !== trackId) : [...ids, trackId],
-  );
+  downloadedIds.update((ids) => (existed ? ids.filter((id) => id !== trackId) : [...ids, trackId]));
   showToast(existed ? "Removed download" : "Saved for offline listening");
   persistLibrary();
 }
@@ -194,9 +178,7 @@ export function toggleDownload(trackId: string) {
 export function recordPlay(trackId: string) {
   batch(() => {
     recentPlayedIds.update((ids) => [trackId, ...ids.filter((id) => id !== trackId)]);
-    tracks.update((list) =>
-      list.map((t) => (t.id === trackId ? { ...t, plays: t.plays + 1 } : t)),
-    );
+    tracks.update((list) => list.map((t) => (t.id === trackId ? { ...t, plays: t.plays + 1 } : t)));
     totalPlays.update((n) => n + 1);
   });
   persistLibrary();
@@ -261,7 +243,10 @@ const LOCAL_VARIANTS: ArtVariant[] = [
 ];
 
 function stripExt(name: string): string {
-  return name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").trim();
+  return name
+    .replace(/\.[^/.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .trim();
 }
 
 export async function importLocalAudioFiles(mode: "files" | "folder") {

@@ -133,14 +133,11 @@ async fn fetch_youlyplus(
                 if let Some(syls) = syllables
                     && !syls.is_empty()
                 {
-                    let api_spaced = syls
-                        .iter()
-                        .take(syls.len().saturating_sub(1))
-                        .any(|s| {
-                            s.get("text")
-                                .and_then(|t| t.as_str())
-                                .is_some_and(|t| t.ends_with(' '))
-                        });
+                    let api_spaced = syls.iter().take(syls.len().saturating_sub(1)).any(|s| {
+                        s.get("text")
+                            .and_then(|t| t.as_str())
+                            .is_some_and(|t| t.ends_with(' '))
+                    });
                     for (idx, syl) in syls.iter().enumerate() {
                         if syl.get("isBackground").and_then(|v| v.as_bool()) == Some(true) {
                             is_backing = true;
@@ -150,8 +147,11 @@ async fn fetch_youlyplus(
                         if trimmed.is_empty() {
                             continue;
                         }
-                        let ws = syl.get("time").and_then(|v| v.as_i64()).unwrap_or(start_ms) as f64 / 1000.0;
-                        let wd = syl.get("duration").and_then(|v| v.as_i64()).unwrap_or(0) as f64 / 1000.0;
+                        let ws = syl.get("time").and_then(|v| v.as_i64()).unwrap_or(start_ms)
+                            as f64
+                            / 1000.0;
+                        let wd = syl.get("duration").and_then(|v| v.as_i64()).unwrap_or(0) as f64
+                            / 1000.0;
                         let space_after = if api_spaced {
                             raw_text.ends_with(' ')
                         } else {
@@ -194,8 +194,8 @@ async fn fetch_youlyplus(
                 });
             }
             if !lines.is_empty() {
-                let is_word = has_words
-                    || json.get("type").and_then(|v| v.as_str()) == Some("Word");
+                let is_word =
+                    has_words || json.get("type").and_then(|v| v.as_str()) == Some("Word");
                 return Some(LyricsResponse {
                     lines,
                     sync: if is_word { "word" } else { "line" }.to_string(),
@@ -248,7 +248,11 @@ async fn fetch_lrcred(
             }
             let ht = norm(h.get("title")?.as_str()?);
             let ha = norm(h.get("artist").and_then(|v| v.as_str()).unwrap_or(""));
-            let hd = h.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0).round() as i64;
+            let hd = h
+                .get("duration")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0)
+                .round() as i64;
             if dur > 0 && hd > 0 && (hd - dur).abs() > 10 {
                 return None;
             }

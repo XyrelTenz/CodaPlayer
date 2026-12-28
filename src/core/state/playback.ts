@@ -384,7 +384,11 @@ async function startTrackAudio(track: Track, startAt = 0) {
   }
 
   if (resolved?.audioUrl) {
-    if (typeof resolved.duration === "number" && Number.isFinite(resolved.duration) && resolved.duration > 0) {
+    if (
+      typeof resolved.duration === "number" &&
+      Number.isFinite(resolved.duration) &&
+      resolved.duration > 0
+    ) {
       duration.set(resolved.duration);
     }
     patchTrack(track.id, {

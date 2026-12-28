@@ -11,7 +11,12 @@ import {
 } from "../../core/state";
 import type { AudioQuality, TransitionMode } from "../../core/types/settings";
 import { backendHealth, backendServerOnline } from "../../core/services/audioBackend";
-import { EqMiniCurve, Icon, TransitionMiniWave, type IconName } from "../../shared/components/Icons";
+import {
+  EqMiniCurve,
+  Icon,
+  TransitionMiniWave,
+  type IconName,
+} from "../../shared/components/Icons";
 
 function LabRow(props: {
   icon: IconName;
@@ -57,9 +62,7 @@ function LabRow(props: {
           <Icon name={props.icon} size={15} color="#18181b" />
         </View>
         <View style={{ gap: 1 }}>
-          <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
-            {props.title}
-          </Text>
+          <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>{props.title}</Text>
           <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>{props.subtitle}</Text>
         </View>
       </View>
@@ -346,7 +349,9 @@ export function AudioLabPane() {
               height: 7,
               borderRadius: 3.5,
               backgroundColor:
-                backendServerOnline() && backendHealth()?.audio ? "#34d399" : "rgba(255,255,255,0.3)",
+                backendServerOnline() && backendHealth()?.audio
+                  ? "#34d399"
+                  : "rgba(255,255,255,0.3)",
             }}
           />
         </View>

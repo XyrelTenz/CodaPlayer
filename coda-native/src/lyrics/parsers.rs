@@ -179,6 +179,10 @@ pub fn parse_lrc(raw: &str) -> Vec<LyricLine> {
             is_backing: false,
         });
     }
-    out.sort_by(|a, b| a.time.partial_cmp(&b.time).unwrap_or(std::cmp::Ordering::Equal));
+    out.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     out
 }

@@ -7,9 +7,7 @@ export type { LyricsFetchResult } from "./types";
 
 const cache = new Map<string, LyricsFetchResult>();
 
-export async function fetchLyricsForTrack(
-  track: Track,
-): Promise<LyricsFetchResult | null> {
+export async function fetchLyricsForTrack(track: Track): Promise<LyricsFetchResult | null> {
   const videoId = track.source === "youtube" ? track.sourceId : undefined;
   const key = `${track.artist.toLowerCase()}::${track.title.toLowerCase()}::${videoId ?? ""}`;
   const hit = cache.get(key);

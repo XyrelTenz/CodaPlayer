@@ -68,8 +68,7 @@ const VISION_OS: ClientSpec = ClientSpec {
     name: "VISIONOS",
     version: "1.04",
     id: "101",
-    user_agent:
-        "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)",
+    user_agent: "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)",
     os_name: Some("visionOS"),
     os_version: Some("26.6.0.23O770"),
     device_make: Some("Apple"),
@@ -86,8 +85,7 @@ const IPAD_OS: ClientSpec = ClientSpec {
     name: "IOS",
     version: "21.03.3",
     id: "5",
-    user_agent:
-        "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
+    user_agent: "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
     os_name: Some("iPadOS"),
     os_version: Some("17.7.10.21H450"),
     device_make: Some("Apple"),
@@ -247,7 +245,10 @@ impl InnerTube {
         mut body: Value,
         visitor: Option<&str>,
     ) -> Result<Value, String> {
-        let url = format!("{}/youtubei/v1/{endpoint}?prettyPrint=false", spec.api_origin);
+        let url = format!(
+            "{}/youtubei/v1/{endpoint}?prettyPrint=false",
+            spec.api_origin
+        );
         if let Some(obj) = body.as_object_mut() {
             obj.insert("context".into(), build_context(spec, visitor));
         }
@@ -356,7 +357,10 @@ impl InnerTube {
             let Some(picked) = pick_best_audio(&resp, &spec) else {
                 continue;
             };
-            if !self.serves_whole_song(&picked.url, &picked.user_agent, picked.content_length).await {
+            if !self
+                .serves_whole_song(&picked.url, &picked.user_agent, picked.content_length)
+                .await
+            {
                 continue;
             }
             self.preferred_client.store(idx, Ordering::Relaxed);
@@ -398,11 +402,17 @@ fn pick_best_audio(resp: &Value, spec: &ClientSpec) -> Option<PickedAudio> {
     let streaming = resp.get("streamingData")?;
     let lifetime = streaming
         .get("expiresInSeconds")
-        .and_then(|v| v.as_str().and_then(|s| s.parse::<i64>().ok()).or_else(|| v.as_i64()))
+        .and_then(|v| {
+            v.as_str()
+                .and_then(|s| s.parse::<i64>().ok())
+                .or_else(|| v.as_i64())
+        })
         .unwrap_or(21_540);
-    let dur = resp
-        .pointer("/videoDetails/lengthSeconds")
-        .and_then(|v| v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64()));
+    let dur = resp.pointer("/videoDetails/lengthSeconds").and_then(|v| {
+        v.as_str()
+            .and_then(|s| s.parse::<f64>().ok())
+            .or_else(|| v.as_f64())
+    });
 
     let mut formats: Vec<&Value> = streaming
         .get("adaptiveFormats")
@@ -424,9 +434,11 @@ fn pick_best_audio(resp: &Value, spec: &ClientSpec) -> Option<PickedAudio> {
 
     let chosen = formats.last().copied()?;
     let url = chosen.get("url")?.as_str()?.to_string();
-    let content_length = chosen
-        .get("contentLength")
-        .and_then(|v| v.as_str().and_then(|s| s.parse::<u64>().ok()).or_else(|| v.as_u64()));
+    let content_length = chosen.get("contentLength").and_then(|v| {
+        v.as_str()
+            .and_then(|s| s.parse::<u64>().ok())
+            .or_else(|| v.as_u64())
+    });
 
     Some(PickedAudio {
         url: url.clone(),
@@ -531,7 +543,11 @@ fn parse_song_row(item: &Value) -> Option<TrackDto> {
         moods: vec!["Chill".to_string()],
         plays: 0,
         art_variant: "nightRoad".to_string(),
-        accent_colors: ["#a78bfa".to_string(), "#1e1b4b".to_string(), "#22183a".to_string()],
+        accent_colors: [
+            "#a78bfa".to_string(),
+            "#1e1b4b".to_string(),
+            "#22183a".to_string(),
+        ],
         artwork_url: artwork,
         audio_url: None,
         is_preview: false,

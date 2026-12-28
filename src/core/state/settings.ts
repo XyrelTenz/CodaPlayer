@@ -40,10 +40,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 export const settings = signal<AppSettings>(DEFAULT_SETTINGS);
 
 export const activeEqPreset = computed(() => {
-  return (
-    EQUALIZER_PRESETS.find((p) => p.id === settings().eqPresetId) ??
-    EQUALIZER_PRESETS[0]
-  );
+  return EQUALIZER_PRESETS.find((p) => p.id === settings().eqPresetId) ?? EQUALIZER_PRESETS[0];
 });
 
 export function updateSettings(patch: Partial<AppSettings>) {
@@ -56,8 +53,7 @@ export function updateSettings(patch: Partial<AppSettings>) {
 }
 
 export function applyEqPreset(presetId: string) {
-  const preset =
-    EQUALIZER_PRESETS.find((p) => p.id === presetId) ?? EQUALIZER_PRESETS[0];
+  const preset = EQUALIZER_PRESETS.find((p) => p.id === presetId) ?? EQUALIZER_PRESETS[0];
   updateSettings({ eqPresetId: preset.id, eqBands: [...preset.gains] });
 }
 
@@ -81,9 +77,7 @@ export async function hydrateSettings() {
     const saved = JSON.parse(raw) as Partial<AppSettings> & {
       timestampsDefaultV2?: boolean;
     };
-    const nextShowTimestamps = saved.timestampsDefaultV2
-      ? (saved.showTimestamps ?? false)
-      : false;
+    const nextShowTimestamps = saved.timestampsDefaultV2 ? (saved.showTimestamps ?? false) : false;
     settings.set({
       ...DEFAULT_SETTINGS,
       ...saved,

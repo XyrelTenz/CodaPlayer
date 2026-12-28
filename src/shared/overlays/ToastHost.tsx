@@ -29,8 +29,15 @@ export function ToastHost() {
           zIndex: 95,
           opacity: presence.progress,
           transform: [
-            { translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
-            { scale: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
+            {
+              translateY: presence.progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [18, 0],
+              }),
+            },
+            {
+              scale: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }),
+            },
           ],
         }}
       >

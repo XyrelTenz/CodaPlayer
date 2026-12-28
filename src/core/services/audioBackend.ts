@@ -160,9 +160,7 @@ export async function backendPlayerEq(
 ): Promise<BackendPlayerState | null> {
   if (!backendServerOnline() || !backendHealth()?.audio) return null;
   try {
-    return parseJson<BackendPlayerState>(
-      await AudioEngine.setEq(JSON.stringify(bands), normalize),
-    );
+    return parseJson<BackendPlayerState>(await AudioEngine.setEq(JSON.stringify(bands), normalize));
   } catch {
     return null;
   }

@@ -125,7 +125,12 @@ impl MusicProviders {
         merged
     }
 
-    async fn cache_resolved(&self, key: String, res: ResolveResponse, ttl: Duration) -> ResolveResponse {
+    async fn cache_resolved(
+        &self,
+        key: String,
+        res: ResolveResponse,
+        ttl: Duration,
+    ) -> ResolveResponse {
         let now = Instant::now();
         let mut cache = self.resolve_cache.write().await;
         cache.retain(|_, (exp, _)| *exp > now);
@@ -267,7 +272,8 @@ impl MusicProviders {
         let audius_hits = search_audius(&self.client, &format!("{title} {clean_artist}"), 8).await;
         if let Some(first) = pick_best_track_match(&audius_hits, title, clean_artist)
             && let Some(sid) = first.source_id.as_deref()
-            && let Some(res) = Box::pin(self.resolve(Some("audius"), Some(sid), title, artist)).await
+            && let Some(res) =
+                Box::pin(self.resolve(Some("audius"), Some(sid), title, artist)).await
         {
             return Some(self.cache_resolved(cache_key, res, CACHE_TTL).await);
         }

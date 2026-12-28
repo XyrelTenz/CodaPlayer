@@ -17,7 +17,15 @@ function DetailRow(props: { label: string; value: string }) {
       }}
     >
       <Text style={{ color: "#8e8e93", fontSize: 12.5 }}>{props.label}</Text>
-      <Text style={{ color: "#f5f5f5", fontSize: 12.5, fontWeight: "600", flexShrink: 1, numberOfLines: 1 }}>
+      <Text
+        style={{
+          color: "#f5f5f5",
+          fontSize: 12.5,
+          fontWeight: "600",
+          flexShrink: 1,
+          numberOfLines: 1,
+        }}
+      >
         {props.value}
       </Text>
     </View>
@@ -70,13 +78,31 @@ export function SongDetailsModal() {
                 gap: 12,
                 opacity: presence.progress,
                 transform: [
-                  { translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
-                  { scale: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+                  {
+                    translateY: presence.progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [14, 0],
+                    }),
+                  },
+                  {
+                    scale: presence.progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.94, 1],
+                    }),
+                  },
                 ],
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ color: "#ffffff", fontSize: 17, fontWeight: "700" }}>Song details</Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ color: "#ffffff", fontSize: 17, fontWeight: "700" }}>
+                  Song details
+                </Text>
                 <View
                   role="button"
                   onPress={() => songDetailsTrackId.set(null)}

@@ -60,11 +60,7 @@ function MenuRow(props: {
   );
 }
 
-export function MoreActionsMenu(props: {
-  stacked: boolean;
-  progress: any;
-  interactive: boolean;
-}) {
+export function MoreActionsMenu(props: { stacked: boolean; progress: any; interactive: boolean }) {
   const track = () => currentTrack();
   const isDownloaded = () => downloadedIds().includes(track().id);
 
@@ -139,11 +135,7 @@ export function MoreActionsMenu(props: {
           hoverStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
           activeStyle={{ scale: 0.96 }}
         >
-          <Icon
-            name={isDownloaded() ? "check" : "download"}
-            size={15}
-            color="#ffffff"
-          />
+          <Icon name={isDownloaded() ? "check" : "download"} size={15} color="#ffffff" />
           <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>
             {isDownloaded() ? "Downloaded" : "Download"}
           </Text>
@@ -168,9 +160,7 @@ export function MoreActionsMenu(props: {
           activeStyle={{ scale: 0.96 }}
         >
           <Icon name="play-next" size={15} color="#ffffff" />
-          <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>
-            Play next
-          </Text>
+          <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>Play next</Text>
         </View>
       </View>
 
@@ -199,16 +189,8 @@ export function MoreActionsMenu(props: {
             moreMenuOpen.set(false);
           }}
         />
-        <MenuRow
-          icon="disc"
-          label="View album"
-          onPress={() => goSearch(track().album)}
-        />
-        <MenuRow
-          icon="artist"
-          label="View artist"
-          onPress={() => goSearch(track().artist)}
-        />
+        <MenuRow icon="disc" label="View album" onPress={() => goSearch(track().album)} />
+        <MenuRow icon="artist" label="View artist" onPress={() => goSearch(track().artist)} />
       </View>
 
       {/* Group 2 */}
@@ -270,9 +252,7 @@ export function MoreActionsMenu(props: {
                 paddingHorizontal: 8,
                 paddingVertical: 2,
                 borderRadius: 999,
-                backgroundColor: settings().youtubeVideoMode
-                  ? "#ffffff"
-                  : "rgba(255,255,255,0.12)",
+                backgroundColor: settings().youtubeVideoMode ? "#ffffff" : "rgba(255,255,255,0.12)",
               }}
             >
               <Text

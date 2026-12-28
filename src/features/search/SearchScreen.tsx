@@ -346,7 +346,9 @@ export function SearchScreen() {
             <View style={{ gap: 10 }}>
               {/* Online source filter pills */}
               <If when={onlineResults().length > 0 || searchLoading()}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+                >
                   {(
                     [
                       { id: "all", label: "All" },
@@ -442,7 +444,9 @@ export function SearchScreen() {
 
               {/* Live online streaming results */}
               <If when={searchLoading()}>
-                <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 4 }}>
+                <Text
+                  style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 4 }}
+                >
                   Searching…
                 </Text>
               </If>
@@ -534,7 +538,11 @@ export function SearchScreen() {
                 </View>
               </If>
 
-              <If when={!searchLoading() && filteredTracks().length === 0 && filteredOnline().length === 0}>
+              <If
+                when={
+                  !searchLoading() && filteredTracks().length === 0 && filteredOnline().length === 0
+                }
+              >
                 <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
                   {searchError() ?? "No matching tracks found."}
                 </Text>
@@ -564,9 +572,7 @@ export function SearchScreen() {
           </View>
 
           <View style={{ gap: 12 }}>
-            <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "700" }}>
-              Genres
-            </Text>
+            <Text style={{ color: "#e4e4e7", fontSize: 14, fontWeight: "700" }}>Genres</Text>
             <View
               style={{
                 flexDirection: "row",

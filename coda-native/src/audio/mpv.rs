@@ -108,8 +108,8 @@ impl MpvEngine {
         let mut stream = UnixStream::connect(MPV_SOCKET)
             .await
             .map_err(|e| format!("IPC connect failed: {e}"))?;
-        let mut line = serde_json::to_string(&json!({ "command": command }))
-            .map_err(|e| e.to_string())?;
+        let mut line =
+            serde_json::to_string(&json!({ "command": command })).map_err(|e| e.to_string())?;
         line.push('\n');
         stream
             .write_all(line.as_bytes())
@@ -166,11 +166,8 @@ impl MpvEngine {
                 break;
             }
             buf.clear();
-            let Ok(Ok(n)) = tokio::time::timeout(
-                Duration::from_millis(250),
-                reader.read_line(&mut buf),
-            )
-            .await
+            let Ok(Ok(n)) =
+                tokio::time::timeout(Duration::from_millis(250), reader.read_line(&mut buf)).await
             else {
                 break;
             };
@@ -283,9 +280,7 @@ impl MpvEngine {
             return Err(format!("mpv loadfile error: {err}"));
         }
         if start_at > 0.25 {
-            let _ = self
-                .send_cmd(json!(["seek", start_at, "absolute"]))
-                .await;
+            let _ = self.send_cmd(json!(["seek", start_at, "absolute"])).await;
         }
         let mut inner = self.inner.lock().await;
         inner.state.active = true;
@@ -300,7 +295,9 @@ impl MpvEngine {
     }
 
     pub async fn set_paused(&self, paused: bool) -> Result<PlayerState, String> {
-        let _ = self.send_cmd(json!(["set_property", "pause", paused])).await?;
+        let _ = self
+            .send_cmd(json!(["set_property", "pause", paused]))
+            .await?;
         let mut inner = self.inner.lock().await;
         inner.state.paused = paused;
         inner.last_seen = Instant::now();
@@ -324,9 +321,7 @@ impl MpvEngine {
 
     pub async fn seek(&self, seconds: f64) -> Result<PlayerState, String> {
         let clamped = seconds.max(0.0);
-        let _ = self
-            .send_cmd(json!(["seek", clamped, "absolute"]))
-            .await?;
+        let _ = self.send_cmd(json!(["seek", clamped, "absolute"])).await?;
         let mut inner = self.inner.lock().await;
         inner.state.current_time = clamped;
         inner.last_seen = Instant::now();
@@ -346,7 +341,11 @@ impl MpvEngine {
         Ok(self.snapshot().await)
     }
 
-    pub async fn set_eq(&self, bands: &[f64], normalize: Option<bool>) -> Result<PlayerState, String> {
+    pub async fn set_eq(
+        &self,
+        bands: &[f64],
+        normalize: Option<bool>,
+    ) -> Result<PlayerState, String> {
         let mut next = [0.0; 10];
         for (i, slot) in next.iter_mut().enumerate() {
             *slot = bands.get(i).copied().unwrap_or(0.0).clamp(-12.0, 12.0);

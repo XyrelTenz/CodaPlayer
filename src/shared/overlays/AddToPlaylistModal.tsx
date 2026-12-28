@@ -54,8 +54,18 @@ export function AddToPlaylistModal() {
                 gap: 12,
                 opacity: presence.progress,
                 transform: [
-                  { translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
-                  { scale: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+                  {
+                    translateY: presence.progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [14, 0],
+                    }),
+                  },
+                  {
+                    scale: presence.progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.94, 1],
+                    }),
+                  },
                 ],
               }}
             >
@@ -90,8 +100,12 @@ export function AddToPlaylistModal() {
                         }}
                         hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
                       >
-                        <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>{pl().name}</Text>
-                        <Text style={{ color: "#9a9aa0", fontSize: 12 }}>{pl().trackIds.length}</Text>
+                        <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>
+                          {pl().name}
+                        </Text>
+                        <Text style={{ color: "#9a9aa0", fontSize: 12 }}>
+                          {pl().trackIds.length}
+                        </Text>
                       </View>
                     )}
                   </Each>
@@ -103,9 +117,17 @@ export function AddToPlaylistModal() {
                   addToPlaylistTrackId.set(null);
                   createPlaylistOpen.set(true);
                 }}
-                style={{ paddingVertical: 9, borderRadius: 999, backgroundColor: "#ffffff", alignItems: "center", cursor: "pointer" }}
+                style={{
+                  paddingVertical: 9,
+                  borderRadius: 999,
+                  backgroundColor: "#ffffff",
+                  alignItems: "center",
+                  cursor: "pointer",
+                }}
               >
-                <Text style={{ color: "#0a0a0a", fontSize: 13, fontWeight: "700" }}>New playlist</Text>
+                <Text style={{ color: "#0a0a0a", fontSize: 13, fontWeight: "700" }}>
+                  New playlist
+                </Text>
               </View>
             </View>
           )}

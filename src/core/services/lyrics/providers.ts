@@ -47,10 +47,7 @@ interface LrcLibEntry {
   syncedLyrics?: string | null;
 }
 
-const WORD_HOSTS = [
-  "https://lyricsplus.binimum.org",
-  "https://lyricsplus.prjktla.my.id",
-];
+const WORD_HOSTS = ["https://lyricsplus.binimum.org", "https://lyricsplus.prjktla.my.id"];
 
 async function fetchWordSynced(
   title: string,
@@ -134,7 +131,7 @@ async function fetchIsrcTtml(
   const raw = await fetchJson<IsrcSearchEntry[] | { results?: IsrcSearchEntry[] }>(
     `https://lrc.red/search.json?q=${q}`,
   );
-  const rows = Array.isArray(raw) ? raw : raw?.results ?? [];
+  const rows = Array.isArray(raw) ? raw : (raw?.results ?? []);
   if (rows.length === 0) return null;
 
   const tt = norm(title);
@@ -204,9 +201,7 @@ async function fetchLineFallback(
   durationSec: number,
 ): Promise<LyricsFetchResult | null> {
   const qs = new URLSearchParams({ track_name: title, artist_name: artist });
-  const list = await fetchJson<LrcLibEntry[]>(
-    `https://lrclib.net/api/search?${qs.toString()}`,
-  );
+  const list = await fetchJson<LrcLibEntry[]>(`https://lrclib.net/api/search?${qs.toString()}`);
   if (!Array.isArray(list) || list.length === 0) return null;
 
   const tt = norm(title);
@@ -267,9 +262,6 @@ export async function raceLyricsProviders(
 
   const pool = results.filter((r): r is LyricsFetchResult => Boolean(r && r.lines.length > 0));
   return (
-    pool.find((r) => r.sync === "word") ??
-    pool.find((r) => r.sync === "line") ??
-    pool[0] ??
-    null
+    pool.find((r) => r.sync === "word") ?? pool.find((r) => r.sync === "line") ?? pool[0] ?? null
   );
 }

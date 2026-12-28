@@ -56,9 +56,7 @@ async fn get_state() -> &'static NativeState {
 
 #[native_module("coda-native")]
 fn native(registry: &mut Registry) {
-    registry
-        .module::<AudioEngine>()
-        .module::<MusicCatalog>();
+    registry.module::<AudioEngine>().module::<MusicCatalog>();
 }
 
 /// In-process audio playback engine.

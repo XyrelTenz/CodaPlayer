@@ -54,12 +54,7 @@ function TrackCard(props: {
           borderColor: isCurrent() ? "rgba(255,255,255,0.68)" : "rgba(255,255,255,0.06)",
         }}
       >
-        <AlbumArt
-          track={props.track}
-          width={props.size}
-          height={props.size}
-          borderRadius={9}
-        />
+        <AlbumArt track={props.track} width={props.size} height={props.size} borderRadius={9} />
         <If when={isCurrent() && isPlaying()}>
           <View
             style={{
@@ -151,8 +146,7 @@ export function HomeScreen() {
 
   const heroMotion = createKeyedEntrance(heroIndex, 420);
 
-  const isHeroPlaying = () =>
-    currentTrackId() === heroTrack().id && isPlaying();
+  const isHeroPlaying = () => currentTrackId() === heroTrack().id && isPlaying();
 
   const jumpBackIn = () => [...tracks()].reverse().slice(0, 8);
 
@@ -192,13 +186,7 @@ export function HomeScreen() {
             ],
           }}
         >
-          <AlbumArt
-            track={heroTrack()}
-            flexFill
-            borderRadius={0}
-            heroMode
-            showWordmark={false}
-          />
+          <AlbumArt track={heroTrack()} flexFill borderRadius={0} heroMode showWordmark={false} />
         </View>
 
         {/* Bottom fade into pure OLED black */}
@@ -223,8 +211,7 @@ export function HomeScreen() {
             left: 0,
             right: 0,
             height: 110,
-            backgroundImage:
-              "linear-gradient(to bottom, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0) 100%)",
+            backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0) 100%)",
             pointerEvents: "none",
           }}
         />
@@ -328,9 +315,7 @@ export function HomeScreen() {
                       width: active() ? 16 : 5,
                       height: 5,
                       borderRadius: 2.5,
-                      backgroundColor: active()
-                        ? "#ffffff"
-                        : "rgba(255,255,255,0.4)",
+                      backgroundColor: active() ? "#ffffff" : "rgba(255,255,255,0.4)",
                       cursor: "pointer",
                       transitionProperty: "background-color, transform",
                       transitionDuration: 180,
@@ -353,9 +338,7 @@ export function HomeScreen() {
         }}
       >
         <View style={{ gap: 14 }}>
-          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-            Recently played
-          </Text>
+          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Recently played</Text>
           <Scroll
             horizontal
             scrollbar={false}
@@ -368,18 +351,14 @@ export function HomeScreen() {
         </View>
 
         <View style={{ gap: 14 }}>
-          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-            Most played
-          </Text>
+          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Most played</Text>
           <Scroll
             horizontal
             scrollbar={false}
             contentStyle={{ flexDirection: "row", gap: 16, paddingRight: 16 }}
           >
             <Each of={mostPlayedTracks()} key={(t) => `most-${t.id}`}>
-              {(track) => (
-                <TrackCard track={track()} shelfKey="most" size={cardSize()} showPlays />
-              )}
+              {(track) => <TrackCard track={track()} shelfKey="most" size={cardSize()} showPlays />}
             </Each>
           </Scroll>
         </View>
@@ -409,9 +388,7 @@ export function HomeScreen() {
         </If>
 
         <View style={{ gap: 14 }}>
-          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-            Jump back in
-          </Text>
+          <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Jump back in</Text>
           <Scroll
             horizontal
             scrollbar={false}

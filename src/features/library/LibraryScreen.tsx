@@ -247,9 +247,7 @@ export function LibraryScreen() {
                   >
                     {totalPlays()}
                   </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>
-                    plays
-                  </Text>
+                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>plays</Text>
                 </View>
                 <View>
                   <Text
@@ -262,9 +260,7 @@ export function LibraryScreen() {
                   >
                     {formattedListenedTime()}
                   </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>
-                    listened
-                  </Text>
+                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5 }}>listened</Text>
                 </View>
               </View>
               <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 12, numberOfLines: 1 }}>
@@ -300,12 +296,7 @@ export function LibraryScreen() {
                           borderColor: "rgba(255,255,255,0.14)",
                         }}
                       >
-                        <AlbumArt
-                          track={track()}
-                          width={64}
-                          height={64}
-                          borderRadius={7}
-                        />
+                        <AlbumArt track={track()} width={64} height={64} borderRadius={7} />
                       </View>
                     );
                   }}
@@ -367,9 +358,7 @@ export function LibraryScreen() {
               hoverStyle={{ backgroundColor: "#232326" }}
               activeStyle={{ scale: 0.98 }}
             >
-              <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>
-                Playlists
-              </Text>
+              <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700" }}>Playlists</Text>
               <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 11.5 }}>
                 {playlists().length} playlists
               </Text>
@@ -438,15 +427,15 @@ export function LibraryScreen() {
                 From devices
               </Text>
               <Text style={{ color: "rgba(255,255,255,0.48)", fontSize: 11.5 }}>
-                {localTracks().length === 0 ? "0 playlists" : `${localTracks().length} local tracks`}
+                {localTracks().length === 0
+                  ? "0 playlists"
+                  : `${localTracks().length} local tracks`}
               </Text>
             </View>
           </View>
 
           <View style={{ gap: 8, marginTop: 6 }}>
-            <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "700" }}>
-              Played lately
-            </Text>
+            <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "700" }}>Played lately</Text>
             <View style={{ gap: 2 }}>
               <Each of={recentTracks()} key={(t) => t.id}>
                 {(track) => <TrackRow track={track()} />}
@@ -464,9 +453,7 @@ export function LibraryScreen() {
                 justifyContent: "space-between",
               }}
             >
-              <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-                Playlists
-              </Text>
+              <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Playlists</Text>
               <View
                 role="button"
                 onPress={() => createPlaylistOpen.set(true)}
@@ -545,9 +532,7 @@ export function LibraryScreen() {
 
         <If when={libraryTab() === "liked"}>
           <View style={{ gap: 10 }}>
-            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-              Liked songs
-            </Text>
+            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>Liked songs</Text>
             <If
               when={likedTracks().length > 0}
               else={
@@ -583,9 +568,7 @@ export function LibraryScreen() {
 
         <If when={libraryTab() === "history"}>
           <View style={{ gap: 10 }}>
-            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>
-              History
-            </Text>
+            <Text style={{ color: "#f4f4f5", fontSize: 16, fontWeight: "700" }}>History</Text>
             <View style={{ gap: 2 }}>
               <Each of={recentTracks()} key={(t) => t.id}>
                 {(track) => <TrackRow track={track()} />}

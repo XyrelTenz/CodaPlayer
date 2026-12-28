@@ -5,7 +5,10 @@ import { decodeXmlEntities, parseTimestamp } from "./utils";
 const LRC_LINE_RE = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)/;
 
 function stripInlineTags(raw: string): string {
-  return raw.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+  return raw
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function parseLrc(raw: string): LyricLine[] {
@@ -96,7 +99,10 @@ export function parseTtml(ttml: string): LyricsFetchResult | null {
     let text = "";
     if (words.length > 0) {
       hasWordSync = true;
-      text = words.map((w) => w.text + (w.spaceAfter ? " " : "")).join("").trim();
+      text = words
+        .map((w) => w.text + (w.spaceAfter ? " " : ""))
+        .join("")
+        .trim();
     } else {
       text = decodeXmlEntities(stripInlineTags(body));
     }

@@ -55,12 +55,24 @@ export function CreatePlaylistModal() {
             boxShadow: "0 20px 56px rgba(0,0,0,0.7)",
             opacity: presence.progress,
             transform: [
-              { translateY: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
-              { scale: presence.progress.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+              {
+                translateY: presence.progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [14, 0],
+                }),
+              },
+              {
+                scale: presence.progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.94, 1],
+                }),
+              },
             ],
           }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View
+            style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+          >
             <Text style={{ color: "#ffffff", fontSize: 18, fontWeight: "700" }}>New playlist</Text>
             <View
               role="button"
@@ -84,27 +96,55 @@ export function CreatePlaylistModal() {
             autoFocus={true}
             onChange={(e) => name.set(e.value)}
             onSubmit={submit}
-            style={{ height: 40, borderRadius: 12, backgroundColor: "#121213", color: "#ffffff", placeholderColor: "#71717a", paddingHorizontal: 14, fontSize: 13.5 }}
+            style={{
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: "#121213",
+              color: "#ffffff",
+              placeholderColor: "#71717a",
+              paddingHorizontal: 14,
+              fontSize: 13.5,
+            }}
           />
           <Input
             value={desc()}
             placeholder="Description (optional)"
             onChange={(e) => desc.set(e.value)}
             onSubmit={submit}
-            style={{ height: 40, borderRadius: 12, backgroundColor: "#121213", color: "#ffffff", placeholderColor: "#71717a", paddingHorizontal: 14, fontSize: 13.5 }}
+            style={{
+              height: 40,
+              borderRadius: 12,
+              backgroundColor: "#121213",
+              color: "#ffffff",
+              placeholderColor: "#71717a",
+              paddingHorizontal: 14,
+              fontSize: 13.5,
+            }}
           />
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
             <View
               role="button"
               onPress={() => createPlaylistOpen.set(false)}
-              style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.08)", cursor: "pointer" }}
+              style={{
+                paddingVertical: 8,
+                paddingHorizontal: 16,
+                borderRadius: 999,
+                backgroundColor: "rgba(255,255,255,0.08)",
+                cursor: "pointer",
+              }}
             >
               <Text style={{ color: "#d4d4d8", fontSize: 13, fontWeight: "600" }}>Cancel</Text>
             </View>
             <View
               role="button"
               onPress={submit}
-              style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 999, backgroundColor: "#ffffff", cursor: "pointer" }}
+              style={{
+                paddingVertical: 8,
+                paddingHorizontal: 18,
+                borderRadius: 999,
+                backgroundColor: "#ffffff",
+                cursor: "pointer",
+              }}
             >
               <Text style={{ color: "#0a0a0a", fontSize: 13, fontWeight: "700" }}>Create</Text>
             </View>

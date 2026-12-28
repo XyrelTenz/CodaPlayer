@@ -97,9 +97,7 @@ export function FloatingPlayerPill() {
   const currentWidth = () => (isDroplet() ? DROPLET_SIZE : restingWidth());
   const currentHeight = () => (isDroplet() ? DROPLET_SIZE : restingHeight());
   const currentTop = () =>
-    isDroplet()
-      ? Math.round(restingTop() + (restingHeight() - DROPLET_SIZE) / 2)
-      : restingTop();
+    isDroplet() ? Math.round(restingTop() + (restingHeight() - DROPLET_SIZE) / 2) : restingTop();
 
   const centerOffsetY = () => {
     const pillCy = restingTop() + restingHeight() / 2;
@@ -276,12 +274,7 @@ export function FloatingPlayerPill() {
           testID="mini-player"
           onLayout={(e) => {
             const r = e.bounds;
-            updatePillRect(
-              r.origin.x,
-              restingTop() + r.origin.y,
-              r.size.width,
-              r.size.height,
-            );
+            updatePillRect(r.origin.x, restingTop() + r.origin.y, r.size.width, r.size.height);
           }}
           style={{
             width: currentWidth(),

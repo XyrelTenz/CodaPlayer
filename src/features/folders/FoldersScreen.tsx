@@ -1,10 +1,5 @@
 import { Scroll, Text, View, windowSize } from "nsh";
-import {
-  importLocalAudioFiles,
-  localTracks,
-  playTrack,
-  sidebarExpanded,
-} from "../../core/state";
+import { importLocalAudioFiles, localTracks, playTrack, sidebarExpanded } from "../../core/state";
 import { formatFileSize, formatTime } from "../../core/utils/format";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
@@ -93,9 +88,7 @@ export function FoldersScreen() {
             activeStyle={{ scale: 0.95 }}
           >
             <Icon name="folder" size={14} color="#000000" />
-            <Text style={{ color: "#000000", fontSize: 12.5, fontWeight: "600" }}>
-              Add folder
-            </Text>
+            <Text style={{ color: "#000000", fontSize: 12.5, fontWeight: "600" }}>Add folder</Text>
           </View>
         </View>
       </View>
@@ -138,7 +131,8 @@ export function FoldersScreen() {
                 maxWidth: 360,
               }}
             >
-              Import MP3, M4A, WAV, FLAC, AAC, or OGG files to listen offline alongside your library.
+              Import MP3, M4A, WAV, FLAC, AAC, or OGG files to listen offline alongside your
+              library.
             </Text>
           </View>
         }
@@ -176,15 +170,32 @@ export function FoldersScreen() {
                   showWordmark={false}
                 />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600", numberOfLines: 1 }}>
+                  <Text
+                    style={{
+                      color: "#ffffff",
+                      fontSize: 13.5,
+                      fontWeight: "600",
+                      numberOfLines: 1,
+                    }}
+                  >
                     {track().title}
                   </Text>
-                  <Text style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5, numberOfLines: 1 }}>
+                  <Text
+                    style={{ color: "rgba(255,255,255,0.52)", fontSize: 11.5, numberOfLines: 1 }}
+                  >
                     {track().artist} · {track().sourceLabel ?? track().album}
                   </Text>
                 </View>
-                <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 11.5, fontVariant: ["tabular-nums"] }}>
-                  {track().fileSizeBytes ? formatFileSize(track().fileSizeBytes!) : formatTime(track().duration)}
+                <Text
+                  style={{
+                    color: "rgba(255,255,255,0.45)",
+                    fontSize: 11.5,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {track().fileSizeBytes
+                    ? formatFileSize(track().fileSizeBytes!)
+                    : formatTime(track().duration)}
                 </Text>
               </View>
             )}

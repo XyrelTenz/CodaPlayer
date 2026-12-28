@@ -30,16 +30,76 @@ interface NavDef {
 }
 
 const NAV_ITEMS: NavDef[] = [
-  { id: "audio-lab", label: "Audio Lab", icon: "volume", group: 1, keywords: "eq equalizer quality transition crossfade" },
-  { id: "playback", label: "Playback", icon: "play", group: 1, keywords: "autoplay normalize keys" },
-  { id: "now-playing", label: "Now playing", icon: "lyrics", group: 1, keywords: "lyrics backdrop glow timestamps" },
-  { id: "app-behaviour", label: "App behaviour", icon: "play", group: 1, keywords: "tray sidebar launch scroll" },
-  { id: "customisation", label: "Customisation", icon: "sparkle", group: 1, keywords: "accent theme cards" },
-  { id: "integrations", label: "Integrations", icon: "share", group: 1, keywords: "discord lastfm mcp" },
-  { id: "modules", label: "Modules", icon: "flask", group: 1, keywords: "youtube lyrics scanner sponsorblock" },
-  { id: "storage", label: "Storage", icon: "download", group: 2, keywords: "stats cache history reset" },
-  { id: "device-integration", label: "Device integration", icon: "device", group: 2, keywords: "mpris smtc dac output" },
-  { id: "profiles", label: "Profiles", icon: "artist", group: 2, keywords: "name greeting profile" },
+  {
+    id: "audio-lab",
+    label: "Audio Lab",
+    icon: "volume",
+    group: 1,
+    keywords: "eq equalizer quality transition crossfade",
+  },
+  {
+    id: "playback",
+    label: "Playback",
+    icon: "play",
+    group: 1,
+    keywords: "autoplay normalize keys",
+  },
+  {
+    id: "now-playing",
+    label: "Now playing",
+    icon: "lyrics",
+    group: 1,
+    keywords: "lyrics backdrop glow timestamps",
+  },
+  {
+    id: "app-behaviour",
+    label: "App behaviour",
+    icon: "play",
+    group: 1,
+    keywords: "tray sidebar launch scroll",
+  },
+  {
+    id: "customisation",
+    label: "Customisation",
+    icon: "sparkle",
+    group: 1,
+    keywords: "accent theme cards",
+  },
+  {
+    id: "integrations",
+    label: "Integrations",
+    icon: "share",
+    group: 1,
+    keywords: "discord lastfm mcp",
+  },
+  {
+    id: "modules",
+    label: "Modules",
+    icon: "flask",
+    group: 1,
+    keywords: "youtube lyrics scanner sponsorblock",
+  },
+  {
+    id: "storage",
+    label: "Storage",
+    icon: "download",
+    group: 2,
+    keywords: "stats cache history reset",
+  },
+  {
+    id: "device-integration",
+    label: "Device integration",
+    icon: "device",
+    group: 2,
+    keywords: "mpris smtc dac output",
+  },
+  {
+    id: "profiles",
+    label: "Profiles",
+    icon: "artist",
+    group: 2,
+    keywords: "name greeting profile",
+  },
 ];
 
 const TITLES: Record<SettingsSectionId, string> = {
@@ -79,12 +139,8 @@ function ToggleRow(props: {
       hoverStyle={{ backgroundColor: "#2a2a2d" }}
     >
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>
-          {props.title}
-        </Text>
-        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5 }}>
-          {props.description}
-        </Text>
+        <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "600" }}>{props.title}</Text>
+        <Text style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5 }}>{props.description}</Text>
       </View>
       <View
         style={{
@@ -230,7 +286,9 @@ function SectionBody() {
                         paddingVertical: 7,
                         paddingHorizontal: 12,
                         borderRadius: 999,
-                        backgroundColor: active() ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)",
+                        backgroundColor: active()
+                          ? "rgba(255,255,255,0.16)"
+                          : "rgba(255,255,255,0.06)",
                         borderWidth: 1,
                         borderColor: active() ? meta().hex : "transparent",
                         cursor: "pointer",
@@ -396,7 +454,9 @@ function SectionBody() {
             onChange={(v) => updateSettings({ mprisEnabled: v })}
           />
           <View style={{ backgroundColor: "#232325", borderRadius: 14, padding: 14, gap: 6 }}>
-            <Text style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700", paddingHorizontal: 4 }}>
+            <Text
+              style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "700", paddingHorizontal: 4 }}
+            >
               Output device
             </Text>
             <Each of={OUTPUT_DEVICES} key={(d) => d}>
@@ -486,10 +546,7 @@ export function SettingsSheet() {
     exitDuration: 180,
   });
 
-  const paneAnim = createKeyedEntrance(
-    () => `${settingsSection()}:${settingsSubView()}`,
-    220,
-  );
+  const paneAnim = createKeyedEntrance(() => `${settingsSection()}:${settingsSubView()}`, 220);
 
   const filtered = () => {
     const q = settingsSearch().trim().toLowerCase();
@@ -608,7 +665,11 @@ export function SettingsSheet() {
             <If
               when={isStacked()}
               else={
-                <Scroll scrollbar={false} style={{ flex: 1 }} contentStyle={{ gap: 2, paddingBottom: 8 }}>
+                <Scroll
+                  scrollbar={false}
+                  style={{ flex: 1 }}
+                  contentStyle={{ gap: 2, paddingBottom: 8 }}
+                >
                   <Each of={filtered().filter((i) => i.group === 1)} key={(i) => i.id}>
                     {(item) => {
                       const active = () => settingsSection() === item().id;
@@ -734,7 +795,11 @@ export function SettingsSheet() {
                 </Scroll>
               }
             >
-              <Scroll horizontal={true} scrollbar={false} contentStyle={{ flexDirection: "row", gap: 6 }}>
+              <Scroll
+                horizontal={true}
+                scrollbar={false}
+                contentStyle={{ flexDirection: "row", gap: 6 }}
+              >
                 <Each of={filtered()} key={(i) => i.id}>
                   {(item) => {
                     const active = () => settingsSection() === item().id;

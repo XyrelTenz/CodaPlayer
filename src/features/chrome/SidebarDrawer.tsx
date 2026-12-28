@@ -1,11 +1,4 @@
-import {
-  Text,
-  View,
-  createAnimatedValue,
-  effect,
-  reduceMotion,
-  windowSize,
-} from "nsh";
+import { Text, View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
 import {
   SPRING_DRAWER,
   SPRING_SNAPPY,
@@ -259,9 +252,7 @@ export function SidebarDrawer() {
                   name="heart-filled"
                   size={14}
                   color={
-                    activeView() === "library" && libraryTab() === "liked"
-                      ? "#f43f5e"
-                      : "#ffffff"
+                    activeView() === "library" && libraryTab() === "liked" ? "#f43f5e" : "#ffffff"
                   }
                 />
               </View>
