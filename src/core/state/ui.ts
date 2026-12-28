@@ -6,10 +6,11 @@ import type { SettingsSectionId } from "../types/settings";
 export const activeView = signal<ViewId>("home");
 export const libraryTab = signal<LibraryTab>("all");
 export const sidebarExpanded = signal(false);
-/** Material's width of a navigation rail. */
-export const SIDEBAR_WIDTH = 80;
+/** The sidebar floats: its width, and its distance from the window's edges. */
+export const SIDEBAR_WIDTH = 60;
+export const SIDEBAR_MARGIN = 12;
 /** Where a screen's content starts while the sidebar is open. */
-export const SIDEBAR_INSET = SIDEBAR_WIDTH + 24;
+export const SIDEBAR_INSET = SIDEBAR_MARGIN + SIDEBAR_WIDTH + 24;
 
 export const nowPlayingOpen = signal(false);
 export const nowPlayingPanel = signal<NowPlayingPanel>("lyrics");

@@ -30,7 +30,7 @@ test("expands and collapses sidebar rail and navigates Library, Search, and Fold
 
   await app.press("id:sidebar-toggle");
   await app.waitFor("id:sidebar-rail");
-  expect(app.layout("id:sidebar-rail")!.width).toBe(80);
+  expect(app.layout("id:sidebar-rail")!.width).toBe(60);
 
   await app.press("id:nav-library");
   expect(app.shows("id:library-screen")).toBe(true);

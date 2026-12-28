@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { Tooltip, type Placement } from "nsh/base";
+import { Tooltip } from "nsh/base";
 import { activeMatugen } from "../../core/state";
 import { Icon, type IconName } from "./Icons";
 
@@ -17,10 +17,6 @@ export function IconButton(props: {
   testID?: string;
   tone?: Tone;
   selected?: boolean;
-  /** Squarer at rest too, as a main action that floats over the others. */
-  square?: boolean;
-  /** The side its name shows on. */
-  labelSide?: Placement;
   height?: number;
   width?: number;
   iconSize?: number;
@@ -54,7 +50,6 @@ export function IconButton(props: {
       accessibilityLabel={props.label}
       tooltip={
         <Tooltip
-          placement={props.labelSide ?? "top"}
           style={{
             paddingHorizontal: 10,
             paddingVertical: 6,
@@ -71,7 +66,7 @@ export function IconButton(props: {
       style={{
         width: props.width ?? height(),
         height: height(),
-        borderRadius: props.selected || props.square ? height() * 0.32 : height() / 2,
+        borderRadius: props.selected ? height() * 0.32 : height() / 2,
         backgroundColor: fill(),
         alignItems: "center",
         justifyContent: "center",
