@@ -13,6 +13,7 @@ import {
   backendServerOnline,
   probeBackendServer,
 } from "../services/audioBackend";
+import type { LyricsFetchResult } from "../services/lyrics";
 import type { RepeatMode, Track } from "../types/music";
 import type { SleepTimerMinutes } from "../types/settings";
 import { deriveMatugenPalette, type MatugenPalette } from "../utils/matugen";
@@ -83,25 +84,39 @@ let clockAnchorAt = 0;
 let clockRunning = false;
 let pollInFlight = false;
 let lastUiTimePush = -1;
+let seekGuardUntil = 0;
+
+/** Past this gap from the engine's position the clock jumps; within it, it eases over. */
+const MAX_CLOCK_JITTER_SECS = 0.14;
+/** How long after a seek the engine may still report where it was before. */
+const SEEK_GUARD_MS = 450;
 
 function setClockAnchor(pos: number, running: boolean, snap = true) {
   const now = Date.now();
   const safePos = Math.max(0, pos);
+  let jump = true;
   if (snap || !clockRunning) {
     clockAnchorPos = safePos;
   } else {
     const predicted = clockAnchorPos + (now - clockAnchorAt) / 1000;
     const drift = safePos - predicted;
-    // Snap cleanly on seeks/stalls (> 140ms); gently phase-lock tiny jitter
-    clockAnchorPos = Math.abs(drift) > 0.14 ? safePos : predicted + drift * 0.35;
+    // Snap cleanly on seeks/stalls; gently phase-lock tiny jitter
+    jump = Math.abs(drift) > MAX_CLOCK_JITTER_SECS;
+    clockAnchorPos = jump ? safePos : predicted + drift * 0.35;
   }
   clockAnchorAt = now;
   clockRunning = running;
-  lyricTime.set(clockAnchorPos);
+  if (jump) lyricTime.set(clockAnchorPos);
   if (snap || Math.abs(clockAnchorPos - lastUiTimePush) >= 0.12) {
     lastUiTimePush = clockAnchorPos;
     currentTime.set(clockAnchorPos);
   }
+}
+
+/** Where playback is now, carried forward from the last position the engine reported. */
+function clockPosition(): number {
+  const elapsed = clockRunning ? (Date.now() - clockAnchorAt) / 1000 : 0;
+  return Math.min(duration(), Math.max(0, clockAnchorPos + elapsed));
 }
 
 function stopLyricClock() {
@@ -118,9 +133,10 @@ function stopLyricClock() {
 
 function tickLyricClock() {
   if (!clockRunning || !isPlaying()) return;
-  const elapsed = (Date.now() - clockAnchorAt) / 1000;
-  const est = Math.min(duration(), Math.max(0, clockAnchorPos + elapsed));
-  lyricTime.set(est);
+  const est = clockPosition();
+  // Corrections of a few ms must not flick a lit line or word back
+  const prev = lyricTime();
+  if (est >= prev || prev - est > MAX_CLOCK_JITTER_SECS) lyricTime.set(est);
   if (Math.abs(est - lastUiTimePush) >= 0.14) {
     lastUiTimePush = est;
     currentTime.set(est);
@@ -180,6 +196,8 @@ function startEnginePoll(trackId: string, runId: number) {
       return;
     }
 
+    if (Date.now() < seekGuardUntil && Math.abs(st.currentTime - clockPosition()) > 0.75) return;
+
     const rttSec = Math.min(0.16, Math.max(0, (Date.now() - reqAt) / 1000));
     const livePlaying = !st.paused && !st.buffering && st.currentTime > 0;
     const compensatedPos = livePlaying ? st.currentTime + rttSec * 0.5 : st.currentTime;
@@ -232,15 +250,19 @@ function disposePlayer() {
 function startSimClock() {
   stopSimTimer();
   audioStatus.set("preview-clock");
+  setClockAnchor(currentTime(), true, true);
+  startLyricClock();
+  let last = clockPosition();
   simTimer = setInterval(() => {
     if (!isPlaying()) {
       stopSimTimer();
       return;
     }
-    const next = currentTime() + 0.25;
-    totalListenedSeconds.update((s) => s + 0.25);
-    if (next >= duration()) handleTrackEnd();
-    else setClockAnchor(next, true, true);
+    const now = clockPosition();
+    const listened = Math.max(0, now - last);
+    last = now;
+    totalListenedSeconds.update((s) => s + listened);
+    if (now >= duration()) handleTrackEnd();
   }, 250);
 }
 
@@ -317,27 +339,33 @@ function attachAudioPlayer(trackId: string, url: string, startAt: number, runId:
   }
 }
 
-async function hydrateLyricsInBackground(track: Track) {
-  if (!settings().moduleLyrics || track.lyricsLoaded) return;
+const lyricsRuns = new Map<string, number>();
+
+async function hydrateLyricsInBackground(track: Track, refetch = false) {
+  if (!settings().moduleLyrics || (track.lyricsLoaded && !refetch)) return;
+  const run = (lyricsRuns.get(track.id) ?? 0) + 1;
+  lyricsRuns.set(track.id, run);
   patchTrack(track.id, { lyricsLoaded: true });
-  const hit = await fetchLyricsForTrack(track);
-  if (!hit || hit.lines.length === 0) return;
-  // Don't overwrite bundled synced lyrics with plain unsynced text
-  const current = getTrack(track.id);
-  if (
-    current?.lyrics &&
-    current.lyrics.length > 0 &&
-    !current.lyricsSource &&
-    hit.sync === "plain"
-  ) {
-    return;
-  }
-  patchTrack(track.id, {
-    lyrics: hit.lines,
-    lyricsLoaded: true,
-    lyricsSync: hit.sync,
-    lyricsSource: hit.source,
-  });
+
+  const apply = (hit: LyricsFetchResult) => {
+    if (lyricsRuns.get(track.id) !== run) return;
+    // Don't overwrite synced lyrics with plain unsynced text
+    const current = getTrack(track.id);
+    const hasSynced = current?.lyrics?.some((l) => l.time >= 0) ?? false;
+    if (hit.sync === "plain" && hasSynced) return;
+    if (current?.lyrics === hit.lines) return;
+    patchTrack(track.id, {
+      lyrics: hit.lines,
+      lyricsLoaded: true,
+      lyricsSync: hit.sync,
+      lyricsSource: hit.source,
+    });
+  };
+
+  const hit = await fetchLyricsForTrack(track, apply);
+  if (hit && hit.lines.length > 0) apply(hit);
+  // Nothing found may only mean offline: look again the next time it plays
+  else if (lyricsRuns.get(track.id) === run) patchTrack(track.id, { lyricsLoaded: false });
 }
 
 async function startTrackAudio(track: Track, startAt = 0) {
@@ -400,6 +428,11 @@ async function startTrackAudio(track: Track, startAt = 0) {
       duration: resolved.duration ?? track.duration,
       streamResolved: true,
     });
+    // Lyrics were looked up by the catalog's length: match them to the recording that plays
+    const playing = getTrack(track.id);
+    if (playing && !playing.isPreview && Math.abs(playing.duration - track.duration) > 2) {
+      hydrateLyricsInBackground(playing, true).catch(() => {});
+    }
     await tryLoadUrl(resolved.directUrl ?? resolved.audioUrl, resolved.userAgent);
     return;
   }
@@ -477,6 +510,7 @@ export function togglePlayPause() {
 
 export function seekTo(seconds: number) {
   const clamped = Math.max(0, Math.min(duration(), seconds));
+  seekGuardUntil = Date.now() + SEEK_GUARD_MS;
   setClockAnchor(clamped, isPlaying(), true);
   if (usingBackendEngine) {
     backendPlayerSeek(clamped).catch(() => {});

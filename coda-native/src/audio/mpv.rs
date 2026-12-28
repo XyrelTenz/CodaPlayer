@@ -375,6 +375,8 @@ impl MpvEngine {
         }
         let vals = self
             .get_props_batch(&[
+                // The sample being heard now; `time-pos` is only as fresh as mpv's last loop.
+                "audio-pts",
                 "time-pos",
                 "duration",
                 "pause",
@@ -383,12 +385,15 @@ impl MpvEngine {
                 "core-idle",
             ])
             .await;
-        let pos = vals[0].as_ref().and_then(|v| v.as_f64());
-        let dur = vals[1].as_ref().and_then(|v| v.as_f64());
-        let paused = vals[2].as_ref().and_then(|v| v.as_bool());
-        let cache_buff = vals[3].as_ref().and_then(|v| v.as_bool());
-        let idle = vals[4].as_ref().and_then(|v| v.as_bool());
-        let core_idle = vals[5].as_ref().and_then(|v| v.as_bool());
+        let pos = vals[0]
+            .as_ref()
+            .or(vals[1].as_ref())
+            .and_then(|v| v.as_f64());
+        let dur = vals[2].as_ref().and_then(|v| v.as_f64());
+        let paused = vals[3].as_ref().and_then(|v| v.as_bool());
+        let cache_buff = vals[4].as_ref().and_then(|v| v.as_bool());
+        let idle = vals[5].as_ref().and_then(|v| v.as_bool());
+        let core_idle = vals[6].as_ref().and_then(|v| v.as_bool());
 
         let mut inner = self.inner.lock().await;
         if let Some(p) = pos {

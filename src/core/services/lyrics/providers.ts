@@ -1,6 +1,7 @@
-import type { LyricLine, LyricWord } from "../../types/music";
+import type { LyricLine, LyricsSync, LyricWord } from "../../types/music";
 import { buildPlainLyrics, parseLrc, parseTtml } from "./parsers";
 import type { LyricsFetchResult } from "./types";
+import { fitsDuration } from "./timing";
 import { cleanTitle, fetchJson, fetchText, norm } from "./utils";
 
 interface WordApiResponse {
@@ -47,6 +48,9 @@ interface LrcLibEntry {
   syncedLyrics?: string | null;
 }
 
+/** Past this gap in length two recordings are different cuts, whose timings do not match. */
+const MAX_DURATION_GAP_SECS = 10;
+
 const WORD_HOSTS = ["https://lyricsplus.binimum.org", "https://lyricsplus.prjktla.my.id"];
 
 async function fetchWordSynced(
@@ -56,7 +60,8 @@ async function fetchWordSynced(
   videoId?: string,
 ): Promise<LyricsFetchResult | null> {
   for (const host of WORD_HOSTS) {
-    const qs = new URLSearchParams({ title, artist, duration: String(dur) });
+    const qs = new URLSearchParams({ title, artist });
+    if (dur > 0) qs.set("duration", String(dur));
     if (videoId) qs.set("id", videoId);
     const data = await fetchJson<WordApiResponse>(`${host}/v2/lyrics/get?${qs.toString()}`);
     if (!data) continue;
@@ -128,10 +133,10 @@ async function fetchIsrcTtml(
   dur: number,
 ): Promise<LyricsFetchResult | null> {
   const q = encodeURIComponent(`${title} ${artist}`);
-  const raw = await fetchJson<IsrcSearchEntry[] | { results?: IsrcSearchEntry[] }>(
+  const raw = await fetchJson<IsrcSearchEntry[] | { hits?: IsrcSearchEntry[] }>(
     `https://lrc.red/search.json?q=${q}`,
   );
-  const rows = Array.isArray(raw) ? raw : (raw?.results ?? []);
+  const rows = Array.isArray(raw) ? raw : (raw?.hits ?? []);
   if (rows.length === 0) return null;
 
   const tt = norm(title);
@@ -149,8 +154,8 @@ async function fetchIsrcTtml(
     else if (ca && (ca.includes(ta) || ta.includes(ca))) score += 45;
     if (typeof row.duration === "number" && dur > 0) {
       const diff = Math.abs(row.duration - dur);
+      if (diff > MAX_DURATION_GAP_SECS) continue;
       if (diff <= 3) score += 45;
-      else if (diff > 20) score -= 50;
     }
     if (!best || score > best.score) best = { score, isrc: row.isrc };
   }
@@ -181,7 +186,7 @@ async function fetchSecondaryTtml(
 ): Promise<LyricsFetchResult | null> {
   const url = videoId
     ? `https://unison.betterlyrics.org/lyrics?v=${encodeURIComponent(videoId)}`
-    : `https://unison.betterlyrics.org/lyrics?song=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}&duration=${dur}`;
+    : `https://unison.betterlyrics.org/lyrics?song=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}${dur > 0 ? `&duration=${dur}` : ""}`;
   const json = await fetchJson<UnisonResponse>(url);
   if (!json?.success || !json.data) return null;
   if (json.data.ttml) {
@@ -209,8 +214,12 @@ async function fetchLineFallback(
   let best: { score: number; result: LyricsFetchResult } | null = null;
 
   for (const dto of list) {
+    const gap =
+      durationSec > 0 && typeof dto.duration === "number" && Number.isFinite(dto.duration)
+        ? Math.abs(dto.duration - durationSec)
+        : null;
     let extracted: LyricsFetchResult | null = null;
-    if (dto.syncedLyrics) {
+    if (dto.syncedLyrics && (gap === null || gap <= MAX_DURATION_GAP_SECS)) {
       const lines = parseLrc(dto.syncedLyrics);
       if (lines.length > 0) extracted = { lines, sync: "line", source: "line" };
     } else if (dto.plainLyrics) {
@@ -228,11 +237,10 @@ async function fetchLineFallback(
     if (ca === ta) score += 90;
     else if (ca && (ca.includes(ta) || ta.includes(ca))) score += 50;
     if (extracted.sync === "line") score += 120;
-    if (typeof dto.duration === "number" && Number.isFinite(dto.duration)) {
-      const diff = Math.abs(dto.duration - durationSec);
-      if (diff <= 2.5) score += 60;
-      else if (diff <= 6) score += 30;
-      else if (diff > 20) score -= 90;
+    if (gap !== null) {
+      if (gap <= 2.5) score += 60;
+      else if (gap <= 6) score += 30;
+      else if (gap > 20) score -= 90;
     }
     if (score >= 120 && (!best || score > best.score)) {
       best = { score, result: extracted };
@@ -241,27 +249,59 @@ async function fetchLineFallback(
   return best?.result ?? null;
 }
 
-export async function raceLyricsProviders(
+const SYNC_RANK: Record<LyricsSync, number> = { word: 2, line: 1, plain: 0 };
+
+/**
+ * Asks every provider at once. `onBetter` gets each result that beats the ones before it, so
+ * lyrics show as soon as anyone answers instead of waiting for the slowest provider; the
+ * promise settles on the first word-synced hit, or on the best once all have answered.
+ */
+export function raceLyricsProviders(
   title: string,
   artist: string,
   durationSec: number,
   videoId?: string,
+  onBetter?: (result: LyricsFetchResult) => void,
 ): Promise<LyricsFetchResult | null> {
   const ct = cleanTitle(title);
   const ca = artist.split(/[·,]/)[0].trim();
   const dur = Math.round(durationSec);
   const vid = videoId && videoId.length === 11 ? videoId : undefined;
 
-  const results = await Promise.all([
+  // Most accurate timings first: breaks ties between results of the same sync
+  const providers = [
     fetchWordSynced(ct, ca, dur, vid),
     fetchIsrcTtml(ct, ca, dur),
     fetchPrimaryTtml(ct, ca, dur),
     fetchSecondaryTtml(ct, ca, dur, vid),
     fetchLineFallback(ct, ca, durationSec),
-  ]);
+  ];
 
-  const pool = results.filter((r): r is LyricsFetchResult => Boolean(r && r.lines.length > 0));
-  return (
-    pool.find((r) => r.sync === "word") ?? pool.find((r) => r.sync === "line") ?? pool[0] ?? null
-  );
+  return new Promise((resolve) => {
+    let best: { score: number; result: LyricsFetchResult } | null = null;
+    let pending = providers.length;
+    let settled = false;
+
+    const settle = () => {
+      settled = true;
+      resolve(best?.result ?? null);
+    };
+
+    providers.forEach((provider, order) => {
+      provider
+        .catch(() => null)
+        .then((result) => {
+          pending -= 1;
+          if (settled) return;
+          if (result && result.lines.length > 0 && fitsDuration(result.lines, durationSec)) {
+            const score = SYNC_RANK[result.sync] * providers.length + (providers.length - order);
+            if (!best || score > best.score) {
+              best = { score, result };
+              onBetter?.(result);
+            }
+          }
+          if (pending === 0 || best?.result.sync === "word") settle();
+        });
+    });
+  });
 }

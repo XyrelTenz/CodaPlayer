@@ -2,7 +2,8 @@ import type { LyricLine, LyricWord } from "../../types/music";
 import type { LyricsFetchResult } from "./types";
 import { decodeXmlEntities, parseTimestamp } from "./utils";
 
-const LRC_LINE_RE = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)/;
+const LRC_STAMP_RE = /^\s*\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/;
+const LRC_OFFSET_RE = /^\s*\[offset:\s*([+-]?\d+)\s*\]/i;
 
 function stripInlineTags(raw: string): string {
   return raw
@@ -13,16 +14,28 @@ function stripInlineTags(raw: string): string {
 
 export function parseLrc(raw: string): LyricLine[] {
   const lines: LyricLine[] = [];
+  let offsetSecs = 0;
   for (const row of raw.split(/\r?\n/)) {
-    const match = LRC_LINE_RE.exec(row.trim());
-    if (!match) continue;
-    const min = Number.parseInt(match[1], 10);
-    const sec = Number.parseInt(match[2], 10);
-    const frac = Number.parseInt((match[3] ?? "0").padEnd(3, "0"), 10) / 1000;
-    const text = stripInlineTags(match[4]);
+    const offset = LRC_OFFSET_RE.exec(row);
+    if (offset) {
+      // A positive LRC offset (milliseconds) shows the lyrics sooner
+      offsetSecs = Number.parseInt(offset[1], 10) / 1000;
+      continue;
+    }
+
+    // A repeated line lists every time it is sung: [00:12.00][01:15.30]Chorus
+    const times: number[] = [];
+    let rest = row;
+    for (let m = LRC_STAMP_RE.exec(rest); m; m = LRC_STAMP_RE.exec(rest)) {
+      const frac = Number.parseInt((m[3] ?? "0").padEnd(3, "0"), 10) / 1000;
+      times.push(Number.parseInt(m[1], 10) * 60 + Number.parseInt(m[2], 10) + frac);
+      rest = rest.slice(m[0].length);
+    }
+    const text = stripInlineTags(rest);
     if (!text) continue;
-    lines.push({ time: min * 60 + sec + frac, text });
+    for (const time of times) lines.push({ time, text });
   }
+  for (const line of lines) line.time = Math.max(0, line.time - offsetSecs);
   return lines.sort((a, b) => a.time - b.time);
 }
 
