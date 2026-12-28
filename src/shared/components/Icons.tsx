@@ -352,7 +352,6 @@ export function Icon(props: {
   );
 }
 
-/** Miniature live EQ curve matching Audio Lab Equalizer row */
 export function EqMiniCurve(props: { bands: number[]; width?: number; height?: number }) {
   return (
     <Canvas
@@ -396,7 +395,6 @@ export function EqMiniCurve(props: { bands: number[]; width?: number; height?: n
   );
 }
 
-/** Miniature dual-waveform Transition preview */
 export function TransitionMiniWave(props: { mode: string; width?: number; height?: number }) {
   return (
     <Canvas

@@ -165,7 +165,6 @@ export function NowPlayingSheet() {
             opacity: Animated.add(sheetOpacity, backdropWarmth),
           }}
         >
-          {/* Seamless full-bleed blurred artwork atmosphere (downscaled for jank-free GPU blur) */}
           <If when={settings().ambientBackdrop}>
             <View
               style={{
@@ -202,7 +201,6 @@ export function NowPlayingSheet() {
             }}
           />
 
-          {/* Crisp artwork on the left, melting into the blurred right side */}
           <If when={!isStacked()}>
             <View
               style={{
@@ -291,7 +289,6 @@ export function NowPlayingSheet() {
             transform: [{ translateY: contentY }],
           }}
         >
-          {/* Inner controls, metadata & lyrics/queue */}
           <View
             style={{
               position: "absolute",
@@ -338,9 +335,7 @@ export function NowPlayingSheet() {
                   isFullscreen.set(next);
                   try {
                     win.setMode(next ? "fullScreen" : "normal");
-                  } catch {
-                    // ignore off-desktop
-                  }
+                  } catch {}
                 }}
               />
             </View>
@@ -422,7 +417,6 @@ export function NowPlayingSheet() {
                   </View>
                 </View>
 
-                {/* Lyrics or queue, clear of the toolbar on the right */}
                 <View
                   style={{
                     flex: 1,
@@ -442,7 +436,6 @@ export function NowPlayingSheet() {
               </View>
             </If>
 
-            {/* Volume popover */}
             <If when={volumePresence.mounted()}>
               <View
                 onPress={() => {}}

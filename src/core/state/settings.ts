@@ -83,7 +83,5 @@ export async function hydrateSettings() {
       ...saved,
       showTimestamps: nextShowTimestamps,
     });
-  } catch {
-    // ignore
-  }
+  } catch {}
 }

@@ -79,7 +79,6 @@ function Hint(props: { children: string }) {
   );
 }
 
-/** A round button of the dock; what it shows is up to its children. */
 function DockButton(props: {
   testID: string;
   label: string;
@@ -196,7 +195,6 @@ function PopoverRow(props: { icon: IconName; label: string; onPress: () => void 
   );
 }
 
-/** A slim pane of dark glass floating beside the page, with one white marker for where you are. */
 export function SidebarDrawer() {
   const isCompactHeight = () => (windowSize().height || 760) < COMPACT_MAX_HEIGHT;
   const isNarrowWidth = () => (windowSize().width || 1280) < 620;
@@ -302,7 +300,6 @@ export function SidebarDrawer() {
         pointerEvents: "none",
       }}
     >
-      {/* Tap-outside scrim on narrow viewports */}
       <If when={dock.mounted() && isNarrowWidth()}>
         <View
           role="button"
@@ -334,7 +331,6 @@ export function SidebarDrawer() {
             overflow: "hidden",
             // Over the page, not beside it, in a narrow window: more has to be held back
             backgroundColor: isNarrowWidth() ? "rgba(16, 16, 18, 0.94)" : "rgba(16, 16, 18, 0.78)",
-            // Light falls on the top of the glass; the song colors the bottom
             backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 22%, rgba(255,255,255,0) 60%, ${activeMatugen().primaryDeep}3d 100%)`,
             backdropFilter: "blur(18px)",
             borderWidth: 1,
@@ -495,7 +491,6 @@ export function SidebarDrawer() {
         </View>
       </If>
 
-      {/* Profile popover */}
       <If when={popover.mounted()}>
         <View
           testID="profile-popover"

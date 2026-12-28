@@ -11,7 +11,6 @@ import { GLASS, glassPane } from "../glass";
 import { AlbumArt } from "./AlbumArt";
 import { Icon, type IconName } from "./Icons";
 
-/** A page beside the sidebar, lit from above in the color of the song. */
 export function Page(props: { testID: string; children: JSX.Element }) {
   const winW = () => windowSize().width || 1280;
   const isNarrow = () => winW() < 620;
@@ -72,7 +71,6 @@ export function PageTitle(props: { title: string; subtitle?: string }) {
   );
 }
 
-/** A heading over a part of a page, with what can be done there at its end. */
 export function SectionTitle(props: { title: string; action?: JSX.Element }) {
   return (
     <View
@@ -138,7 +136,6 @@ export function PillButton(props: {
   );
 }
 
-/** A small round button at the end of a row or in the corner of a panel. */
 export function RoundButton(props: {
   icon: IconName;
   label: string;
@@ -175,7 +172,6 @@ export function RoundButton(props: {
   );
 }
 
-/** What a place says while there is nothing in it, and how to change that. */
 export function EmptyState(props: {
   icon: IconName;
   title: string;
@@ -225,7 +221,6 @@ export function EmptyState(props: {
   );
 }
 
-/** A song in a list. The one playing is lit. */
 export function TrackRow(props: {
   track: Track;
   subtitle: string;
@@ -293,7 +288,6 @@ export function TrackRow(props: {
   );
 }
 
-/** A length or a size at the end of a song's row. */
 export function RowMeta(props: { children: string }) {
   return (
     <Text

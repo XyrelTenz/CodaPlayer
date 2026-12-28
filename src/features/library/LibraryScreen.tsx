@@ -44,7 +44,6 @@ const TABS: { id: LibraryTab; label: string }[] = [
   { id: "devices", label: "From devices" },
 ];
 
-/** Every tab but the first is also a card of the overview. */
 function OverviewCard(props: {
   icon: IconName;
   title: string;
@@ -220,7 +219,6 @@ export function LibraryScreen() {
             style={[
               glassPane(28),
               {
-                // The song's color, from the corner the covers are in
                 backgroundImage: `radial-gradient(ellipse at 92% 20%, ${activeMatugen().primaryDeep}80 0%, ${activeMatugen().primaryDeep}24 42%, ${activeMatugen().primaryDeep}00 78%), ${GLASS.sheen}`,
                 paddingHorizontal: 28,
                 paddingVertical: 26,

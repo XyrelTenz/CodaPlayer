@@ -31,7 +31,6 @@ export function generateWaveform(seed: string, barCount = 56): number[] {
     hash ^= hash << 5;
     const raw = ((hash >>> 0) % 1000) / 1000;
     const pos = i / Math.max(1, barCount - 1);
-    // Natural song envelope: softer intro/outro, energetic chorus valleys
     const envelope =
       0.34 +
       0.56 * Math.sin(pos * Math.PI) +

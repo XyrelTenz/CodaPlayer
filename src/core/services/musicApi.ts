@@ -293,7 +293,6 @@ export async function resolveTrackStream(track: Track): Promise<{
     };
   }
 
-  // Already resolved iTunes preview URL
   if (track.source === "itunes" && track.audioUrl) {
     return {
       audioUrl: track.audioUrl,

@@ -105,7 +105,6 @@ export function FloatingPlayerPill() {
             opacity: pillContentOpacity,
           }}
         >
-            {/* Open Now Playing target */}
             <View
               testID="mini-player-open"
               role="button"
@@ -184,7 +183,6 @@ export function FloatingPlayerPill() {
               />
             </View>
 
-            {/* Secondary controls, where there is room */}
             <If when={!isCompactTop() && !isBottomDocked()}>
               <View
                 style={{
@@ -234,7 +232,6 @@ export function FloatingPlayerPill() {
               </View>
             </If>
 
-            {/* Bottom progress hairline */}
             <View
               style={{
                 position: "absolute",

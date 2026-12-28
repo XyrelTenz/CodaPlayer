@@ -193,7 +193,6 @@ export function HomeScreen() {
           <AlbumArt track={heroTrack()} flexFill borderRadius={0} heroMode showWordmark={false} />
         </View>
 
-        {/* Bottom fade into pure OLED black */}
         <View
           style={{
             position: "absolute",
@@ -207,7 +206,6 @@ export function HomeScreen() {
           }}
         />
 
-        {/* Top vignette for chrome legibility */}
         <View
           style={{
             position: "absolute",
@@ -220,7 +218,6 @@ export function HomeScreen() {
           }}
         />
 
-        {/* Hero text + Play pill + 7 dots */}
         <View
           style={{
             position: "absolute",
@@ -318,7 +315,6 @@ export function HomeScreen() {
         </View>
       </View>
 
-      {/* Shelves */}
       <View
         style={{
           paddingLeft: leftPad(),

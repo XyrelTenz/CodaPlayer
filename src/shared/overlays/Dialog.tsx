@@ -3,7 +3,6 @@ import type { PresenceController } from "../../core/motion";
 import { RoundButton } from "../components/Page";
 import { GLASS } from "../glass";
 
-/** A glass dialog over the page; pressing beside it closes it. */
 export function Dialog(props: {
   presence: PresenceController;
   title: string;

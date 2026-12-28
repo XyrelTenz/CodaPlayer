@@ -70,9 +70,7 @@ export function AppShell() {
     const win = currentWindow();
     stopUnsubs.push(win.on("closePress", () => stopBackendPlayback()));
     stopUnsubs.push(win.on("close", () => stopBackendPlayback()));
-  } catch {
-    // non-desktop host
-  }
+  } catch {}
 
   cleanup(() => {
     for (const unsub of stopUnsubs) unsub();
@@ -88,7 +86,6 @@ export function AppShell() {
         overflow: "hidden",
       }}
     >
-      {/* Frameless window drag strip */}
       <View
         desktop={{ windowDrag: true }}
         style={{
@@ -102,7 +99,6 @@ export function AppShell() {
         }}
       />
 
-      {/* Main Routed Content Stage */}
       <View
         style={{
           flex: 1,
@@ -144,22 +140,16 @@ export function AppShell() {
         </If>
       </View>
 
-      {/* Collapsible Frosted Vertical Sidebar Rail */}
       <SidebarDrawer />
 
-      {/* Floating Top-Center Player Pill (Morph Source) */}
       <FloatingPlayerPill />
 
-      {/* Fullscreen Stadium-Pill Morph Stage */}
       <NowPlayingSheet />
 
-      {/* Floating Window Controls Pill */}
       <WindowControls />
 
-      {/* Two-Pane Settings Modal */}
       <SettingsSheet />
 
-      {/* Shared Animated Overlays */}
       <CreatePlaylistModal />
       <AddToPlaylistModal />
       <SongDetailsModal />

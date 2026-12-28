@@ -114,7 +114,6 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
         ],
       }}
     >
-      {/* Top 2-col quick cards (Download / Play next) */}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <View
           role="button"
@@ -163,7 +162,6 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
         </View>
       </View>
 
-      {/* Group 1 */}
       <View
         style={{
           borderRadius: 12,
@@ -192,7 +190,6 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
         <MenuRow icon="artist" label="View artist" onPress={() => goSearch(track().artist)} />
       </View>
 
-      {/* Group 2 */}
       <View
         style={{
           borderRadius: 12,
@@ -219,7 +216,6 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
         />
       </View>
 
-      {/* Group 3 */}
       <View
         style={{
           borderRadius: 12,

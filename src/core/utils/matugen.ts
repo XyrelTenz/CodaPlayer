@@ -1,16 +1,9 @@
-/** Lightweight Matugen-style tonal palette generator from track accent hex colors. */
 export interface MatugenPalette {
-  /** Primary luminous tone used for active lyrics, teardrop, and Material flower. */
   primary: string;
-  /** Brighter highlight stop for glossy droplet sheen & flower center. */
   primaryLight: string;
-  /** Deeper saturated stop for flower & droplet rim depth. */
   primaryDeep: string;
-  /** Subtle deep backdrop tint harmonized with the primary hue. */
   surfaceTint: string;
-  /** Soft translucent bloom behind active lyric text. */
   lyricGlow: string;
-  /** Soft outer halo radiating from the rotating flower on OLED black. */
   halo: string;
   /** High-contrast dark ink over `primary`. */
   onPrimary: string;

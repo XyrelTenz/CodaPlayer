@@ -133,9 +133,7 @@ export async function backendPlayerStop(): Promise<BackendPlayerState | null> {
 export async function backendPlayerShutdown(): Promise<void> {
   try {
     await AudioEngine.shutdown();
-  } catch {
-    // ignore
-  }
+  } catch {}
 }
 
 export async function backendPlayerSeek(seconds: number): Promise<BackendPlayerState | null> {

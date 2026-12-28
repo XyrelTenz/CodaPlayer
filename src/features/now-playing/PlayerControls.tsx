@@ -173,7 +173,6 @@ function Transport() {
   );
 }
 
-/** Title, progress and transport. */
 export function PlayerControls(props: { stacked: boolean }) {
   return (
     <View style={{ gap: props.stacked ? 8 : 14 }}>

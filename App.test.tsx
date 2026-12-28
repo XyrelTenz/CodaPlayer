@@ -86,7 +86,6 @@ test("morphs top-center pill into Now Playing, Lyrics, Queue, and More menu", as
   await app.waitFor("id:now-playing-view", { state: "gone" });
   expect(app.shows("id:now-playing-view")).toBe(false);
 
-  // Synced lyrics appear on Waste Of Time
   await app.press("id:card-recent-waste-of-time");
   await app.press("id:mini-lyrics");
   await app.waitFor("id:now-playing-view");

@@ -57,7 +57,6 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
         position: "relative",
         overflow: "hidden",
         backgroundColor: "#131315",
-        // Dark glass with the mood's light coming in at one corner
         backgroundImage: `radial-gradient(ellipse at 100% 0%, ${props.card.gradientFrom}e6 0%, ${props.card.gradientTo}8c 38%, ${props.card.gradientTo}2e 70%, ${props.card.gradientTo}14 100%)`,
         borderWidth: active() ? 2 : 1,
         borderColor: active() ? "#ffffff" : GLASS.hairline,
@@ -84,7 +83,6 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
   );
 }
 
-/** Which of the online results show. */
 const RESULT_MODES = [
   { id: "all", label: "All" },
   { id: "full", label: "Full Audio" },
@@ -322,7 +320,6 @@ export function SearchScreen() {
 
           <If when={hasFilter() && !isYoutubeLink()}>
             <View style={{ gap: 10 }}>
-              {/* Online source filter pills */}
               <If when={onlineResults().length > 0 || searchLoading()}>
                 <View style={[glassPane(20), { overflow: "hidden", alignSelf: "flex-start" }]}>
                   <Glide
@@ -356,7 +353,6 @@ export function SearchScreen() {
                 </View>
               </If>
 
-              {/* Local library matches */}
               <If when={filteredTracks().length > 0}>
                 <View style={{ gap: 4 }}>
                   <Each of={filteredTracks()} key={(t) => `local-${t.id}`}>
@@ -375,7 +371,6 @@ export function SearchScreen() {
                 </View>
               </If>
 
-              {/* Live online streaming results */}
               <If when={searchLoading()}>
                 <Text
                   style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, paddingHorizontal: 4 }}
@@ -437,7 +432,6 @@ export function SearchScreen() {
           </If>
         </View>
 
-        {/* Right column: Moods & moments + Genres vibrant gradient cards */}
         <View style={{ flex: 1, minWidth: 0, width: "100%", gap: 22 }}>
           <View style={{ gap: 12 }}>
             <SectionTitle title="Moods & moments" />

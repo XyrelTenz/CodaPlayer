@@ -24,7 +24,7 @@ export const trendingTracks = signal<Track[]>([]);
 export const trendingLoading = signal(false);
 
 export const totalPlays = signal(64);
-export const totalListenedSeconds = signal(3 * 3600 + 33 * 60); // "3h 33m"
+export const totalListenedSeconds = signal(3 * 3600 + 33 * 60);
 
 let searchRunId = 0;
 let searchDebounceTimer: number | undefined;
@@ -75,9 +75,7 @@ export async function loadTrendingFeed(force = false) {
     if (items.length > 0) {
       trendingTracks.set(items);
     }
-  } catch {
-    // offline or sandboxed
-  } finally {
+  } catch {} finally {
     trendingLoading.set(false);
   }
 }
@@ -347,7 +345,5 @@ export async function hydrateLibrary() {
         recentPlayedIds.set(saved.recentPlayedIds);
       }
     });
-  } catch {
-    // ignore
-  }
+  } catch {}
 }

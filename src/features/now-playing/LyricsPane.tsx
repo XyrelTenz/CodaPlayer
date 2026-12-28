@@ -198,7 +198,6 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
             gap: lineGap(),
           }}
         >
-          {/* Only show a quiet note when lyrics are completely unsynced */}
           <If when={!isSynced() && Boolean(track().lyricsSource)}>
             <Text
               style={{

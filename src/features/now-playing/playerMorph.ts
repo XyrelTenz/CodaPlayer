@@ -79,7 +79,6 @@ export const scrimOpacity = createAnimatedValue(0);
 export const flowerOpacity = createAnimatedValue(0);
 export const flowerY = createAnimatedValue(0);
 export const flowerScale = createAnimatedValue(1);
-/** Degrees. */
 export const flowerTurn = createAnimatedValue(0);
 /** 0: a circle, 1: six petals. */
 export const flowerPetals = createAnimatedValue(0);

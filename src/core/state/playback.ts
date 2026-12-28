@@ -258,9 +258,7 @@ function disposePlayer() {
     try {
       activeAudioPlayer.pause();
       activeAudioPlayer.dispose();
-    } catch {
-      // ignore
-    }
+    } catch {}
     activeAudioPlayer = null;
   }
 }
@@ -503,9 +501,7 @@ export function togglePlayPause() {
     if (activeAudioPlayer) {
       try {
         activeAudioPlayer.pause();
-      } catch {
-        // ignore
-      }
+      } catch {}
     }
     return;
   }
@@ -539,9 +535,7 @@ export function seekTo(seconds: number) {
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.seek(clamped);
-    } catch {
-      // ignore
-    }
+    } catch {}
   }
 }
 
@@ -555,9 +549,7 @@ export function setVolume(next: number) {
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.volume = muted() ? 0 : clamped;
-    } catch {
-      // ignore
-    }
+    } catch {}
   }
 }
 
@@ -569,9 +561,7 @@ export function toggleMute() {
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.volume = muted() ? 0 : volume();
-    } catch {
-      // ignore
-    }
+    } catch {}
   }
 }
 
@@ -710,9 +700,7 @@ export function cleanupPlaybackTimers() {
     try {
       activeAudioPlayer.pause();
       activeAudioPlayer.dispose();
-    } catch {
-      // ignore
-    }
+    } catch {}
     activeAudioPlayer = null;
   }
   if (sleepHandle !== undefined) {
