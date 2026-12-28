@@ -14,6 +14,16 @@ export interface MatugenPalette {
   halo: string;
   /** High-contrast dark ink over `primary`. */
   onPrimary: string;
+  /** Material surfaces tinted by the track, from the page up. */
+  surfaceContainer: string;
+  surfaceContainerHigh: string;
+  surfaceContainerHighest: string;
+  /** Fill of selected and secondary controls, and its ink. */
+  secondaryContainer: string;
+  onSecondaryContainer: string;
+  /** Text and icons on surfaces: main, and quieter. */
+  onSurface: string;
+  onSurfaceVariant: string;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -92,6 +102,10 @@ export function deriveMatugenPalette(accents: [string, string, string]): Matugen
   const dRgb = hslToRgb(hue, clamp(sat + 0.06, 0, 0.86), 0.56);
   const tRgb = hslToRgb(hue, clamp(sat * 0.45, 0.14, 0.36), 0.15);
 
+  // Material's neutrals: a trace of the hue, by lightness
+  const neutral = (lightness: number, chroma = 0.3) =>
+    toHex(...hslToRgb(hue, clamp(sat * chroma, 0.06, 0.34), lightness));
+
   return {
     primary: toHex(...pRgb),
     primaryLight: toHex(...lRgb),
@@ -100,5 +114,12 @@ export function deriveMatugenPalette(accents: [string, string, string]): Matugen
     lyricGlow: `rgba(${pRgb[0]}, ${pRgb[1]}, ${pRgb[2]}, 0.52)`,
     halo: `rgba(${pRgb[0]}, ${pRgb[1]}, ${pRgb[2]}, 0.24)`,
     onPrimary: "#111114",
+    surfaceContainer: neutral(0.1),
+    surfaceContainerHigh: neutral(0.14),
+    surfaceContainerHighest: neutral(0.19),
+    secondaryContainer: neutral(0.27, 0.45),
+    onSecondaryContainer: neutral(0.9, 0.45),
+    onSurface: "#f4f2f7",
+    onSurfaceVariant: neutral(0.78, 0.25),
   };
 }

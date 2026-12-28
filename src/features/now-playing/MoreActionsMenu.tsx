@@ -1,5 +1,6 @@
-import { Text, View } from "nsh";
+import { Text, View, windowSize } from "nsh";
 import {
+  activeMatugen,
   activeSearchFilter,
   activeView,
   addToPlaylistTrackId,
@@ -37,8 +38,9 @@ function MenuRow(props: {
       role="button"
       onPress={props.onPress}
       style={{
-        height: 33,
-        borderRadius: 8,
+        // Short windows get tighter rows, to keep the menu clear of the window controls
+        height: windowSize().height < 620 ? 30 : 36,
+        borderRadius: 12,
         paddingHorizontal: 10,
         flexDirection: "row",
         alignItems: "center",
@@ -50,8 +52,8 @@ function MenuRow(props: {
       activeStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-        <Icon name={props.icon} size={14} color="rgba(255,255,255,0.82)" />
-        <Text style={{ color: "#f4f4f5", fontSize: 12, fontWeight: "500", numberOfLines: 1 }}>
+        <Icon name={props.icon} size={16} color={activeMatugen().onSurfaceVariant} />
+        <Text style={{ color: activeMatugen().onSurface, fontSize: 13, fontWeight: "500", numberOfLines: 1 }}>
           {props.label}
         </Text>
       </View>
@@ -85,15 +87,12 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
       onPress={() => {}}
       style={{
         position: "absolute",
-        right: props.stacked ? 16 : 60,
-        bottom: props.stacked ? 64 : 68,
-        width: 248,
-        borderRadius: 18,
-        backgroundColor: "rgba(30, 30, 32, 0.94)",
-        backdropFilter: "blur(24px)",
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.10)",
-        boxShadow: "0 20px 52px rgba(0,0,0,0.68)",
+        right: props.stacked ? 16 : 84,
+        bottom: props.stacked ? 76 : 20,
+        width: 264,
+        borderRadius: 24,
+        backgroundColor: activeMatugen().surfaceContainerHigh,
+        boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
         padding: 10,
         gap: 8,
         zIndex: 75,

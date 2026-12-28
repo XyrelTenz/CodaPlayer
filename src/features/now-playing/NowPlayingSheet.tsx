@@ -1,55 +1,27 @@
-import {
-  Animated,
-  Scroll,
-  Text,
-  View,
-  computed,
-  createAnimatedValue,
-  effect,
-  signal,
-  windowSize,
-} from "nsh";
+import { Animated, View, computed, createAnimatedValue, effect, signal, windowSize } from "nsh";
 import { Slider } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
-import {
-  SPRING_SNAPPY,
-  createKeyedEntrance,
-  createPresence,
-} from "../../core/motion";
+import { SPRING_SNAPPY, createKeyedEntrance, createPresence } from "../../core/motion";
 import {
   activeMatugen,
-  audioStatus,
-  currentTime,
   currentTrack,
-  cycleRepeatMode,
   duration,
-  isLiked,
-  isPlaying,
   moreMenuOpen,
   muted,
   nowPlayingOpen,
   nowPlayingPanel,
-  playTrack,
-  playingNextTracks,
-  repeatMode,
-  seekTo,
   setVolume,
   settings,
-  shuffle,
-  skipNext,
-  skipPrev,
-  toggleLike,
   toggleMute,
-  togglePlayPause,
-  toggleShuffle,
   volume,
   volumePopoverOpen,
 } from "../../core/state";
-import { formatTime } from "../../core/utils/format";
 import { AlbumArt } from "../../shared/components/AlbumArt";
-import { Icon } from "../../shared/components/Icons";
+import { IconButton } from "./IconButton";
 import { LyricsPane } from "./LyricsPane";
 import { MoreActionsMenu } from "./MoreActionsMenu";
+import { PlayerControls, PlayerToolbar } from "./PlayerControls";
+import { QueuePane } from "./QueuePane";
 import { FlowerGraphic } from "./FlowerGraphic";
 import {
   FLOWER_SIZE,
@@ -66,152 +38,6 @@ import {
   usePlayerMorph,
 } from "./playerMorph";
 
-function QueuePane(props: { stacked: boolean }) {
-  const cur = () => currentTrack();
-
-  return (
-    <View
-      testID="queue-pane"
-      style={{
-        flex: 1,
-        paddingTop: props.stacked ? 6 : 112,
-        paddingRight: props.stacked ? 0 : 12,
-        gap: 14,
-      }}
-    >
-      <View style={{ gap: 8 }}>
-        <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>Now playing</Text>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-            padding: 8,
-            borderRadius: 12,
-            backgroundColor: "rgba(255,255,255,0.10)",
-            borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.06)",
-          }}
-        >
-          <View style={{ position: "relative", width: 38, height: 38 }}>
-            <AlbumArt track={cur()} width={38} height={38} borderRadius={8} showWordmark={false} />
-            <View
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                borderRadius: 8,
-                backgroundColor: "rgba(0,0,0,0.42)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="volume" size={14} color="#ffffff" />
-            </View>
-          </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={{ color: "#ffffff", fontSize: 12.5, fontWeight: "600", numberOfLines: 1 }}>
-              {cur().title}
-            </Text>
-            <Text style={{ color: "rgba(255,255,255,0.62)", fontSize: 11, numberOfLines: 1 }}>
-              {cur().artist}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Playing next header with Shuffle/Repeat circles */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ color: "#ffffff", fontSize: 14.5, fontWeight: "700" }}>Playing next</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <View
-            role="button"
-            accessibilityLabel="Shuffle queue"
-            onPress={() => toggleShuffle()}
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              backgroundColor: shuffle() ? "#ffffff" : "rgba(255,255,255,0.12)",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ opacity: 0.9 }}
-            activeStyle={{ scale: 0.92 }}
-          >
-            <Icon name="shuffle" size={13} color={shuffle() ? "#000000" : "#ffffff"} />
-          </View>
-          <View
-            role="button"
-            accessibilityLabel="Repeat queue"
-            onPress={() => cycleRepeatMode()}
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              backgroundColor: repeatMode() !== "off" ? "#ffffff" : "rgba(255,255,255,0.12)",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-            hoverStyle={{ opacity: 0.9 }}
-            activeStyle={{ scale: 0.92 }}
-          >
-            <Icon
-              name={repeatMode() === "one" ? "repeat-one" : "repeat"}
-              size={13}
-              color={repeatMode() !== "off" ? "#000000" : "#ffffff"}
-            />
-          </View>
-        </View>
-      </View>
-
-      <Scroll style={{ flex: 1 }} contentStyle={{ gap: 2, paddingBottom: 24 }}>
-        <Each of={playingNextTracks()} key={(t) => t.id}>
-          {(track) => (
-            <View
-              testID={`queue-item-${track().id}`}
-              role="button"
-              onPress={() => playTrack(track().id)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 11,
-                paddingVertical: 5,
-                paddingHorizontal: 6,
-                borderRadius: 10,
-                cursor: "pointer",
-              }}
-              hoverStyle={{ backgroundColor: "rgba(255,255,255,0.08)" }}
-            >
-              <AlbumArt
-                track={track()}
-                width={34}
-                height={34}
-                borderRadius={6}
-                showWordmark={false}
-              />
-              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-                <Text
-                  style={{ color: "#f4f4f5", fontSize: 12.5, fontWeight: "600", numberOfLines: 1 }}
-                >
-                  {track().title}
-                </Text>
-                <Text style={{ color: "rgba(255,255,255,0.55)", fontSize: 11, numberOfLines: 1 }}>
-                  {track().artist}
-                </Text>
-              </View>
-            </View>
-          )}
-        </Each>
-      </Scroll>
-    </View>
-  );
-}
-
 export function NowPlayingSheet() {
   const win = currentWindow();
   const isFullscreen = signal(false);
@@ -220,6 +46,7 @@ export function NowPlayingSheet() {
   const winW = () => windowSize().width || 1280;
   const winH = () => windowSize().height || 760;
   const isStacked = () => winW() < 820;
+  const stackedArtHeight = () => Math.round(Math.min(220, winH() * 0.24));
 
   usePlayerMorph();
 
@@ -276,17 +103,6 @@ export function NowPlayingSheet() {
       blur,
     };
   });
-
-  const statusBadge = () => {
-    const s = audioStatus();
-    if (s === "resolving") return "CONNECTING…";
-    if (s === "buffering") return "BUFFERING…";
-    if (s === "preview-clock") return "PREVIEW";
-    const t = track();
-    if (t.isLocal) return "LOCAL";
-    if (t.isPreview) return "30S PREVIEW";
-    return null;
-  };
 
   return (
     <>
@@ -386,7 +202,7 @@ export function NowPlayingSheet() {
             }}
           />
 
-          {/* Soft-feathered crisp left artwork + matched bridge gradient into blurred right side */}
+          {/* Crisp artwork on the left, melting into the blurred right side */}
           <If when={!isStacked()}>
             <View
               style={{
@@ -407,29 +223,7 @@ export function NowPlayingSheet() {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  backgroundImage: `linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 32%, ${shellTint()}c2 68%, ${shellTint()}ff 100%)`,
-                }}
-              />
-              <View
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: "42%",
-                  backgroundImage:
-                    "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(8,8,14,0.52) 56%, rgba(6,6,12,0.82) 100%)",
-                }}
-              />
-              <View
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: "16%",
-                  backgroundImage:
-                    "linear-gradient(to bottom, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0) 100%)",
+                  backgroundImage: `linear-gradient(to right, ${shellTint()}00 0%, ${shellTint()}00 32%, ${shellTint()}c2 68%, ${shellTint()}ff 100%)`,
                 }}
               />
             </View>
@@ -444,15 +238,27 @@ export function NowPlayingSheet() {
                 pointerEvents: "none",
               }}
             />
+            {/* Across both halves, or the middle shows a seam; eased, or they show an edge */}
             <View
               style={{
                 position: "absolute",
-                left: "49.9%",
+                left: 0,
                 right: 0,
                 bottom: 0,
-                height: "28%",
+                height: Math.max(340, Math.round(winH() * 0.46)),
+                backgroundImage: `linear-gradient(to top, ${shellTint()}f5 0%, ${shellTint()}eb 34%, ${shellTint()}c2 56%, ${shellTint()}66 78%, ${shellTint()}1f 92%, ${shellTint()}00 100%)`,
+                pointerEvents: "none",
+              }}
+            />
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: "14%",
                 backgroundImage:
-                  "linear-gradient(to top, rgba(6,6,12,0.44) 0%, rgba(6,6,12,0) 100%)",
+                  "linear-gradient(to bottom, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.12) 55%, rgba(0,0,0,0) 100%)",
                 pointerEvents: "none",
               }}
             />
@@ -506,33 +312,27 @@ export function NowPlayingSheet() {
                 gap: 8,
               }}
             >
-              <View
+              <IconButton
                 testID="np-close"
-                role="button"
-                accessibilityLabel="Close Now Playing"
+                icon="close"
+                label="Close Now Playing"
+                tone="tonal"
+                height={40}
+                iconSize={16}
                 onPress={() => {
                   moreMenuOpen.set(false);
                   volumePopoverOpen.set(false);
                   nowPlayingOpen.set(false);
                 }}
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
-                  backgroundColor: "rgba(255,255,255,0.22)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ backgroundColor: "rgba(255,255,255,0.34)" }}
-                activeStyle={{ scale: 0.92 }}
-              >
-                <Icon name="close" size={13} color="#ffffff" />
-              </View>
-              <View
+              />
+              <IconButton
                 testID="np-fullscreen"
-                role="button"
-                accessibilityLabel="Toggle fullscreen"
+                icon={isFullscreen() ? "shrink" : "expand"}
+                label="Toggle fullscreen"
+                tone="tonal"
+                selected={isFullscreen()}
+                height={40}
+                iconSize={16}
                 onPress={() => {
                   const next = !isFullscreen();
                   isFullscreen.set(next);
@@ -542,32 +342,30 @@ export function NowPlayingSheet() {
                     // ignore off-desktop
                   }
                 }}
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
-                  backgroundColor: "#ffffff",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-                hoverStyle={{ opacity: 0.92 }}
-                activeStyle={{ scale: 0.92 }}
-              >
-                <Icon name={isFullscreen() ? "shrink" : "expand"} size={13} color="#111113" />
-              </View>
+              />
             </View>
 
-            {/* Main Split (Desktop >=820) vs Stacked (<820) */}
+            {/* Side by side from 820 wide, stacked below */}
             <If
               when={!isStacked()}
               else={
-                <View style={{ flex: 1, paddingBottom: 62 }}>
-                  {/* Top-feathered artwork for compact/tablet (no offscreen maskImage) */}
+                <View style={{ flex: 1, paddingBottom: 78 }}>
+                  {/* Carries the color the artwork fades to on into the backdrop */}
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: stackedArtHeight(),
+                      left: 0,
+                      right: 0,
+                      height: 260,
+                      backgroundImage: `linear-gradient(to bottom, ${shellTint()}ff 0%, ${shellTint()}d9 40%, ${shellTint()}00 100%)`,
+                      pointerEvents: "none",
+                    }}
+                  />
                   <View
                     style={{
                       position: "relative",
-                      height: 220,
+                      height: stackedArtHeight(),
                       width: "100%",
                       overflow: "hidden",
                     }}
@@ -579,634 +377,67 @@ export function NowPlayingSheet() {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: "52%",
-                        backgroundImage: `linear-gradient(to bottom, rgba(24,28,38,0) 0%, ${shellTint()}d9 68%, ${shellTint()} 100%)`,
+                        height: "60%",
+                        backgroundImage: `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}d9 68%, ${shellTint()} 100%)`,
                       }}
                     />
                   </View>
-
-                  <View style={{ paddingHorizontal: 20, gap: 10 }}>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "baseline",
-                        gap: 8,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <Text
-                        testID="np-title"
-                        style={{
-                          color: "#ffffff",
-                          fontSize: 22,
-                          fontWeight: "700",
-                          letterSpacing: -0.5,
-                        }}
-                      >
-                        {track().title}
-                      </Text>
-                      <Text style={{ color: "rgba(255,255,255,0.72)", fontSize: 12.5 }}>
-                        {track().album} - {track().artist}
-                      </Text>
-                    </View>
-                    <If when={Boolean(statusBadge())}>
-                      <View
-                        style={{
-                          alignSelf: "flex-start",
-                          paddingHorizontal: 8,
-                          paddingVertical: 2,
-                          borderRadius: 999,
-                          backgroundColor: "rgba(255,255,255,0.12)",
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: activeMatugen().primary,
-                            fontSize: 9.5,
-                            fontWeight: "700",
-                            letterSpacing: 0.6,
-                          }}
-                        >
-                          {statusBadge()}
-                        </Text>
-                      </View>
-                    </If>
-
-                    <View style={{ gap: 2 }}>
-                      <Slider
-                        value={currentTime()}
-                        min={0}
-                        max={Math.max(1, duration())}
-                        step={0.5}
-                        accessibilityLabel="Playback progress"
-                        onChange={(e) => {
-                          const val = Array.isArray(e.value) ? e.value[0] : e.value;
-                          seekTo(val);
-                        }}
-                        trackClass="h-5 justify-center cursor-pointer"
-                        indicatorClass="h-[3px] rounded-full bg-white/30"
-                        rangeClass="rounded-full bg-white"
-                        thumbClass="w-3 h-3 rounded-full bg-white"
-                      />
-                      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                        <Text
-                          style={{
-                            color: "rgba(255,255,255,0.72)",
-                            fontSize: 10.5,
-                            fontVariant: ["tabular-nums"],
-                          }}
-                        >
-                          {formatTime(currentTime())}
-                        </Text>
-                        <Text
-                          style={{
-                            color: "rgba(255,255,255,0.72)",
-                            fontSize: 10.5,
-                            fontVariant: ["tabular-nums"],
-                          }}
-                        >
-                          {formatTime(duration())}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 18,
-                      }}
-                    >
-                      <View
-                        role="button"
-                        onPress={() => toggleShuffle()}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <Icon
-                          name="shuffle"
-                          size={16}
-                          color={shuffle() ? "#ffffff" : "rgba(255,255,255,0.55)"}
-                        />
-                      </View>
-                      <View role="button" onPress={() => skipPrev()} style={{ cursor: "pointer" }}>
-                        <Icon name="skip-back" size={22} color="#ffffff" />
-                      </View>
-                      <View
-                        testID="np-play-pause"
-                        role="button"
-                        accessibilityLabel={isPlaying() ? "Pause" : "Play"}
-                        onPress={() => togglePlayPause()}
-                        style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 22,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
-                        }}
-                        activeStyle={{ scale: 0.92 }}
-                      >
-                        <Icon name={isPlaying() ? "pause" : "play"} size={24} color="#ffffff" />
-                      </View>
-                      <View role="button" onPress={() => skipNext()} style={{ cursor: "pointer" }}>
-                        <Icon name="skip-forward" size={22} color="#ffffff" />
-                      </View>
-                      <View
-                        role="button"
-                        onPress={() => cycleRepeatMode()}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <Icon
-                          name={repeatMode() === "one" ? "repeat-one" : "repeat"}
-                          size={16}
-                          color={repeatMode() !== "off" ? "#ffffff" : "rgba(255,255,255,0.55)"}
-                        />
-                      </View>
-                    </View>
+                  <View style={{ paddingHorizontal: 20 }}>
+                    <PlayerControls stacked={true} />
                   </View>
-
                   <View
-                    style={{
-                      flex: 1,
-                      paddingHorizontal: 18,
-                      marginTop: 8,
-                      opacity: panelAnim,
-                    }}
+                    style={{ flex: 1, paddingHorizontal: 20, marginTop: 10, opacity: panelAnim }}
                   >
                     <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={true} />}>
                       <LyricsPane stacked={true} winW={winW()} winH={winH()} />
                     </If>
                   </View>
-
-                  {/* Horizontal bottom utility bar */}
                   <View
                     style={{
                       position: "absolute",
-                      left: 16,
-                      right: 16,
-                      bottom: 14,
-                      height: 38,
-                      flexDirection: "row",
+                      left: 0,
+                      right: 0,
+                      bottom: 12,
                       alignItems: "center",
-                      justifyContent: "flex-end",
-                      gap: 8,
+                      pointerEvents: "box-none",
                     }}
                   >
-                    <View
-                      role="button"
-                      accessibilityLabel="Like track"
-                      onPress={() => toggleLike(track().id)}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor: "rgba(255,255,255,0.14)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Icon
-                        name={isLiked(track().id) ? "heart-filled" : "heart"}
-                        size={15}
-                        color={isLiked(track().id) ? "#f43f5e" : "#ffffff"}
-                      />
-                    </View>
-                    <View
-                      testID="np-volume-btn"
-                      role="button"
-                      accessibilityLabel="Volume"
-                      onPress={() => {
-                        moreMenuOpen.set(false);
-                        volumePopoverOpen.update((v) => !v);
-                      }}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor: volumePopoverOpen() ? "#ffffff" : "rgba(255,255,255,0.14)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Icon
-                        name={muted() || volume() === 0 ? "volume-muted" : "volume"}
-                        size={15}
-                        color={volumePopoverOpen() ? "#111113" : "#ffffff"}
-                      />
-                    </View>
-                    <View
-                      testID="np-lyrics-btn"
-                      role="button"
-                      accessibilityLabel="Lyrics"
-                      onPress={() => nowPlayingPanel.set("lyrics")}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor:
-                          nowPlayingPanel() === "lyrics" ? "#ffffff" : "rgba(255,255,255,0.14)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Icon
-                        name="lyrics"
-                        size={15}
-                        color={nowPlayingPanel() === "lyrics" ? "#111113" : "#ffffff"}
-                      />
-                    </View>
-                    <View
-                      testID="np-more-btn"
-                      role="button"
-                      accessibilityLabel="More options"
-                      onPress={() => {
-                        volumePopoverOpen.set(false);
-                        moreMenuOpen.update((v) => !v);
-                      }}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor: moreMenuOpen() ? "#ffffff" : "rgba(255,255,255,0.14)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Icon name="more" size={15} color={moreMenuOpen() ? "#111113" : "#ffffff"} />
-                    </View>
-                    <View
-                      testID="np-queue-btn"
-                      role="button"
-                      accessibilityLabel="Queue"
-                      onPress={() => nowPlayingPanel.set("queue")}
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor:
-                          nowPlayingPanel() === "queue" ? "#ffffff" : "rgba(255,255,255,0.14)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Icon
-                        name="queue"
-                        size={15}
-                        color={nowPlayingPanel() === "queue" ? "#111113" : "#ffffff"}
-                      />
-                    </View>
+                    <PlayerToolbar vertical={false} />
                   </View>
                 </View>
               }
             >
               <View style={{ flex: 1, flexDirection: "row" }}>
-                {/* Left half: bottom metadata, scrubbable Slider, centered 5-button transport */}
                 <View
                   style={{
                     width: "50%",
                     justifyContent: "flex-end",
-                    paddingLeft: 64,
-                    paddingRight: 36,
-                    paddingBottom: 44,
-                    gap: 12,
+                    paddingLeft: winW() < 1100 ? 40 : 64,
+                    paddingRight: winW() < 1100 ? 28 : 48,
+                    paddingBottom: 40,
                   }}
                 >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "baseline",
-                      gap: 10,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <Text
-                      testID="np-title"
-                      style={{
-                        color: "#ffffff",
-                        fontSize: 30,
-                        fontWeight: "700",
-                        letterSpacing: -0.7,
-                      }}
-                    >
-                      {track().title}
-                    </Text>
-                    <Text style={{ color: "rgba(255,255,255,0.72)", fontSize: 12.5 }}>
-                      {track().album} - {track().artist}
-                    </Text>
-                    <If when={Boolean(statusBadge())}>
-                      <Text
-                        style={{
-                          color: "rgba(255,255,255,0.42)",
-                          fontSize: 9.5,
-                          fontWeight: "600",
-                          letterSpacing: 0.6,
-                        }}
-                      >
-                        {statusBadge()}
-                      </Text>
-                    </If>
-                  </View>
-
-                  {/* Thin scrubbable progress slider */}
-                  <View style={{ gap: 2 }}>
-                    <Slider
-                      value={currentTime()}
-                      min={0}
-                      max={Math.max(1, duration())}
-                      step={0.5}
-                      accessibilityLabel="Playback progress"
-                      onChange={(e) => {
-                        const val = Array.isArray(e.value) ? e.value[0] : e.value;
-                        seekTo(val);
-                      }}
-                      trackClass="h-4 justify-center cursor-pointer"
-                      indicatorClass="h-[3px] rounded-full bg-white/30"
-                      rangeClass="rounded-full bg-white"
-                      thumbClass="w-2.5 h-2.5 rounded-full bg-white"
-                    />
-                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                      <Text
-                        style={{
-                          color: "rgba(255,255,255,0.78)",
-                          fontSize: 10.5,
-                          fontVariant: ["tabular-nums"],
-                        }}
-                      >
-                        {formatTime(currentTime())}
-                      </Text>
-                      <Text
-                        style={{
-                          color: "rgba(255,255,255,0.78)",
-                          fontSize: 10.5,
-                          fontVariant: ["tabular-nums"],
-                        }}
-                      >
-                        {formatTime(duration())}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Centered 5-button transport */}
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 22,
-                      marginTop: 4,
-                    }}
-                  >
-                    <View
-                      role="button"
-                      accessibilityLabel="Shuffle"
-                      onPress={() => toggleShuffle()}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 15,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                    >
-                      <Icon
-                        name="shuffle"
-                        size={15}
-                        color={shuffle() ? "#ffffff" : "rgba(255,255,255,0.58)"}
-                      />
-                    </View>
-                    <View
-                      role="button"
-                      accessibilityLabel="Previous track"
-                      onPress={() => skipPrev()}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 17,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                      activeStyle={{ scale: 0.92 }}
-                    >
-                      <Icon name="skip-back" size={20} color="#ffffff" />
-                    </View>
-                    <View
-                      testID="np-play-pause"
-                      role="button"
-                      accessibilityLabel={isPlaying() ? "Pause" : "Play"}
-                      onPress={() => togglePlayPause()}
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 22,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                      activeStyle={{ scale: 0.92 }}
-                    >
-                      <Icon name={isPlaying() ? "pause" : "play"} size={24} color="#ffffff" />
-                    </View>
-                    <View
-                      role="button"
-                      accessibilityLabel="Next track"
-                      onPress={() => skipNext()}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 17,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                      activeStyle={{ scale: 0.92 }}
-                    >
-                      <Icon name="skip-forward" size={20} color="#ffffff" />
-                    </View>
-                    <View
-                      role="button"
-                      accessibilityLabel="Repeat"
-                      onPress={() => cycleRepeatMode()}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 15,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ backgroundColor: "rgba(255,255,255,0.12)" }}
-                    >
-                      <Icon
-                        name={repeatMode() === "one" ? "repeat-one" : "repeat"}
-                        size={15}
-                        color={repeatMode() !== "off" ? "#ffffff" : "rgba(255,255,255,0.58)"}
-                      />
-                    </View>
+                  <View style={{ width: "100%", maxWidth: 620 }}>
+                    <PlayerControls stacked={false} />
                   </View>
                 </View>
 
-                {/* Right half: Lyrics / Queue */}
+                {/* Lyrics or queue, clear of the toolbar on the right */}
                 <View
                   style={{
                     flex: 1,
                     paddingLeft: Math.round(Math.max(28, winW() * 0.032)),
-                    paddingRight: Math.round(Math.max(68, winW() * 0.055)),
+                    paddingRight: Math.round(Math.max(84, winW() * 0.06)),
+                    opacity: panelAnim,
                   }}
                 >
-                  <View style={{ flex: 1, opacity: panelAnim }}>
-                    <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={false} />}>
-                      <LyricsPane stacked={false} winW={winW()} winH={winH()} />
-                    </If>
-                  </View>
+                  <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={false} />}>
+                    <LyricsPane stacked={false} winW={winW()} winH={winH()} />
+                  </If>
                 </View>
 
-                <View
-                  style={{
-                    position: "absolute",
-                    right: 16,
-                    bottom: 20,
-                    alignItems: "flex-end",
-                    gap: 8,
-                    zIndex: 65,
-                  }}
-                >
-                  <View
-                    role="button"
-                    accessibilityLabel={isLiked(track().id) ? "Unlike track" : "Like track"}
-                    onPress={() => toggleLike(track().id)}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: "rgba(255,255,255,0.14)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer",
-                    }}
-                    hoverStyle={{ backgroundColor: "rgba(255,255,255,0.24)" }}
-                    activeStyle={{ scale: 0.92 }}
-                  >
-                    <Icon
-                      name={isLiked(track().id) ? "heart-filled" : "heart"}
-                      size={13.5}
-                      color={isLiked(track().id) ? "#f43f5e" : "#ffffff"}
-                    />
-                  </View>
-                  <View
-                    testID="np-volume-btn"
-                    role="button"
-                    accessibilityLabel="Volume"
-                    onPress={() => {
-                      moreMenuOpen.set(false);
-                      volumePopoverOpen.update((v) => !v);
-                    }}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: volumePopoverOpen() ? "#ffffff" : "rgba(255,255,255,0.14)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer",
-                    }}
-                    hoverStyle={{ opacity: 0.9 }}
-                    activeStyle={{ scale: 0.92 }}
-                  >
-                    <Icon
-                      name={muted() || volume() === 0 ? "volume-muted" : "volume"}
-                      size={14}
-                      color={volumePopoverOpen() ? "#111113" : "#ffffff"}
-                    />
-                  </View>
-                  <View
-                    testID="np-lyrics-btn"
-                    role="button"
-                    accessibilityLabel="Lyrics"
-                    onPress={() => nowPlayingPanel.set("lyrics")}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor:
-                        nowPlayingPanel() === "lyrics" ? "#ffffff" : "rgba(255,255,255,0.14)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer",
-                    }}
-                    hoverStyle={{ opacity: 0.9 }}
-                    activeStyle={{ scale: 0.92 }}
-                  >
-                    <Icon
-                      name="lyrics"
-                      size={14}
-                      color={nowPlayingPanel() === "lyrics" ? "#111113" : "#ffffff"}
-                    />
-                  </View>
-                  <View
-                    testID="np-more-btn"
-                    role="button"
-                    accessibilityLabel="More options"
-                    onPress={() => {
-                      volumePopoverOpen.set(false);
-                      moreMenuOpen.update((v) => !v);
-                    }}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      backgroundColor: moreMenuOpen() ? "#ffffff" : "rgba(255,255,255,0.14)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer",
-                    }}
-                    hoverStyle={{ opacity: 0.9 }}
-                    activeStyle={{ scale: 0.92 }}
-                  >
-                    <Icon name="more" size={14} color={moreMenuOpen() ? "#111113" : "#ffffff"} />
-                  </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Text
-                      style={{ color: "rgba(255,255,255,0.78)", fontSize: 11.5, fontWeight: "600" }}
-                    >
-                      Queue
-                    </Text>
-                    <View
-                      testID="np-queue-btn"
-                      role="button"
-                      accessibilityLabel="Queue"
-                      onPress={() => nowPlayingPanel.set("queue")}
-                      style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 15,
-                        backgroundColor:
-                          nowPlayingPanel() === "queue" ? "#ffffff" : "rgba(255,255,255,0.14)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                      hoverStyle={{ opacity: 0.9 }}
-                      activeStyle={{ scale: 0.92 }}
-                    >
-                      <Icon
-                        name="queue"
-                        size={14}
-                        color={nowPlayingPanel() === "queue" ? "#111113" : "#ffffff"}
-                      />
-                    </View>
-                  </View>
+                <View style={{ position: "absolute", right: 16, bottom: 20, zIndex: 65 }}>
+                  <PlayerToolbar vertical={true} />
                 </View>
               </View>
             </If>
@@ -1217,16 +448,15 @@ export function NowPlayingSheet() {
                 onPress={() => {}}
                 style={{
                   position: "absolute",
-                  right: isStacked() ? 16 : 60,
-                  bottom: isStacked() ? 64 : 132,
-                  width: 190,
-                  borderRadius: 16,
-                  backgroundColor: "rgba(30, 30, 32, 0.94)",
-                  backdropFilter: "blur(22px)",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.10)",
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
+                  right: isStacked() ? 16 : 84,
+                  bottom: isStacked() ? 80 : 168,
+                  width: 232,
+                  borderRadius: 28,
+                  backgroundColor: activeMatugen().surfaceContainerHigh,
+                  boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
+                  paddingLeft: 6,
+                  paddingRight: 20,
+                  paddingVertical: 6,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 10,
@@ -1249,13 +479,11 @@ export function NowPlayingSheet() {
                   ],
                 }}
               >
-                <View role="button" onPress={() => toggleMute()} style={{ cursor: "pointer" }}>
-                  <Icon
-                    name={muted() || volume() === 0 ? "volume-muted" : "volume"}
-                    size={15}
-                    color="#ffffff"
-                  />
-                </View>
+                <IconButton
+                  icon={muted() || volume() === 0 ? "volume-muted" : "volume"}
+                  label={muted() ? "Unmute" : "Mute"}
+                  onPress={() => toggleMute()}
+                />
                 <View style={{ flex: 1 }}>
                   <Slider
                     value={muted() ? 0 : volume()}
@@ -1267,10 +495,13 @@ export function NowPlayingSheet() {
                       const val = Array.isArray(e.value) ? e.value[0] : e.value;
                       setVolume(val);
                     }}
-                    trackClass="h-5 justify-center cursor-pointer"
-                    indicatorClass="h-1 rounded-full bg-white/25"
-                    rangeClass="rounded-full bg-white"
-                    thumbClass="w-3 h-3 rounded-full bg-white"
+                    trackClass="h-10 justify-center cursor-pointer"
+                    indicatorClass="h-3 rounded-full"
+                    indicatorStyle={{ backgroundColor: activeMatugen().secondaryContainer }}
+                    rangeClass="rounded-full"
+                    rangeStyle={{ backgroundColor: activeMatugen().primary }}
+                    thumbClass="w-1 h-7 rounded-full"
+                    thumbStyle={{ backgroundColor: activeMatugen().primary }}
                   />
                 </View>
               </View>

@@ -55,8 +55,8 @@ export function pillMetrics() {
     : compact
       ? Math.max(232, Math.min(300, w - 210))
       : medium
-        ? 340
-        : 416;
+        ? 380
+        : 468;
   const height = docked ? 56 : 48;
   const top = docked ? h - height - 14 : 10;
   return { docked, compact, medium, width, height, top };
