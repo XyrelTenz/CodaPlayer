@@ -594,16 +594,11 @@ export function SettingsSheet() {
             boxShadow: "0 28px 68px rgba(0,0,0,0.75)",
             opacity: modalPresence.progress,
             transform: [
+              // Moves only: scaling a surface this large draws all of it again every frame
               {
                 translateY: modalPresence.progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [18, 0],
-                }),
-              },
-              {
-                scale: modalPresence.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.94, 1],
+                  outputRange: [32, 0],
                 }),
               },
             ],

@@ -88,6 +88,8 @@ let seekGuardUntil = 0;
 
 /** Past this gap from the engine's position the clock jumps; within it, it eases over. */
 const MAX_CLOCK_JITTER_SECS = 0.14;
+/** How often the clock moves while no lyrics are on screen. */
+const IDLE_TICK_MS = 140;
 /** How long after a seek the engine may still report where it was before. */
 const SEEK_GUARD_MS = 450;
 
@@ -126,6 +128,8 @@ function stopLyricClock() {
     lyricRafHandle = undefined;
   }
   if (lyricTickerHandle !== undefined) {
+    // Either a timeout or an interval: both clear the same
+    clearTimeout(lyricTickerHandle);
     clearInterval(lyricTickerHandle);
     lyricTickerHandle = undefined;
   }
@@ -153,9 +157,20 @@ function startLyricClock() {
         return;
       }
       tickLyricClock();
-      lyricRafHandle = requestAnimationFrame(step);
+      schedule();
     };
-    lyricRafHandle = requestAnimationFrame(step);
+    // Only lyrics need every frame: behind a closed player, waking for each one costs CPU
+    // and leaves less of it to the animations on screen
+    const schedule = () => {
+      if (nowPlayingOpen()) {
+        lyricTickerHandle = undefined;
+        lyricRafHandle = requestAnimationFrame(step);
+      } else {
+        lyricRafHandle = undefined;
+        lyricTickerHandle = setTimeout(step, IDLE_TICK_MS);
+      }
+    };
+    schedule();
     return;
   }
   lyricTickerHandle = setInterval(tickLyricClock, 33);

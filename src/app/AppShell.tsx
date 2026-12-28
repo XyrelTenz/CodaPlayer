@@ -117,9 +117,22 @@ export function AppShell() {
           ],
         }}
       >
-        <If when={activeView() === "home"}>
+        {/* Kept while other screens show: drawing its artwork again on return drops frames */}
+        <View
+          accessibilityElementsHidden={activeView() !== "home"}
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            // Not `display: none`, which lets go of what was drawn
+            visibility: activeView() === "home" ? "visible" : "hidden",
+            pointerEvents: activeView() === "home" ? "auto" : "none",
+          }}
+        >
           <HomeScreen />
-        </If>
+        </View>
         <If when={activeView() === "library"}>
           <LibraryScreen />
         </If>
