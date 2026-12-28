@@ -19,7 +19,6 @@ export const SPRING_SPATIAL = { stiffness: 380, damping: 34, mass: 1 } as const;
 export const SPRING_SNAPPY = { stiffness: 360, damping: 32, mass: 0.9 } as const;
 
 /** Gentle atmospheric spring for drawer morph & hero drift */
-export const SPRING_DRAWER = { stiffness: 290, damping: 31, mass: 0.95 } as const;
 
 export function animateLayoutChange() {
   if (reduceMotion()) return;

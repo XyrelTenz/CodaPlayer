@@ -1,7 +1,16 @@
-import { Text, View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
+import {
+  Easing,
+  Text,
+  View,
+  createAnimatedValue,
+  effect,
+  reduceMotion,
+  signal,
+  windowSize,
+} from "nsh";
 import type { AnimatedNode, JSX } from "nsh";
 import { Tooltip } from "nsh/base";
-import { SPRING_DRAWER, SPRING_SNAPPY, createPresence } from "../../core/motion";
+import { SPRING_SNAPPY, createPresence } from "../../core/motion";
 import {
   SIDEBAR_MARGIN,
   SIDEBAR_WIDTH,
@@ -18,6 +27,7 @@ import {
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
 import { Icon, type IconName } from "../../shared/components/Icons";
+import { GLASS } from "../../shared/glass";
 
 interface Destination {
   id: ViewId | "liked";
@@ -42,13 +52,13 @@ const LIKED: Destination = {
 const DESTINATIONS = [...PAGES, LIKED];
 const SLOTS = DESTINATIONS.map((_, i) => i);
 
-const INK = "rgba(255, 255, 255, 0.72)";
-const MARKED_INK = "#0b0b0d";
-const HAIRLINE = "rgba(255, 255, 255, 0.10)";
-const CREAM = "#e6e2da";
 /** The logo and the toggle stay this far in while the sidebar is closed. */
 const CLOSED_ANCHOR_WIDTH = 56;
 const COMPACT_MAX_HEIGHT = 580;
+const UNROLL_IN_MS = 520;
+const UNROLL_OUT_MS = 280;
+/** Gentle at both ends, so the eye can follow the glass down. */
+const UNROLL_CURVE = [0.45, 0.05, 0.2, 1] as const;
 
 function Hint(props: { children: string }) {
   return (
@@ -61,7 +71,7 @@ function Hint(props: { children: string }) {
         borderRadius: 10,
         backgroundColor: "#1c1c1f",
         borderWidth: 1,
-        borderColor: HAIRLINE,
+        borderColor: GLASS.hairline,
       }}
     >
       <Text style={{ color: "#ffffff", fontSize: 12, fontWeight: "600" }}>{props.children}</Text>
@@ -138,7 +148,7 @@ function MarkedIcon(props: { item: Destination; slot: number; marker: AnimatedNo
           extrapolate: "clamp",
         }),
         () => (
-          <Icon name={props.item.icon} size={props.size} color={INK} />
+          <Icon name={props.item.icon} size={props.size} color={GLASS.icon} />
         ),
       )}
       {layer(
@@ -152,7 +162,7 @@ function MarkedIcon(props: { item: Destination; slot: number; marker: AnimatedNo
             name={props.item.markedIcon ?? props.item.icon}
             solid
             size={props.size}
-            color={MARKED_INK}
+            color={GLASS.ink}
           />
         ),
       )}
@@ -177,7 +187,7 @@ function PopoverRow(props: { icon: IconName; label: string; onPress: () => void 
       hoverStyle={{ backgroundColor: "rgba(255, 255, 255, 0.09)" }}
       activeStyle={{ backgroundColor: "rgba(255, 255, 255, 0.14)" }}
     >
-      <Icon name={props.icon} size={16} color={INK} />
+      <Icon name={props.icon} size={16} color={GLASS.icon} />
       <Text style={{ flex: 1, color: "#f4f4f5", fontSize: 13, fontWeight: "500" }}>
         {props.label}
       </Text>
@@ -190,11 +200,23 @@ function PopoverRow(props: { icon: IconName; label: string; onPress: () => void 
 export function SidebarDrawer() {
   const isCompactHeight = () => (windowSize().height || 760) < COMPACT_MAX_HEIGHT;
   const isNarrowWidth = () => (windowSize().width || 1280) < 620;
+  const isPhoneWidth = () => (windowSize().width || 1280) < 560;
 
   const dock = createPresence(() => sidebarExpanded() && !nowPlayingOpen(), {
-    useSpring: true,
-    spring: SPRING_DRAWER,
-    exitDuration: 190,
+    enterDuration: UNROLL_IN_MS,
+    enterEasing: Easing.bezier(...UNROLL_CURVE),
+    exitDuration: UNROLL_OUT_MS,
+    exitEasing: Easing.bezier(...UNROLL_CURVE),
+  });
+  /** Whether the glass is down to its full length; a moment after it is there, so that it moves. */
+  const unrolled = signal(sidebarExpanded());
+  effect(() => {
+    if (!dock.mounted() || !dock.interactive()) {
+      unrolled.set(false);
+      return;
+    }
+    const timer = setTimeout(() => unrolled.set(true), 16);
+    return () => clearTimeout(timer);
   });
   const popover = createPresence(
     () => profilePopoverOpen() && sidebarExpanded() && !nowPlayingOpen(),
@@ -207,6 +229,26 @@ export function SidebarDrawer() {
   const gap = () => (isCompactHeight() ? 3 : 6);
   const dividerSpace = () => (isCompactHeight() ? 7 : 13);
   const headerHeight = () => size() * 2 + 2;
+  const length = () => (windowSize().height || 760) - margin() * 2;
+  /** Rolled up, the glass is just around the logo and the toggle. */
+  const rolledUp = () => Math.max(0, length() - headerHeight() - padY() * 2);
+  /** Appears as the edge of the glass passes `at`, a part of the way down. */
+  const passed = (at: number) => ({
+    opacity: dock.progress.interpolate({
+      inputRange: [Math.max(0, at - 0.12), Math.min(1, at + 0.2)],
+      outputRange: [0, 1],
+      extrapolate: "clamp" as const,
+    }),
+    transform: [
+      {
+        translateY: dock.progress.interpolate({
+          inputRange: [Math.max(0, at - 0.12), Math.min(1, at + 0.2)],
+          outputRange: [-10, 0],
+          extrapolate: "clamp" as const,
+        }),
+      },
+    ],
+  });
 
   const activeSlot = () => {
     const at = activeView();
@@ -290,25 +332,29 @@ export function SidebarDrawer() {
             width: SIDEBAR_WIDTH,
             borderRadius: SIDEBAR_WIDTH / 2,
             overflow: "hidden",
-            backgroundColor: "rgba(16, 16, 18, 0.78)",
+            // Over the page, not beside it, in a narrow window: more has to be held back
+            backgroundColor: isNarrowWidth() ? "rgba(16, 16, 18, 0.94)" : "rgba(16, 16, 18, 0.78)",
             // Light falls on the top of the glass; the song colors the bottom
             backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 22%, rgba(255,255,255,0) 60%, ${activeMatugen().primaryDeep}3d 100%)`,
             backdropFilter: "blur(18px)",
             borderWidth: 1,
-            borderColor: HAIRLINE,
-            boxShadow: "0 16px 40px rgba(0, 0, 0, 0.5)",
+            borderColor: GLASS.hairline,
             paddingVertical: padY() - 1,
             alignItems: "center",
             justifyContent: "space-between",
-            opacity: dock.progress,
-            transform: [
-              {
-                translateX: dock.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-(SIDEBAR_WIDTH + SIDEBAR_MARGIN), 0],
-                }),
-              },
-            ],
+            opacity: dock.progress.interpolate({
+              inputRange: [0, 0.18],
+              outputRange: [0, 1],
+              extrapolate: "clamp",
+            }),
+            // Unrolls from the logo and toggle down to the foot of the window
+            clipPath: `inset(0px 0px ${unrolled() ? 0 : rolledUp()}px 0px round ${SIDEBAR_WIDTH / 2}px)`,
+            transitionProperty: "clip-path",
+            transitionDuration: reduceMotion()
+              ? "0ms"
+              : `${dock.interactive() ? UNROLL_IN_MS : UNROLL_OUT_MS}ms`,
+            // The curve `dock.progress` runs on, so what is on the glass keeps up with its edge
+            transitionTimingFunction: `cubic-bezier(${UNROLL_CURVE.join(", ")})`,
             pointerEvents: dock.interactive() ? "auto" : "none",
           }}
         >
@@ -316,7 +362,7 @@ export function SidebarDrawer() {
             {/* Room for the logo and toggle, which stay when the dock goes */}
             <View style={{ height: headerHeight() + (isCompactHeight() ? 6 : 14) }} />
 
-            <View style={{ alignItems: "center", gap: gap() }}>
+            <View style={[{ alignItems: "center", gap: gap() }, passed(0.12)]}>
               <View
                 style={{
                   position: "absolute",
@@ -356,25 +402,25 @@ export function SidebarDrawer() {
                   createPlaylistOpen.set(true);
                 }}
               >
-                <Icon name="plus" size={isCompactHeight() ? 17 : 19} color={INK} />
+                <Icon name="plus" size={isCompactHeight() ? 17 : 19} color={GLASS.icon} />
               </DockButton>
             </View>
           </View>
 
-          <View style={{ alignItems: "center", gap: gap() }}>
+          <View style={[{ alignItems: "center", gap: gap() }, passed(0.72)]}>
             <DockButton
               testID="nav-settings"
               label="Settings"
               size={size()}
               onPress={() => openSettings("audio-lab")}
             >
-              <Icon name="settings" size={isCompactHeight() ? 17 : 19} color={INK} />
+              <Icon name="settings" size={isCompactHeight() ? 17 : 19} color={GLASS.icon} />
             </DockButton>
             <DockButton
               testID="nav-profile"
               label="Profile"
               size={size()}
-              fill={CREAM}
+              fill={GLASS.cream}
               hoverFill="#ffffff"
               onPress={() => profilePopoverOpen.update((v) => !v)}
             >
@@ -391,8 +437,10 @@ export function SidebarDrawer() {
             position: "absolute",
             top: margin() + padY(),
             left: 0,
-            width: CLOSED_ANCHOR_WIDTH,
-            alignItems: "center",
+            // Room beside the logo for the toggle of a phone-sized window: presses stop at the edge
+            width: CLOSED_ANCHOR_WIDTH + size() + 2,
+            paddingLeft: (CLOSED_ANCHOR_WIDTH - size()) / 2,
+            alignItems: "flex-start",
             gap: 2,
             pointerEvents: "none",
             transform: [
@@ -415,7 +463,26 @@ export function SidebarDrawer() {
               <Icon name="logo" size={isCompactHeight() ? 21 : 23} color="#ffffff" />
             </DockButton>
           </View>
-          <View style={{ pointerEvents: "auto" }}>
+          <View
+            style={{
+              pointerEvents: "auto",
+              // In a phone-sized window it waits beside the logo, out of the title's way
+              transform: [
+                {
+                  translateX: dock.progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [isPhoneWidth() ? size() + 2 : 0, 0],
+                  }),
+                },
+                {
+                  translateY: dock.progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [isPhoneWidth() ? -(size() + 2) : 0, 0],
+                  }),
+                },
+              ],
+            }}
+          >
             <DockButton
               testID={sidebarExpanded() ? "sidebar-collapse" : "sidebar-toggle"}
               label={sidebarExpanded() ? "Collapse sidebar" : "Expand sidebar"}
@@ -438,12 +505,11 @@ export function SidebarDrawer() {
             bottom: margin(),
             width: 240,
             borderRadius: 22,
-            backgroundColor: "rgba(22, 22, 25, 0.94)",
+            backgroundColor: GLASS.panel,
             backgroundImage:
               "linear-gradient(to bottom, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 50%)",
-            backdropFilter: "blur(18px)",
             borderWidth: 1,
-            borderColor: HAIRLINE,
+            borderColor: GLASS.hairline,
             boxShadow: "0 18px 42px rgba(0, 0, 0, 0.6)",
             padding: 8,
             opacity: popover.progress,
@@ -465,7 +531,7 @@ export function SidebarDrawer() {
                 width: 38,
                 height: 38,
                 borderRadius: 19,
-                backgroundColor: CREAM,
+                backgroundColor: GLASS.cream,
                 alignItems: "center",
                 justifyContent: "center",
               }}
@@ -484,7 +550,7 @@ export function SidebarDrawer() {
             </View>
           </View>
           <View
-            style={{ height: 1, marginHorizontal: 10, marginVertical: 6, backgroundColor: HAIRLINE }}
+            style={{ height: 1, marginHorizontal: 10, marginVertical: 6, backgroundColor: GLASS.hairline }}
           />
           <PopoverRow
             icon="user"

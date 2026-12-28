@@ -5,6 +5,7 @@ import {
   signal,
   type Accessor,
   type AnimatedValue,
+  type Easing,
 } from "nsh";
 import { EASE_IN_EXIT, EASE_OUT_EXPO, SPRING_EXPRESSIVE } from "./presets";
 
@@ -22,6 +23,8 @@ export function createPresence(
     exitDuration?: number;
     useSpring?: boolean;
     spring?: { stiffness?: number; damping?: number; mass?: number };
+    enterEasing?: Easing;
+    exitEasing?: Easing;
     onEnter?: () => void;
     onExit?: () => void;
   },
@@ -48,7 +51,7 @@ export function createPresence(
       } else {
         progress.timing(1, {
           duration: options?.enterDuration ?? 260,
-          easing: EASE_OUT_EXPO,
+          easing: options?.enterEasing ?? EASE_OUT_EXPO,
         });
       }
       return;
@@ -66,7 +69,7 @@ export function createPresence(
     progress
       .timing(0, {
         duration: options?.exitDuration ?? 180,
-        easing: EASE_IN_EXIT,
+        easing: options?.exitEasing ?? EASE_IN_EXIT,
       })
       .then((res) => {
         if (id === runId && res.finished && !isOpen()) {
