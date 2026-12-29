@@ -22,31 +22,44 @@ const openApp = (updater: Updater, storage?: Record<string, string>) =>
 
 test("announces a new version with its notes, and stays closed after Later", async () => {
   const app = await openApp({ checkForUpdate: () => release });
-  expect(app.shows("A new version is ready")).toBe(true);
+  expect(app.shows("Update available")).toBe(true);
   expect(app.shows("Faster search")).toBe(true);
   expect(app.shows("Gapless playback")).toBe(true);
 
   await app.press("id:update-later");
   await app.wait(400);
-  expect(app.shows("A new version is ready")).toBe(false);
+  expect(app.shows("Update available")).toBe(false);
 });
 
 test("says nothing when up to date, offline, or the version was skipped", async () => {
   const current = await openApp({ checkForUpdate: () => null });
-  expect(current.shows("A new version is ready")).toBe(false);
+  expect(current.shows("Update available")).toBe(false);
 
   const offline = await openApp({
     checkForUpdate: () => {
       throw new Error("offline");
     },
   });
-  expect(offline.shows("A new version is ready")).toBe(false);
+  expect(offline.shows("Update available")).toBe(false);
 
   const skipped = await openApp(
     { checkForUpdate: () => release },
     { "codaplayer.skipped-update.v1": "9.9.9" },
   );
-  expect(skipped.shows("A new version is ready")).toBe(false);
+  expect(skipped.shows("Update available")).toBe(false);
+});
+
+test("offers a version put off again after a day", async () => {
+  const putOff = (hours: number) => ({
+    "codaplayer.snoozed-update.v1": JSON.stringify({
+      version: "9.9.9",
+      until: Date.now() + hours * 60 * 60 * 1000,
+    }),
+  });
+  const today = await openApp({ checkForUpdate: () => release }, putOff(3));
+  expect(today.shows("Update available")).toBe(false);
+  const tomorrow = await openApp({ checkForUpdate: () => release }, putOff(-1));
+  expect(tomorrow.shows("Update available")).toBe(true);
 });
 
 test("downloads and installs the update, and offers to retry when that fails", async () => {
@@ -78,7 +91,7 @@ test("sends package manager installs to the release page instead of installing",
   const app = await openApp({ checkForUpdate: () => ({ ...release, canInstall: false }) });
   expect(app.texts().some((t) => t.includes("with yay or paru"))).toBe(true);
 
-  await app.press("What's new");
+  await app.press("id:update-web");
   expect(app.openedUrls()).toEqual([
     "https://github.com/XyrelTenz/CodaPlayer/releases/tag/v9.9.9",
   ]);
@@ -105,8 +118,26 @@ test("About checks for updates when asked, and offers a skipped version again", 
 
   answer = () => release;
   await app.press("id:about-check");
-  expect(app.shows("A new version is ready")).toBe(true);
+  expect(app.shows("Update available")).toBe(true);
   await app.press("id:update-later");
   await app.wait(400);
   expect(app.shows("Version 9.9.9 is ready")).toBe(true);
+});
+
+test("on a phone it is a sheet that is pulled down to close it", async () => {
+  const app = await open("./App.tsx", {
+    width: 390,
+    height: 844,
+    platform: "android",
+    colorScheme: "dark",
+    modules: { "nsh/updater": { checkForUpdate: () => release } },
+  });
+  await app.wait(600);
+  expect(app.shows("id:update-sheet")).toBe(true);
+  await app.drag("id:sheet-head", { y: 30 });
+  await app.wait(500);
+  expect(app.shows("id:update-sheet")).toBe(true);
+  await app.drag("id:sheet-head", { y: 220 });
+  await app.wait(600);
+  expect(app.shows("id:update-sheet")).toBe(false);
 });

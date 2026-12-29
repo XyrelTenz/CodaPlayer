@@ -8,6 +8,8 @@ import {
 import { stopBackendPlayback } from "./playback";
 
 const STORAGE_SKIPPED_KEY = "codaplayer.skipped-update.v1";
+const STORAGE_SNOOZED_KEY = "codaplayer.snoozed-update.v1";
+const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export type UpdateStep = "offered" | "downloading" | "failed";
@@ -42,12 +44,26 @@ function offer(update: AppUpdate) {
   updateDialogOpen.set(true);
 }
 
+/** Until when this version is not to be offered: 0 when nothing was asked. */
+async function snoozedUntil(version: string): Promise<number> {
+  try {
+    const saved = JSON.parse((await Storage.getItem(STORAGE_SNOOZED_KEY)) ?? "null");
+    return saved?.version === version ? Number(saved.until) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function check() {
-  // Not over a download, and once per version: "Later" holds until the next launch
+  // Not over a download, and once per version: closed, it is offered again at the next launch
   if (updateStep() === "downloading") return;
   try {
     const update = await checkForUpdate();
-    if (!update || update.version === availableUpdate()?.version) return;
+    if (!update) return;
+    const snoozed = await snoozedUntil(update.version);
+    if (snoozed > Date.now()) return;
+    if (!snoozed && update.version === availableUpdate()?.version) return;
+    if (snoozed) Storage.removeItem(STORAGE_SNOOZED_KEY).catch(() => {});
     if ((await Storage.getItem(STORAGE_SKIPPED_KEY)) === update.version) return;
     offer(update);
   } catch {
@@ -68,6 +84,18 @@ export function stopUpdateChecks() {
 
 export function dismissUpdate() {
   if (updateStep() !== "downloading") updateDialogOpen.set(false);
+}
+
+/** Not today: it is offered again after a day. */
+export function snoozeUpdate() {
+  const update = availableUpdate();
+  if (update) {
+    const until = Date.now() + SNOOZE_MS;
+    Storage.setItem(STORAGE_SNOOZED_KEY, JSON.stringify({ version: update.version, until })).catch(
+      () => {},
+    );
+  }
+  dismissUpdate();
 }
 
 export function skipUpdate() {

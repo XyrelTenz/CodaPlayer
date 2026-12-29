@@ -1,14 +1,10 @@
 import { Animated, PanResponder, View, type AnimatedNode, type JSX } from "nsh";
+import { BendingLine } from "../../shared/components/BendingLine";
 import { closePlayerMenus, isMobile, nowPlayingOpen } from "../../core/state";
 import { dragY, gripBend, letGo, pickUp, pullTo, release, take } from "./playerMorph";
 
-const HALF_WIDTH = 24;
-const THICKNESS = 5;
-const OVERLAP = 4;
-const WIDTH = HALF_WIDTH * 2 - OVERLAP;
 /** How far a drag goes before the line is bent all the way. */
 const FULL_BEND_AT = 90;
-const MOST_BENT = 24;
 
 /** -1: pointing up, 0: a line, 1: pointing down, the way the player goes. */
 const bend: AnimatedNode = Animated.add(
@@ -19,13 +15,6 @@ const bend: AnimatedNode = Animated.add(
     extrapolate: "clamp",
   }),
 );
-const between = (up: number | string, down: number | string) =>
-  bend.interpolate({
-    inputRange: [-1, 1],
-    outputRange: [up, down] as number[],
-    extrapolate: "clamp",
-  });
-
 const PULL_STARTS_AT = 6;
 
 /** Dragged down, takes the player with it: in the mobile view, into the pill it came out of. */
@@ -54,29 +43,6 @@ export function PullArea(props: { testID: string; active: boolean; children?: JS
 
 /** Closes the player: dragged down or pressed. It bends the way it is pulled. */
 export function GrabLine() {
-  const half = (side: "left" | "right") => (
-    <View
-      style={{
-        position: "absolute",
-        left: side === "left" ? 0 : WIDTH - HALF_WIDTH,
-        top: 0,
-        width: HALF_WIDTH,
-        height: THICKNESS,
-        borderRadius: THICKNESS / 2,
-        backgroundColor: "#ffffff",
-        // The two halves turn about the end they share
-        transformOrigin: [side === "left" ? HALF_WIDTH - THICKNESS / 2 : THICKNESS / 2, THICKNESS / 2],
-        transform: [
-          {
-            rotate:
-              side === "left"
-                ? between(`${-MOST_BENT}deg`, `${MOST_BENT}deg`)
-                : between(`${MOST_BENT}deg`, `${-MOST_BENT}deg`),
-          },
-        ],
-      }}
-    />
-  );
   return (
     <View
       testID="np-close"
@@ -99,17 +65,7 @@ export function GrabLine() {
       hoverStyle={{ opacity: 1 }}
       activeStyle={{ opacity: 1 }}
     >
-      <View
-        style={{
-          width: WIDTH,
-          height: THICKNESS,
-          // Bent, it stays in the middle of its height
-          transform: [{ translateY: between(-4, 4) }],
-        }}
-      >
-        {half("left")}
-        {half("right")}
-      </View>
+      <BendingLine bend={bend} />
     </View>
   );
 }
