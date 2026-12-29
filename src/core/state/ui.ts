@@ -41,6 +41,9 @@ export const volumePopoverOpen = signal(false);
 
 export const settingsOpen = signal(false);
 export const settingsSection = signal<SettingsSectionId>("audio-lab");
+export const settingsListOpen = signal(false);
+/** Whether a section was come to by that list, to go back to it. */
+export const settingsFromList = signal(false);
 export const settingsSubView = signal<"root" | "equalizer" | "quality" | "transition">("root");
 export const settingsSearch = signal("");
 
@@ -84,8 +87,11 @@ export function openNowPlaying(panel?: NowPlayingPanel) {
   nowPlayingOpen.set(true);
 }
 
-export function openSettings(section: SettingsSectionId = "audio-lab") {
-  settingsSection.set(section);
+/** Without a section, the mobile view starts at the list of them. */
+export function openSettings(section?: SettingsSectionId) {
+  settingsSection.set(section ?? "audio-lab");
+  settingsListOpen.set(!section);
+  settingsFromList.set(!section);
   settingsSubView.set("root");
   settingsSearch.set("");
   moreMenuOpen.set(false);

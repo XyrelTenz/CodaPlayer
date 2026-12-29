@@ -1,4 +1,4 @@
-import { Scroll, Text, View, reduceMotion } from "nsh";
+import { Scroll, Text, View, reduceMotion, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { OUTPUT_DEVICES } from "../../core/data/catalog";
 import { ACCENT_THEMES } from "../../core/data/themes";
@@ -11,6 +11,8 @@ import {
   resetLocalStats,
   searchHistory,
   settings,
+  settingsFromList,
+  settingsListOpen,
   settingsOpen,
   settingsSearch,
   settingsSection,
@@ -21,8 +23,9 @@ import {
 } from "../../core/state";
 import type { AccentThemeId, SettingsSectionId } from "../../core/types/settings";
 import { Glide } from "../../shared/components/Glide";
+import { CardRow } from "../../shared/components/CardRow";
 import { Icon, type IconName } from "../../shared/components/Icons";
-import { RoundButton } from "../../shared/components/Page";
+import { PageTitle, RoundButton } from "../../shared/components/Page";
 import { MORPH_CLOSE_MS, Morph } from "../../shared/components/Morph";
 import { Backdrop } from "../../shared/overlays/Dialog";
 import { GLASS } from "../../shared/glass";
@@ -566,13 +569,50 @@ function SectionBody() {
   );
 }
 
+/** The sections as a list of cards, for a window with room for only the list or one of them. */
+function SectionList(props: { items: NavDef[] }) {
+  return (
+    <Scroll scrollbar={false} style={{ flex: 1 }} contentStyle={{ gap: 10, paddingBottom: 24 }}>
+      <Each of={props.items} key={(item) => item.id}>
+        {(item) => (
+          <CardRow
+            testID={`settings-nav-${item().id}`}
+            icon={item().icon}
+            label={item().label}
+            onPress={() => {
+              settingsSection.set(item().id);
+              settingsSubView.set("root");
+              settingsFromList.set(true);
+              settingsListOpen.set(false);
+            }}
+          />
+        )}
+      </Each>
+    </Scroll>
+  );
+}
+
+function BackTo(props: { testID: string; label: string; onPress: () => void }) {
+  return (
+    <RoundButton
+      testID={props.testID}
+      icon="chevron-left"
+      label={props.label}
+      filled
+      size={38}
+      onPress={props.onPress}
+    />
+  );
+}
+
 export function SettingsSheet() {
   const isStacked = isMobile;
+  const showsList = () => isStacked() && settingsListOpen();
   const modalPresence = createPresence(settingsOpen, {
     exitDuration: MORPH_CLOSE_MS,
   });
 
-  const paneAnim = createKeyedEntrance(() => `${settingsSection()}:${settingsSubView()}`, 220);
+  const paneAnim = createKeyedEntrance(() => `${showsList()}:${settingsSection()}:${settingsSubView()}`, 220);
 
   const filtered = () => {
     const q = settingsSearch().trim().toLowerCase();
@@ -582,65 +622,35 @@ export function SettingsSheet() {
     );
   };
 
-  return (
-    <If when={modalPresence.mounted()}>
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: 80,
-          alignItems: "center",
-          justifyContent: "center",
-          padding: isStacked() ? MOBILE_EDGE : 20,
-          pointerEvents: modalPresence.interactive() ? "auto" : "none",
-        }}
-      >
-        <Backdrop
-          testID="settings-backdrop"
-          presence={modalPresence}
-          onPress={() => settingsOpen.set(false)}
-        />
-        <Morph
-          presence={modalPresence}
-          testID="settings-modal"
-          radius={32}
-          shadow="0 28px 68px rgba(0,0,0,0.75)"
+  const content = () => (
+    <>
+      <If when={!isStacked() || showsList()}>
+        <View
           style={{
-            width: isStacked() ? "100%" : 780,
-            maxWidth: isStacked() ? "100%" : "96%",
-            height: isStacked() ? "100%" : 600,
-            maxHeight: isStacked() ? "100%" : "90%",
-          }}
-          surface={{
-            flexDirection: isStacked() ? "column" : "row",
-            backgroundColor: GLASS.panel,
-            backgroundImage: GLASS.sheen,
-            borderWidth: 1,
-            borderColor: GLASS.hairline,
+            width: isStacked() ? "100%" : 236,
+            flex: isStacked() ? 1 : undefined,
+            backgroundColor: isStacked() ? undefined : "rgba(0,0,0,0.30)",
+            borderRightWidth: isStacked() ? 0 : 1,
+            borderRightColor: GLASS.hairline,
+            paddingTop: isStacked() ? MOBILE_EDGE : 24,
+            paddingHorizontal: isStacked() ? MOBILE_EDGE : 14,
+            paddingBottom: isStacked() ? 0 : 14,
+            gap: 12,
+            flexShrink: isStacked() ? 1 : 0,
           }}
         >
-          <View
-            style={{
-              width: isStacked() ? "100%" : 236,
-              backgroundColor: "rgba(0,0,0,0.30)",
-              borderRightWidth: isStacked() ? 0 : 1,
-              borderRightColor: GLASS.hairline,
-              borderBottomWidth: isStacked() ? 1 : 0,
-              borderBottomColor: GLASS.hairline,
-              paddingTop: isStacked() ? 18 : 24,
-              paddingHorizontal: 14,
-              paddingBottom: isStacked() ? 10 : 14,
-              gap: 12,
-              flexShrink: 0,
-            }}
-          >
+          <If when={isStacked()}>
+            <BackTo
+              testID="settings-close"
+              label="Close settings"
+              onPress={() => settingsOpen.set(false)}
+            />
+          </If>
+          <If when={!isStacked()} else={<PageTitle title="Settings" />}>
             <Text
               style={{
                 color: "#ffffff",
-                fontSize: isStacked() ? 22 : 28,
+                fontSize: 28,
                 fontWeight: "700",
                 letterSpacing: -0.5,
                 paddingHorizontal: 6,
@@ -648,129 +658,212 @@ export function SettingsSheet() {
             >
               Settings
             </Text>
-
-            <View
-              style={{
-                height: 38,
-                borderRadius: 19,
-                backgroundColor: GLASS.fill,
-                flexDirection: "row",
-                alignItems: "center",
-                paddingHorizontal: 13,
-                gap: 9,
-              }}
-            >
-              <Icon name="search" size={15} color={GLASS.icon} />
-              <Input
-                value={settingsSearch()}
-                placeholder="Search settings"
-                onChange={(e) => settingsSearch.set(e.value)}
-                style={{
-                  flex: 1,
-                  color: "#ffffff",
-                  placeholderColor: "rgba(255,255,255,0.5)",
-                  fontSize: 13,
-                  height: 34,
-                }}
-              />
-            </View>
-
-            <Scroll
-              horizontal={isStacked()}
-              scrollbar={false}
-              style={isStacked() ? undefined : { flex: 1 }}
-            >
-              <Glide
-                items={filtered()}
-                value={settingsSection()}
-                onChange={(id) => {
-                  settingsSection.set(id);
-                  settingsSubView.set("root");
-                }}
-                radius={18}
-                testID={(item) => `settings-nav-${item.id}`}
-                label={(item) => item.label}
-                startsGroup={(item) => !isStacked() && item.id === FIRST_OF_SECOND_GROUP}
-                style={{ flexDirection: isStacked() ? "row" : "column", gap: 2 }}
-                itemStyle={{
-                  height: 36,
-                  paddingHorizontal: 13,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                }}
-              >
-                {(item, marked) => (
-                  <>
-                    <Icon name={item.icon} size={15} color={marked ? GLASS.ink : GLASS.icon} />
-                    <Text
-                      style={{
-                        color: marked ? GLASS.ink : GLASS.text,
-                        fontSize: 13,
-                        lineHeight: 18,
-                        fontWeight: "600",
-                      }}
-                    >
-                      {item.label}
-                    </Text>
-                  </>
-                )}
-              </Glide>
-            </Scroll>
-          </View>
+          </If>
 
           <View
             style={{
-              flex: 1,
-              paddingTop: isStacked() ? 18 : 26,
-              paddingHorizontal: isStacked() ? 18 : 26,
-              paddingBottom: 20,
-              gap: 18,
-              position: "relative",
+              height: 38,
+              borderRadius: 19,
+              backgroundColor: GLASS.fill,
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 13,
+              gap: 9,
             }}
           >
-            <View style={{ position: "absolute", top: 18, right: 18, zIndex: 10 }}>
-              <RoundButton
-                testID="settings-close"
-                icon="close"
-                label="Close settings"
-                filled
-                size={34}
-                onPress={() => settingsOpen.set(false)}
-              />
-            </View>
+            <Icon name="search" size={15} color={GLASS.icon} />
+            <Input
+              value={settingsSearch()}
+              placeholder="Search settings"
+              onChange={(e) => settingsSearch.set(e.value)}
+              style={{
+                flex: 1,
+                color: "#ffffff",
+                placeholderColor: "rgba(255,255,255,0.5)",
+                fontSize: 13,
+                height: 34,
+              }}
+            />
+          </View>
 
+          <If when={isStacked()} else={
+          <Scroll scrollbar={false} style={{ flex: 1 }}>
+            <Glide
+              items={filtered()}
+              value={settingsSection()}
+              onChange={(id) => {
+                settingsSection.set(id);
+                settingsSubView.set("root");
+              }}
+              radius={18}
+              testID={(item) => `settings-nav-${item.id}`}
+              label={(item) => item.label}
+              startsGroup={(item) => item.id === FIRST_OF_SECOND_GROUP}
+              style={{ flexDirection: "column", gap: 2 }}
+              itemStyle={{
+                height: 36,
+                paddingHorizontal: 13,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
+              {(item, marked) => (
+                <>
+                  <Icon name={item.icon} size={15} color={marked ? GLASS.ink : GLASS.icon} />
+                  <Text
+                    style={{
+                      color: marked ? GLASS.ink : GLASS.text,
+                      fontSize: 13,
+                      lineHeight: 18,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </>
+              )}
+            </Glide>
+          </Scroll>
+          }>
+            <SectionList items={filtered()} />
+          </If>
+        </View>
+      </If>
+      <If when={!isStacked() || !showsList()}>
+        <View
+          style={{
+            flex: 1,
+            paddingTop: isStacked() ? MOBILE_EDGE : 26,
+            paddingHorizontal: isStacked() ? MOBILE_EDGE : 26,
+            paddingBottom: isStacked() ? 0 : 20,
+            gap: isStacked() ? 14 : 18,
+            position: "relative",
+          }}
+        >
+          <If when={isStacked()}>
+            <BackTo
+              testID="settings-back"
+              label={settingsFromList() ? "All settings" : "Close settings"}
+              onPress={() => {
+                if (settingsFromList()) settingsListOpen.set(true);
+                else settingsOpen.set(false);
+              }}
+            />
+          </If>
+          <If when={!isStacked()} else={<PageTitle title={TITLES[settingsSection()]} />}>
             <Text
               style={{
                 color: "#ffffff",
-                fontSize: isStacked() ? 20 : 24,
+                fontSize: 24,
                 fontWeight: "700",
                 letterSpacing: -0.3,
               }}
             >
               {TITLES[settingsSection()]}
             </Text>
+          </If>
 
-            <Scroll style={{ flex: 1 }} contentStyle={{ paddingBottom: 16 }}>
-              <View
-                style={{
-                  opacity: paneAnim,
-                  transform: [
-                    {
-                      translateX: paneAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [12, 0],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <SectionBody />
+          <Scroll style={{ flex: 1 }} contentStyle={{ paddingBottom: isStacked() ? 24 : 16 }}>
+            <View
+              style={{
+                opacity: paneAnim,
+                transform: [
+                  {
+                    translateX: paneAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [isStacked() ? 28 : 12, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <SectionBody />
+            </View>
+          </Scroll>
+        </View>
+      </If>
+    </>
+  );
+
+  return (
+    <If when={modalPresence.mounted()}>
+      <If
+        when={isStacked()}
+        else={
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 80,
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 20,
+              pointerEvents: modalPresence.interactive() ? "auto" : "none",
+            }}
+          >
+            <Backdrop
+              testID="settings-backdrop"
+              presence={modalPresence}
+              onPress={() => settingsOpen.set(false)}
+            />
+            <Morph
+              presence={modalPresence}
+              testID="settings-modal"
+              radius={32}
+              shadow="0 28px 68px rgba(0,0,0,0.75)"
+              style={{ width: 780, maxWidth: "96%", height: 600, maxHeight: "90%" }}
+              surface={{
+                flexDirection: "row",
+                backgroundColor: GLASS.panel,
+                backgroundImage: GLASS.sheen,
+                borderWidth: 1,
+                borderColor: GLASS.hairline,
+              }}
+            >
+              <View style={{ position: "absolute", top: 18, right: 18, zIndex: 10 }}>
+                <RoundButton
+                  testID="settings-close"
+                  icon="close"
+                  label="Close settings"
+                  filled
+                  size={34}
+                  onPress={() => settingsOpen.set(false)}
+                />
               </View>
-            </Scroll>
+              {content()}
+            </Morph>
           </View>
-        </Morph>
-      </View>
+        }
+      >
+        {/* A screen of its own, that comes in from the side */}
+        <View
+          testID="settings-modal"
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            zIndex: 80,
+            backgroundColor: "#000000",
+            pointerEvents: modalPresence.interactive() ? "auto" : "none",
+            transform: [
+              {
+                translateX: modalPresence.progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [windowSize().width, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          {content()}
+        </View>
+      </If>
     </If>
   );
 }
