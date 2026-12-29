@@ -1,6 +1,6 @@
 pkgbase = codaplayer-bin
 	pkgdesc = OLED-dark desktop music player with synced lyrics
-	pkgver = 1.0.2
+	pkgver = 1.2.0
 	pkgrel = 1
 	url = https://github.com/XyrelTenz/CodaPlayer
 	arch = x86_64
@@ -16,7 +16,7 @@ pkgbase = codaplayer-bin
 	conflicts = codaplayer
 	options = !strip
 	options = !debug
-	source = https://github.com/XyrelTenz/CodaPlayer/releases/download/v1.0.2/CodaPlayer-1.0.2-linux-x86_64.tar.gz
-	sha256sums = 2d5f0049f77211222ec1fdcf3b1b800bec44376b563398473b1f1efa7842d7cd
+	source = https://github.com/XyrelTenz/CodaPlayer/releases/download/v1.2.0/CodaPlayer-1.2.0-linux-x86_64.tar.gz
+	sha256sums = 55a448ea5346a7cd836de8edec922d4fbe2e0ed7547703c65dd1024589929c61
 
 pkgname = codaplayer-bin
