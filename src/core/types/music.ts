@@ -1,4 +1,4 @@
-export type ViewId = "home" | "library" | "folders" | "search";
+export type ViewId = "home" | "library" | "folders" | "search" | "profile";
 
 export type LibraryTab = "all" | "playlists" | "liked" | "history" | "devices";
 

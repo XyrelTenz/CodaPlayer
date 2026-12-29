@@ -27,6 +27,25 @@ test("a phone-sized window has no minimize, maximize and close buttons", async (
   expect(desktop.shows("id:window-controls")).toBe(true);
 });
 
+test("the profile is a screen, and the settings another behind it", async () => {
+  const app = await openPhone();
+  await app.press("id:tab-profile");
+  await app.wait(700);
+  expect(app.shows("id:profile-screen")).toBe(true);
+  await app.press("id:profile-settings");
+  await app.wait(500);
+  const settings = app.layout("id:settings-modal")!;
+  expect([settings.x, settings.y, settings.width, settings.height]).toEqual([0, 0, 390, 844]);
+  await app.press("id:settings-nav-playback");
+  await app.press("id:settings-back");
+  await app.press("id:settings-nav-audio-lab");
+  expect(app.texts()).toContain("Equalizer");
+  await app.press("id:settings-back");
+  await app.press("id:settings-close");
+  await app.waitFor("id:settings-modal", { state: "gone" });
+  expect(app.shows("id:profile-screen")).toBe(true);
+});
+
 test("a row that overflows is dragged with the mouse, without playing what is under it", async () => {
   const app = await openPhone();
   const before = app.layout("id:card-recent-waste-of-time")!.x;
@@ -74,17 +93,4 @@ test("the player closes when its line is pulled down far enough, or pressed", as
   await app.press("id:np-close");
   await app.wait(600);
   expect(isOpen()).toBe(false);
-});
-
-test("a phone-sized window has the settings behind the profile", async () => {
-  const app = await openPhone();
-  await app.press("id:tab-profile");
-  await app.waitFor("id:profile-settings");
-  await app.wait(400);
-  await app.press("id:profile-settings");
-  await app.waitFor("id:settings-modal");
-  expect(app.texts()).toContain("Equalizer");
-  await app.press("id:settings-close");
-  await app.waitFor("id:settings-modal", { state: "gone" });
-  expect(app.shows("id:profile-popover")).toBe(false);
 });

@@ -38,6 +38,7 @@ import { HomeScreen } from "../features/home/HomeScreen";
 import { LibraryScreen } from "../features/library/LibraryScreen";
 import { PageStack } from "../features/media/PageStack";
 import { NowPlayingSheet } from "../features/now-playing/NowPlayingSheet";
+import { ProfileScreen } from "../features/profile/ProfileScreen";
 import { SearchScreen } from "../features/search/SearchScreen";
 import { SettingsSheet } from "../features/settings/SettingsSheet";
 import { AddToPlaylistModal } from "../shared/overlays/AddToPlaylistModal";
@@ -146,6 +147,9 @@ export function AppShell() {
         </If>
         <If when={activeView() === "search"}>
           <SearchScreen />
+        </If>
+        <If when={activeView() === "profile"}>
+          <ProfileScreen />
         </If>
         <If when={activeView() === "folders"}>
           <FoldersScreen />

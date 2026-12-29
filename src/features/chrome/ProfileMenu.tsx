@@ -1,7 +1,6 @@
 import { Text, View, type ViewStyle } from "nsh";
 import { createPresence, notePress } from "../../core/motion";
 import {
-  isMobile,
   nowPlayingOpen,
   openSettings,
   profilePopoverOpen,
@@ -14,13 +13,11 @@ import { GLASS } from "../../shared/glass";
 function PopoverRow(props: {
   icon: IconName;
   label: string;
-  testID?: string;
   onPress: () => void;
 }) {
   let width = 0;
   return (
     <View
-      testID={props.testID}
       role="button"
       onLayout={(e) => {
         width = e.bounds.size.width;
@@ -50,7 +47,7 @@ function PopoverRow(props: {
   );
 }
 
-/** Grows out of the profile button, wherever that is: `style` places it. */
+/** Grows out of the sidebar's profile button; `style` places it. */
 export function ProfileMenu(props: { shown: boolean; style: ViewStyle }) {
   const popover = createPresence(
     () => profilePopoverOpen() && props.shown && !nowPlayingOpen(),
@@ -111,24 +108,7 @@ export function ProfileMenu(props: { shown: boolean; style: ViewStyle }) {
           label="Manage profile"
           onPress={() => openSettings("profiles")}
         />
-        {/* The way to all settings where there is no sidebar; they start with the Audio Lab */}
-        <If
-          when={isMobile()}
-          else={
-            <PopoverRow
-              icon="sliders"
-              label="Audio Lab"
-              onPress={() => openSettings("audio-lab")}
-            />
-          }
-        >
-          <PopoverRow
-            testID="profile-settings"
-            icon="settings"
-            label="Settings"
-            onPress={() => openSettings("audio-lab")}
-          />
-        </If>
+        <PopoverRow icon="sliders" label="Audio Lab" onPress={() => openSettings("audio-lab")} />
       </Morph>
     </If>
   );

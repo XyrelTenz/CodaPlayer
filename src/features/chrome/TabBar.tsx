@@ -1,6 +1,6 @@
 import { View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
 import type { JSX } from "nsh";
-import { SPRING_SNAPPY, createPresence, notePress } from "../../core/motion";
+import { SPRING_SNAPPY, createPresence } from "../../core/motion";
 import {
   MOBILE_FOOT,
   TAB_BAR_HEIGHT,
@@ -8,21 +8,19 @@ import {
   activeView,
   libraryTab,
   nowPlayingOpen,
-  profilePopoverOpen,
   showView,
   tabBarWidth,
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
-import { Icon } from "../../shared/components/Icons";
 import { GLASS } from "../../shared/glass";
-import { ProfileMenu } from "./ProfileMenu";
 import { MarkedIcon, type Destination } from "./destinations";
 
-/** With the profile, four in all: more would crowd a phone. Folders are found in the library. */
+/** Four at most: more would crowd a phone. Folders are found in the library. */
 const PAGES: (Destination & { id: ViewId })[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "search", label: "Search", icon: "search" },
   { id: "library", label: "Library", icon: "library" },
+  { id: "profile", label: "Profile", icon: "user" },
 ];
 const PAD = 6;
 const MARK_HEIGHT = TAB_BAR_HEIGHT - 2 - PAD * 2;
@@ -41,10 +39,7 @@ function Tab(props: {
       role="button"
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}
-      onPress={(e) => {
-        notePress(e, { width: props.width, height: TAB_BAR_HEIGHT - 2, radius: 26, icon: "user" });
-        props.onPress();
-      }}
+      onPress={() => props.onPress()}
       style={{
         width: props.width,
         height: "100%",
@@ -64,7 +59,7 @@ function Tab(props: {
 /** The mobile view's way around: the sidebar's glass, lying at the foot of the window. */
 export function TabBar() {
   const presence = createPresence(() => !nowPlayingOpen(), { exitDuration: 140 });
-  const tabWidth = () => (tabBarWidth() - 2 - PAD * 2) / (PAGES.length + 1);
+  const tabWidth = () => (tabBarWidth() - 2 - PAD * 2) / PAGES.length;
   const activeSlot = () => {
     const at = activeView();
     return PAGES.findIndex((page) => page.id === (at === "folders" ? "library" : at));
@@ -79,7 +74,6 @@ export function TabBar() {
 
   const goTo = (id: ViewId) => {
     if (id === "library" && activeView() !== "library") libraryTab.set("all");
-    profilePopoverOpen.set(false);
     showView(id);
   };
 
@@ -107,26 +101,10 @@ export function TabBar() {
           left: 0,
           right: 0,
           bottom: 0,
-          // Over the mini player, for the profile menu to cover it
           zIndex: 73,
           pointerEvents: "none",
         }}
       >
-        <If when={profilePopoverOpen() && !nowPlayingOpen()}>
-          <View
-            accessibilityElementsHidden
-            onPress={() => profilePopoverOpen.set(false)}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              pointerEvents: "auto",
-            }}
-          />
-        </If>
-
         <If when={presence.mounted()}>
           <View
             testID="tab-bar"
@@ -188,30 +166,8 @@ export function TabBar() {
                 <MarkedIcon item={page} slot={slot} marker={marker} size={23} markedColor="#ffffff" />
               </Tab>
             ))}
-            <Tab
-              testID="tab-profile"
-              label="Profile"
-              selected={profilePopoverOpen()}
-              width={tabWidth()}
-              onPress={() => profilePopoverOpen.update((v) => !v)}
-            >
-              <Icon
-                name="user"
-                solid={profilePopoverOpen()}
-                size={23}
-                color={profilePopoverOpen() ? "#ffffff" : GLASS.icon}
-              />
-            </Tab>
           </View>
         </If>
-
-        <ProfileMenu
-          shown
-          style={{
-            right: Math.round((windowSize().width - tabBarWidth()) / 2),
-            bottom: TAB_BAR_MARGIN + TAB_BAR_HEIGHT + 8,
-          }}
-        />
       </View>
     </>
   );
