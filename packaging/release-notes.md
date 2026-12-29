@@ -1,7 +1,8 @@
 ## CodaPlayer on Android
 
-- The first version for Android phones, as an APK to download below
-- The equalizer is only on Linux for now
+- The first version for Android phones, as an APK (`CodaPlayer-1.2.0-android.apk`) to download below
+- For Android 8 or newer, on a 64-bit phone
+- Not there yet: the equalizer, and controls in the notifications
 - Android asks you to allow installing apps from your browser the first time
 
 ## A mobile view
