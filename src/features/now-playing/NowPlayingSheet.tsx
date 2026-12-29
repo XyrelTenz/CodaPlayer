@@ -26,15 +26,18 @@ import { MoreActionsMenu } from "./MoreActionsMenu";
 import { PlayerControls, PlayerToolbar } from "./PlayerControls";
 import { QueuePane } from "./QueuePane";
 import { FlowerGraphic } from "./FlowerGraphic";
+import { GrabLine, PullArea } from "./GrabLine";
 import {
   FLOWER_SIZE,
   contentY,
+  dragY,
   flowerDepth,
   flowerOpacity,
   flowerPetals,
   flowerScale,
   flowerTurn,
   flowerY,
+  isPulled,
   playerMounted,
   scrimOpacity,
   sheetOpacity,
@@ -43,14 +46,25 @@ import {
 
 /** What everything in a narrow window lines up with, the buttons in the corner included. */
 const STACKED_EDGE = 16;
-/** Down to below the buttons in the corner. */
-const BELOW_BUTTONS = STACKED_EDGE + 40 + 8;
+/** Down to below the button in the corner, or the grab line alone. */
+const BELOW_BUTTON = STACKED_EDGE + 40 + 8;
+const BELOW_LINE = 44;
+/** The corners of the player while it is off the window's top. */
+const PULLED_RADIUS = 28;
 /** The toolbar's column, which the lyrics and the queue keep clear of. */
 const TOOLBAR_ROOM = 84;
 const ABOVE_CONTROLS = 12;
 /** From the toolbar's foot to its volume button. */
 const VOLUME_RISE = 148;
 const VOLUME_WIDTH = 232;
+
+/** Down only: there is nothing under the window's foot to show. */
+const pulledDown = dragY.interpolate({
+  inputRange: [0, 1],
+  outputRange: [0, 1],
+  extrapolateLeft: "clamp",
+  extrapolateRight: "extend",
+});
 
 export function NowPlayingSheet() {
   const win = currentWindow();
@@ -181,6 +195,9 @@ export function NowPlayingSheet() {
             backgroundColor: shellTint(),
             overflow: "hidden",
             opacity: Animated.add(sheetOpacity, backdropWarmth),
+            borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
+            borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
+            transform: [{ translateY: pulledDown }],
           }}
         >
           <If when={settings().ambientBackdrop}>
@@ -304,7 +321,9 @@ export function NowPlayingSheet() {
               outputRange: [0, 1],
               extrapolate: "clamp",
             }),
-            transform: [{ translateY: contentY }],
+            borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
+            borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
+            transform: [{ translateY: contentY }, { translateY: pulledDown }],
           }}
         >
           <View
@@ -319,6 +338,23 @@ export function NowPlayingSheet() {
             <View
               style={{
                 position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: BELOW_LINE,
+                zIndex: 63,
+              }}
+            >
+              <PullArea testID="np-pull-top" active>
+                <View style={{ alignItems: "center" }}>
+                  <GrabLine />
+                </View>
+              </PullArea>
+            </View>
+
+            <View
+              style={{
+                position: "absolute",
                 top: STACKED_EDGE,
                 left: STACKED_EDGE,
                 zIndex: 64,
@@ -327,19 +363,6 @@ export function NowPlayingSheet() {
                 gap: 8,
               }}
             >
-              <IconButton
-                testID="np-close"
-                icon="close"
-                label="Close Now Playing"
-                tone="tonal"
-                height={40}
-                iconSize={16}
-                onPress={() => {
-                  moreMenuOpen.set(false);
-                  volumePopoverOpen.set(false);
-                  nowPlayingOpen.set(false);
-                }}
-              />
               <If when={!isMobile()}>
                 <IconButton
                   testID="np-fullscreen"
@@ -422,13 +445,14 @@ export function NowPlayingSheet() {
                     </View>
                   </View>
 
-                  <View style={{ flex: 1 }}>
+                  {/* The cover can be pulled down too, not only the line */}
+                  <PullArea testID="np-pull-cover" active={!nowPlayingPanelOpen()}>
                     <If when={panelPresence.mounted()}>
                       <View
                         testID="np-panel"
                         style={{
                           flex: 1,
-                          paddingTop: BELOW_BUTTONS,
+                          paddingTop: isMobile() ? BELOW_LINE : BELOW_BUTTON,
                           paddingLeft: STACKED_EDGE,
                           paddingRight: TOOLBAR_ROOM,
                           paddingBottom: ABOVE_CONTROLS,
@@ -452,7 +476,7 @@ export function NowPlayingSheet() {
                         </If>
                       </View>
                     </If>
-                  </View>
+                  </PullArea>
                   <View
                     onLayout={(e) => {
                       controlsHeight.set(Math.round(e.bounds.size.height));

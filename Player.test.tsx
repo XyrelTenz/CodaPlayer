@@ -93,8 +93,7 @@ test("a narrow window shows the cover, the lyrics or the queue, one at a time", 
   const { app, frame } = await openPlayer(680, 1071);
   const edge = frame("np-title").x;
   const title = frame("np-title").y;
-  expect(frame("np-close").x).toBe(edge);
-  expect(frame("np-close").y).toBe(edge);
+  expect(frame("np-close").x + frame("np-close").width / 2).toBe(340);
   expect(frame("lyrics-list").x).toBe(edge);
   expect(frame("lyrics-list").height).toBeGreaterThan(700);
   // The choices stand on the right, beside what they show

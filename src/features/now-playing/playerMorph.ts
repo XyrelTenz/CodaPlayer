@@ -9,15 +9,17 @@ import {
   untracked,
   windowSize,
 } from "nsh";
-import { EASE_EMPHASIZED, EASE_IN_EXIT, SPRING_SPATIAL } from "../../core/motion";
+import { EASE_EMPHASIZED, EASE_IN_EXIT, SPRING_POP, SPRING_SPATIAL } from "../../core/motion";
 import {
   MINI_PLAYER_GAP,
   TAB_BAR_HEIGHT,
   TAB_BAR_MARGIN,
   isMobile,
+  moreMenuOpen,
   nowPlayingOpen,
   playerStarted,
   tabBarWidth,
+  volumePopoverOpen,
 } from "../../core/state";
 
 /*
@@ -39,6 +41,11 @@ const REVEAL_DELAY_MS = 430;
 const REVEAL_MS = 170;
 const CLOSE_MS = 180;
 const CONTENT_RISE = 28;
+/** Let go farther down than this, or flicked, the player closes; otherwise it goes back up. */
+const CLOSE_AT = 140;
+const FLICK = 450;
+/** The rest of the way down, at the speed it was let go. */
+const SPRING_AWAY = { stiffness: 240, damping: 32, mass: 1 } as const;
 
 /**
  * The flower's box, and how far its outline reaches from the center. Under 256 points the
@@ -93,6 +100,14 @@ export const sheetOpacity = createAnimatedValue(0);
  */
 export const contentY = createAnimatedValue(0);
 
+/** How far the player is pulled down; the drag itself drives it. */
+export const dragY = createAnimatedValue(0);
+export const isPulled = signal(false);
+/** The grab line without a pull: -1 as the player comes up, 0 at rest, 1 as it goes down. */
+export const gripBend = createAnimatedValue(0);
+
+let thrown: { velocity: number } | null = null;
+
 let running: { stop(): void } | null = null;
 let runId = 0;
 
@@ -108,6 +123,31 @@ function rest(open: boolean) {
   flowerOpacity.set(0);
   sheetOpacity.set(open ? 1 : 0);
   contentY.set(0);
+  dragY.set(0);
+  isPulled.set(false);
+  gripBend.set(0);
+}
+
+export function pickUp() {
+  if (!nowPlayingOpen()) return;
+  moreMenuOpen.set(false);
+  volumePopoverOpen.set(false);
+  isPulled.set(true);
+}
+
+export function letGo(distance: number, velocity: number, cancelled: boolean) {
+  if (!nowPlayingOpen()) return;
+  const isFlicked = velocity > FLICK;
+  const isFarDown = distance > CLOSE_AT && velocity > -FLICK;
+  const closes = !cancelled && distance > 0 && (isFlicked || isFarDown);
+  if (closes) {
+    thrown = { velocity: Math.max(0, velocity) };
+    nowPlayingOpen.set(false);
+    return;
+  }
+  Animated.spring(dragY, { toValue: 0, velocity, ...SPRING_SPATIAL }).start(({ finished }) => {
+    if (finished) isPulled.set(false);
+  });
 }
 
 function play(id: number, animation: ReturnType<typeof Animated.parallel>, done: () => void) {
@@ -134,6 +174,7 @@ function open(id: number) {
   flowerTurn.set(0);
   flowerPetals.set(0);
   flowerDepth.set(0);
+  gripBend.set(-1);
 
   LayoutAnimation.configureNext({
     duration: SQUEEZE_MS,
@@ -170,6 +211,10 @@ function open(id: number) {
         Animated.delay(REVEAL_DELAY_MS),
         Animated.spring(contentY, { toValue: 0, ...SPRING_SPATIAL }),
       ]),
+      Animated.sequence([
+        Animated.delay(REVEAL_DELAY_MS + REVEAL_MS),
+        Animated.spring(gripBend, { toValue: 0, ...SPRING_POP }),
+      ]),
     ]),
     () => rest(true),
   );
@@ -183,16 +228,31 @@ function close(id: number) {
   flowerOpacity.set(0);
   pillScale.set(0.88);
 
-  // The player slips back toward the pill while the pill springs up to meet it
+  const throwing = thrown;
+  thrown = null;
+  // Pulled down, the player goes on down; otherwise it slips back toward the pill. Either way
+  // the pill springs up to meet it
+  const leaves = throwing
+    ? [
+        Animated.spring(dragY, {
+          toValue: windowSize().height,
+          velocity: throwing.velocity,
+          ...SPRING_AWAY,
+        }),
+      ]
+    : [
+        Animated.timing(sheetOpacity, { toValue: 0, duration: CLOSE_MS, easing: EASE_IN_EXIT }),
+        Animated.timing(contentY, {
+          toValue: pillMetrics().docked ? CONTENT_RISE : -CONTENT_RISE,
+          duration: CLOSE_MS,
+          easing: EASE_IN_EXIT,
+        }),
+        Animated.timing(gripBend, { toValue: 1, duration: 120 }),
+      ];
   play(
     id,
     Animated.parallel([
-      Animated.timing(sheetOpacity, { toValue: 0, duration: CLOSE_MS, easing: EASE_IN_EXIT }),
-      Animated.timing(contentY, {
-        toValue: pillMetrics().docked ? CONTENT_RISE : -CONTENT_RISE,
-        duration: CLOSE_MS,
-        easing: EASE_IN_EXIT,
-      }),
+      ...leaves,
       Animated.timing(pillOpacity, { toValue: 1, duration: 120, delay: 60 }),
       Animated.timing(pillContentOpacity, { toValue: 1, duration: 140, delay: 80 }),
       Animated.sequence([
