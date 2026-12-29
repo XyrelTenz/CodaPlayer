@@ -5,6 +5,8 @@ import { ACCENT_THEMES } from "../../core/data/themes";
 import { createKeyedEntrance, createPresence } from "../../core/motion";
 import {
   MOBILE_EDGE,
+  mobileTop,
+  safeBottom,
   formattedListenedTime,
   isMobile,
   removeSearchHistory,
@@ -572,7 +574,7 @@ function SectionBody() {
 /** The sections as a list of cards, for a window with room for only the list or one of them. */
 function SectionList(props: { items: NavDef[] }) {
   return (
-    <Scroll scrollbar={false} style={{ flex: 1 }} contentStyle={{ gap: 10, paddingBottom: 24 }}>
+    <Scroll scrollbar={false} style={{ flex: 1 }} contentStyle={{ gap: 10, paddingBottom: 24 + safeBottom() }}>
       <Each of={props.items} key={(item) => item.id}>
         {(item) => (
           <CardRow
@@ -632,7 +634,7 @@ export function SettingsSheet() {
             backgroundColor: isStacked() ? undefined : "rgba(0,0,0,0.30)",
             borderRightWidth: isStacked() ? 0 : 1,
             borderRightColor: GLASS.hairline,
-            paddingTop: isStacked() ? MOBILE_EDGE : 24,
+            paddingTop: isStacked() ? mobileTop() : 24,
             paddingHorizontal: isStacked() ? MOBILE_EDGE : 14,
             paddingBottom: isStacked() ? 0 : 14,
             gap: 12,
@@ -734,7 +736,7 @@ export function SettingsSheet() {
         <View
           style={{
             flex: 1,
-            paddingTop: isStacked() ? MOBILE_EDGE : 26,
+            paddingTop: isStacked() ? mobileTop() : 26,
             paddingHorizontal: isStacked() ? MOBILE_EDGE : 26,
             paddingBottom: isStacked() ? 0 : 20,
             gap: isStacked() ? 14 : 18,
@@ -764,7 +766,7 @@ export function SettingsSheet() {
             </Text>
           </If>
 
-          <Scroll style={{ flex: 1 }} contentStyle={{ paddingBottom: isStacked() ? 24 : 16 }}>
+          <Scroll style={{ flex: 1 }} contentStyle={{ paddingBottom: isStacked() ? 24 + safeBottom() : 16 }}>
             <View
               style={{
                 opacity: paneAnim,

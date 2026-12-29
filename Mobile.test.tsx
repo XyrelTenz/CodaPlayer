@@ -125,6 +125,41 @@ test("the mini player grows into the player and goes back into itself", async ()
   expect([pill.x, pill.width]).toEqual([bar.x, bar.width]);
 });
 
+test("nothing to read or press is under the status bar or the home handle", async () => {
+  const area = { top: 52, bottom: 24 };
+  const app = await open("./App.tsx", {
+    width: 390,
+    height: 844,
+    platform: "android",
+    colorScheme: "dark",
+    safeArea: area,
+  });
+  const top = async (id: string) => (await app.layout(`id:${id}`))!.y;
+  const bottom = async (id: string) => {
+    const box = (await app.layout(`id:${id}`))!;
+    return box.y + box.height;
+  };
+  expect(await bottom("tab-bar")).toBeLessThanOrEqual(844 - area.bottom);
+  await app.press("id:tab-search");
+  expect(await top("search-profile")).toBeGreaterThanOrEqual(area.top);
+  await app.press("id:tab-library");
+  expect(await top("library-folders")).toBeGreaterThanOrEqual(area.top);
+  await app.press("id:tab-profile");
+  await app.press("id:profile-settings");
+  await app.wait(500);
+  expect(await top("settings-close")).toBeGreaterThanOrEqual(area.top);
+  await app.press("id:settings-close");
+  await app.wait(500);
+
+  await app.press("id:tab-home");
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(400);
+  expect(await bottom("mini-player")).toBeLessThan(await top("tab-bar"));
+  await app.press("id:mini-player-open");
+  await app.wait(1200);
+  expect(await top("np-close")).toBeGreaterThanOrEqual(area.top);
+});
+
 test("the mini player opens pulled up, and stops the music pulled down", async () => {
   const app = await openPhone();
   await app.press("id:card-recent-waste-of-time");

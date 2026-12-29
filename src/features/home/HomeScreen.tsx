@@ -3,7 +3,7 @@ import { HERO_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
   MOBILE_EDGE,
-  MOBILE_FOOT,
+  mobileFoot,
   SIDEBAR_INSET,
   currentTrackId,
   getTrack,
@@ -160,7 +160,7 @@ export function HomeScreen() {
     <Scroll
       testID="home-screen"
       style={{ flex: 1, backgroundColor: "#000000" }}
-      contentStyle={{ paddingBottom: isMobile() ? MOBILE_FOOT : 48 }}
+      contentStyle={{ paddingBottom: isMobile() ? mobileFoot() : 48 }}
     >
       <View
         style={{

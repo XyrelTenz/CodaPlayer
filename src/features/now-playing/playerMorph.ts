@@ -14,13 +14,13 @@ import { EASE_EMPHASIZED, EASE_IN_EXIT, SPRING_POP, SPRING_SPATIAL } from "../..
 import {
   MINI_PLAYER_GAP,
   TAB_BAR_HEIGHT,
-  TAB_BAR_MARGIN,
   closePlayerMenus,
   dismissPlayer,
   isMobile,
   nowPlayingOpen,
   nowPlayingPanelOpen,
   playerStarted,
+  tabBarBottom,
   tabBarWidth,
 } from "../../core/state";
 
@@ -89,7 +89,7 @@ export function pillMetrics() {
   const medium = !docked && w < 900;
   const width = docked ? tabBarWidth() : medium ? 380 : 468;
   const height = docked ? 56 : 48;
-  const top = docked ? h - TAB_BAR_MARGIN - TAB_BAR_HEIGHT - MINI_PLAYER_GAP - height : 10;
+  const top = docked ? h - tabBarBottom() - TAB_BAR_HEIGHT - MINI_PLAYER_GAP - height : 10;
   return { docked, medium, width, height, top };
 }
 

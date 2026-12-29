@@ -14,6 +14,7 @@ import {
   openSettings,
   playNextInQueue,
   searchQuery,
+  safeTop,
   settings,
   shareTrack,
   showToast,
@@ -82,7 +83,7 @@ export function MoreActionsMenu(props: { toolbarBottom: number; presence: Presen
   const track = () => currentTrack();
   // Level with the toolbar, or lower where it would not fit above it
   const bottom = () =>
-    Math.max(20, Math.min(props.toolbarBottom, windowSize().height - TOP_ROOM - MENU_HEIGHT));
+    Math.max(20, Math.min(props.toolbarBottom, windowSize().height - TOP_ROOM - safeTop() - MENU_HEIGHT));
   const isDownloaded = () => downloadedIds().includes(track().id);
 
   const cycleCoverQuality = () => {

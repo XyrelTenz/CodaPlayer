@@ -1,4 +1,4 @@
-import { signal, windowSize } from "nsh";
+import { safeArea, signal, windowSize } from "nsh";
 import { animateLayoutChange } from "../motion";
 import type { LibraryTab, NowPlayingPanel, ViewId } from "../types/music";
 import type { SettingsSectionId } from "../types/settings";
@@ -17,12 +17,17 @@ const MOBILE_MAX_WIDTH = 720;
 export const isMobile = () => (windowSize().width || 1280) < MOBILE_MAX_WIDTH;
 /** What everything lines up with on the left and right in the mobile view. */
 export const MOBILE_EDGE = 16;
+/** What the status bar and the home handle of a phone cover; the rest of the app goes under them. */
+export const safeTop = () => (isMobile() ? safeArea().top : 0);
+export const safeBottom = () => (isMobile() ? safeArea().bottom : 0);
+/** Where a screen's content starts in the mobile view. */
+export const mobileTop = () => safeTop() + MOBILE_EDGE;
 /** The tab bar floats; the mini player sits on top of it, as wide. */
 export const TAB_BAR_HEIGHT = 64;
-export const TAB_BAR_MARGIN = 12;
 export const MINI_PLAYER_GAP = 8;
+export const tabBarBottom = () => Math.max(12, safeBottom() + 4);
 /** Down to the mini player and a little more: what a page leaves free at its foot. */
-export const MOBILE_FOOT = 164;
+export const mobileFoot = () => tabBarBottom() + 152;
 export const tabBarWidth = () => Math.min(420, (windowSize().width || 1280) - MOBILE_EDGE * 2);
 
 export const nowPlayingOpen = signal(false);

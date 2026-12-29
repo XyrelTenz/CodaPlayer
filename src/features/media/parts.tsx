@@ -2,7 +2,8 @@ import { Text, View, createAnimatedValue, reduceMotion, type JSX } from "nsh";
 import { EASE_OUT_EXPO } from "../../core/motion";
 import {
   MOBILE_EDGE,
-  MOBILE_FOOT,
+  mobileFoot,
+  mobileTop,
   SIDEBAR_INSET,
   closePage,
   isMobile,
@@ -23,7 +24,7 @@ export const leftInset = () => {
   return sidebarExpanded() ? SIDEBAR_INSET : 60;
 };
 export const rightInset = () => (isMobile() ? MOBILE_EDGE : 32);
-export const bottomInset = () => (isMobile() ? MOBILE_FOOT : 52);
+export const bottomInset = () => (isMobile() ? mobileFoot() : 52);
 
 export const contentOf = (id: string): MediaPage | undefined => {
   const found = pageContents()[id];
@@ -35,7 +36,7 @@ export function BackButton() {
     <View
       style={{
         position: "absolute",
-        top: isMobile() ? MOBILE_EDGE : 12,
+        top: isMobile() ? mobileTop() : 12,
         left: leftInset(),
         zIndex: 5,
         borderRadius: 19,

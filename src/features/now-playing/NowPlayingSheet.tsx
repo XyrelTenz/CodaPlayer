@@ -24,6 +24,8 @@ import {
   nowPlayingPanelOpen,
   playerBarOpen,
   setVolume,
+  safeBottom,
+  safeTop,
   settings,
   toggleMute,
   volume,
@@ -474,12 +476,12 @@ export function NowPlayingSheet() {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: BELOW_LINE,
+                height: safeTop() + BELOW_LINE,
                 zIndex: 63,
               }}
             >
               <PullArea testID="np-pull-top" active>
-                <View style={{ alignItems: "center" }}>
+                <View style={{ alignItems: "center", paddingTop: safeTop() }}>
                   <GrabLine />
                 </View>
               </PullArea>
@@ -586,7 +588,7 @@ export function NowPlayingSheet() {
                         testID="np-panel"
                         style={{
                           flex: 1,
-                          paddingTop: isMobile() ? BELOW_LINE : BELOW_BUTTON,
+                          paddingTop: isMobile() ? safeTop() + BELOW_LINE : BELOW_BUTTON,
                           paddingLeft: STACKED_EDGE,
                           paddingRight: STACKED_EDGE,
                           paddingBottom: ABOVE_CONTROLS,
@@ -615,7 +617,7 @@ export function NowPlayingSheet() {
                     onLayout={(e) => {
                       controlsHeight.set(Math.round(e.bounds.size.height));
                     }}
-                    style={{ paddingHorizontal: STACKED_EDGE, paddingBottom: 24 }}
+                    style={{ paddingHorizontal: STACKED_EDGE, paddingBottom: 24 + safeBottom() }}
                   >
                     <PlayerControls stacked={true} />
                   </View>

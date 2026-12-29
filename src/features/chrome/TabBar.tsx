@@ -2,15 +2,15 @@ import { View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh
 import type { JSX } from "nsh";
 import { SPRING_SNAPPY } from "../../core/motion";
 import {
-  MOBILE_FOOT,
+  mobileFoot,
   TAB_BAR_HEIGHT,
-  TAB_BAR_MARGIN,
   activeMatugen,
   activeView,
   libraryTab,
   nowPlayingOpen,
   searchOpen,
   showView,
+  tabBarBottom,
   tabBarWidth,
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
@@ -91,7 +91,7 @@ export function TabBar() {
           left: 0,
           right: 0,
           bottom: 0,
-          height: MOBILE_FOOT,
+          height: mobileFoot(),
           // Under the player, which grows out of the bars
           zIndex: 54,
           backgroundImage:
@@ -116,7 +116,7 @@ export function TabBar() {
             style={{
               position: "absolute",
               left: Math.round((windowSize().width - tabBarWidth()) / 2),
-              bottom: TAB_BAR_MARGIN,
+              bottom: tabBarBottom(),
               width: tabBarWidth(),
               height: TAB_BAR_HEIGHT,
               borderRadius: TAB_BAR_HEIGHT / 2,

@@ -1,7 +1,8 @@
 import { PanResponder, Scroll, Text, View, type JSX } from "nsh";
 import {
   MOBILE_EDGE,
-  MOBILE_FOOT,
+  mobileFoot,
+  mobileTop,
   SIDEBAR_INSET,
   activeMatugen,
   currentTrackId,
@@ -39,10 +40,10 @@ export function Page(props: { testID: string; children: JSX.Element }) {
         testID={props.testID}
         style={{ flex: 1 }}
         contentStyle={{
-          paddingTop: isMobile() ? 28 : 84,
+          paddingTop: isMobile() ? Math.max(28, mobileTop()) : 84,
           paddingLeft: leftPad(),
           paddingRight: isMobile() ? MOBILE_EDGE : 32,
-          paddingBottom: isMobile() ? MOBILE_FOOT : 52,
+          paddingBottom: isMobile() ? mobileFoot() : 52,
           gap: 24,
         }}
       >

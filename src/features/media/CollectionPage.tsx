@@ -1,5 +1,5 @@
 import { Scroll, Text, View } from "nsh";
-import { activeMatugen, isMobile, openPage, playAll, preloadOnHover } from "../../core/state";
+import { activeMatugen, isMobile, mobileTop, openPage, playAll, preloadOnHover } from "../../core/state";
 import type { MediaItem } from "../../core/types/media";
 import { MediaArtLarge, MediaArtSource } from "../../shared/components/MediaArt";
 import { TrackLength, TrackRow } from "../../shared/components/Page";
@@ -41,7 +41,7 @@ export function CollectionPage(props: { item: MediaItem }) {
       <Scroll
         style={{ flex: 1 }}
         contentStyle={{
-          paddingTop: isMobile() ? 74 : 92,
+          paddingTop: isMobile() ? mobileTop() + 58 : 92,
           paddingLeft: leftInset(),
           paddingRight: rightInset(),
           paddingBottom: bottomInset(),

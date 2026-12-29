@@ -14,7 +14,8 @@ import { Input } from "nsh/base";
 import { SPRING_SPATIAL, createPresence } from "../../core/motion";
 import {
   MOBILE_EDGE,
-  MOBILE_FOOT,
+  mobileFoot,
+  mobileTop,
   activeSearchFilter,
   addSearchHistory,
   mostPlayedTracks,
@@ -34,7 +35,6 @@ import { GridTitle, MoodCards } from "./MoodCards";
 import { FilterChip, LinkCard, isYoutubeLink } from "./parts";
 import { SearchResults } from "./SearchResults";
 
-const TOP = 16;
 const TITLE_HEIGHT = 62;
 const FIELD_HEIGHT = 48;
 const PROFILE_SIZE = 36;
@@ -202,9 +202,9 @@ export function PhoneSearch() {
             else if (y < UNFOLDS_AT) isScrolled.set(false);
           }}
           contentStyle={{
-            paddingTop: TOP + TITLE_HEIGHT + FIELD_HEIGHT + 32,
+            paddingTop: mobileTop() + TITLE_HEIGHT + FIELD_HEIGHT + 32,
             paddingHorizontal: MOBILE_EDGE,
-            paddingBottom: MOBILE_FOOT,
+            paddingBottom: mobileFoot(),
           }}
         >
           <MoodCards />
@@ -237,9 +237,9 @@ export function PhoneSearch() {
           <Scroll
             style={{ flex: 1 }}
             contentStyle={{
-              paddingTop: TOP + FIELD_HEIGHT + 24,
+              paddingTop: mobileTop() + FIELD_HEIGHT + 24,
               paddingHorizontal: MOBILE_EDGE,
-              paddingBottom: MOBILE_FOOT,
+              paddingBottom: mobileFoot(),
               gap: 18,
             }}
           >
@@ -261,7 +261,7 @@ export function PhoneSearch() {
           top: 0,
           left: 0,
           right: 0,
-          height: TOP + FIELD_HEIGHT + 28,
+          height: mobileTop() + FIELD_HEIGHT + 28,
           backgroundImage:
             "linear-gradient(to bottom, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.86) 55%, rgba(0,0,0,0.4) 82%, rgba(0,0,0,0) 100%)",
           opacity: fold,
@@ -272,7 +272,7 @@ export function PhoneSearch() {
       <View
         style={{
           position: "absolute",
-          top: TOP,
+          top: mobileTop(),
           left: MOBILE_EDGE,
           height: TITLE_HEIGHT,
           justifyContent: "center",
@@ -291,7 +291,7 @@ export function PhoneSearch() {
       <View
         style={{
           position: "absolute",
-          top: TOP + TITLE_HEIGHT,
+          top: mobileTop() + TITLE_HEIGHT,
           left: MOBILE_EDGE,
           right: MOBILE_EDGE,
           height: FIELD_HEIGHT,
@@ -367,7 +367,7 @@ export function PhoneSearch() {
       <View
         style={{
           position: "absolute",
-          top: TOP + (TITLE_HEIGHT - PROFILE_SIZE) / 2,
+          top: mobileTop() + (TITLE_HEIGHT - PROFILE_SIZE) / 2,
           right: MOBILE_EDGE,
           transform: [
             {
