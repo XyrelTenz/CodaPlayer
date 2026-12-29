@@ -5,6 +5,7 @@ import {
   MOBILE_FOOT,
   TAB_BAR_HEIGHT,
   TAB_BAR_MARGIN,
+  activeMatugen,
   activeView,
   libraryTab,
   nowPlayingOpen,
@@ -12,7 +13,6 @@ import {
   tabBarWidth,
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
-import { GLASS } from "../../shared/glass";
 import { MarkedIcon, type Destination } from "./destinations";
 
 /** Four at most: more would crowd a phone. Folders are found in the library. */
@@ -23,7 +23,7 @@ const PAGES: (Destination & { id: ViewId })[] = [
   { id: "profile", label: "Profile", icon: "user" },
 ];
 const PAD = 6;
-const MARK_HEIGHT = TAB_BAR_HEIGHT - 2 - PAD * 2;
+const MARK_HEIGHT = TAB_BAR_HEIGHT - PAD * 2;
 
 function Tab(props: {
   testID: string;
@@ -59,7 +59,7 @@ function Tab(props: {
 /** The mobile view's way around: the sidebar's glass, lying at the foot of the window. */
 export function TabBar() {
   const presence = createPresence(() => !nowPlayingOpen(), { exitDuration: 140 });
-  const tabWidth = () => (tabBarWidth() - 2 - PAD * 2) / PAGES.length;
+  const tabWidth = () => (tabBarWidth() - PAD * 2) / PAGES.length;
   const activeSlot = () => {
     const at = activeView();
     return PAGES.findIndex((page) => page.id === (at === "folders" ? "library" : at));
@@ -118,12 +118,9 @@ export function TabBar() {
               flexDirection: "row",
               paddingHorizontal: PAD,
               overflow: "hidden",
-              // Over the page: much has to be held back for the labels to read
-              backgroundColor: "rgba(16, 16, 18, 0.95)",
-              backgroundImage: GLASS.sheen,
-              backdropFilter: "blur(18px)",
-              borderWidth: 1,
-              borderColor: GLASS.hairline,
+              // The mini player's, for the two to be one set in the song's colors
+              backgroundColor: activeMatugen().surfaceContainerHigh,
+              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
               opacity: presence.progress,
               transform: [
                 {
@@ -144,7 +141,7 @@ export function TabBar() {
                 width: tabWidth(),
                 height: MARK_HEIGHT,
                 borderRadius: MARK_HEIGHT / 2,
-                backgroundColor: "rgba(255, 255, 255, 0.13)",
+                backgroundColor: activeMatugen().secondaryContainer,
                 transform: [
                   {
                     translateX: marker.interpolate({
@@ -163,7 +160,7 @@ export function TabBar() {
                 width={tabWidth()}
                 onPress={() => goTo(page.id)}
               >
-                <MarkedIcon item={page} slot={slot} marker={marker} size={23} markedColor="#ffffff" />
+                <MarkedIcon item={page} slot={slot} marker={marker} size={23} markedColor={activeMatugen().onSurface} />
               </Tab>
             ))}
           </View>
