@@ -54,7 +54,6 @@ import {
   DOCKED_COVER,
   PILL_PADDING,
   coverTravels,
-  dragY,
   flowerDepth,
   flowerOpacity,
   flowerPetals,
@@ -63,7 +62,6 @@ import {
   flowerY,
   edgesAt,
   isHeld,
-  isPulled,
   openness,
   playerMounted,
   scrimOpacity,
@@ -78,10 +76,9 @@ import {
 
 /** What everything in a narrow window lines up with, the buttons in the corner included. */
 const STACKED_EDGE = 16;
-/** Down to below the button in the corner, or the grab line alone. */
+/** Down to below the buttons in the corner, or in the mobile view below the grab line. */
 const BELOW_BUTTON = STACKED_EDGE + 40 + 8;
 const BELOW_LINE = 44;
-const PULLED_RADIUS = 28;
 /** Beside the toolbar, for what opens from it. */
 const BESIDE_TOOLBAR = 84;
 const ABOVE_CONTROLS = 12;
@@ -90,14 +87,6 @@ const VOLUME_RISE = 148;
 /** What the button that closes the bar takes up at its foot. */
 const CLOSE_ROOM = BAR_WIDTH - BAR_PADDING + BAR_GAP * 2;
 const VOLUME_WIDTH = 232;
-
-/** Down only: there is nothing under the window's foot to show. */
-const pulledDown = dragY.interpolate({
-  inputRange: [0, 1],
-  outputRange: [0, 1],
-  extrapolateLeft: "clamp",
-  extrapolateRight: "extend",
-});
 
 export function NowPlayingSheet() {
   const win = currentWindow();
@@ -278,9 +267,7 @@ export function NowPlayingSheet() {
                   openness.interpolate({ inputRange: [0, 0.1], outputRange: [0.7, 1], extrapolate: "clamp" }),
                 )
               : Animated.add(sheetOpacity, backdropWarmth),
-            borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
-            borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
-            transform: [{ translateY: isMobile() ? alongWithPill(pillMetrics().top, 0) : pulledDown }],
+            transform: [{ translateY: isMobile() ? alongWithPill(pillMetrics().top, 0) : 0 }],
             clipPath: grownClip(),
             ...settles(),
           }}
@@ -457,11 +444,9 @@ export function NowPlayingSheet() {
                   outputRange: [0, 1],
                   extrapolate: "clamp",
                 }),
-            borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
-            borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
             transform: isMobile()
               ? [{ translateY: alongWithPill(pillMetrics().top, 0) }]
-              : [{ translateY: contentY }, { translateY: pulledDown }],
+              : [{ translateY: contentY }],
             clipPath: grownClip(),
             ...settles(),
           }}
@@ -475,53 +460,68 @@ export function NowPlayingSheet() {
               left: 0,
             }}
           >
-            <View
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                height: safeTop() + BELOW_LINE,
-                zIndex: 63,
-              }}
-            >
-              <PullArea testID="np-pull-top" active>
-                <View style={{ alignItems: "center", paddingTop: safeTop() }}>
-                  <GrabLine />
-                </View>
-              </PullArea>
-            </View>
-
-            <View
-              style={{
-                position: "absolute",
-                top: STACKED_EDGE,
-                left: STACKED_EDGE,
-                zIndex: 64,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <If when={!isMobile()}>
-                <IconButton
-                  testID="np-fullscreen"
-                  icon={isFullscreen() ? "shrink" : "expand"}
-                  label="Toggle fullscreen"
-                  tone="tonal"
-                  selected={isFullscreen()}
-                  height={40}
-                  iconSize={16}
-                  onPress={() => {
-                    const next = !isFullscreen();
-                    isFullscreen.set(next);
-                    try {
-                      win.setMode(next ? "fullScreen" : "normal");
-                    } catch {}
+            <If
+              when={isMobile()}
+              else={
+                <View
+                  style={{
+                    position: "absolute",
+                    top: safeTop() + STACKED_EDGE,
+                    left: STACKED_EDGE,
+                    zIndex: 64,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
                   }}
-                />
-              </If>
-            </View>
+                >
+                  <IconButton
+                    testID="np-close"
+                    icon="close"
+                    label="Close Now Playing"
+                    tone="tonal"
+                    height={40}
+                    iconSize={16}
+                    onPress={() => {
+                      closePlayerMenus();
+                      nowPlayingOpen.set(false);
+                    }}
+                  />
+                  <IconButton
+                    testID="np-fullscreen"
+                    icon={isFullscreen() ? "shrink" : "expand"}
+                    label="Toggle fullscreen"
+                    tone="tonal"
+                    selected={isFullscreen()}
+                    height={40}
+                    iconSize={16}
+                    onPress={() => {
+                      const next = !isFullscreen();
+                      isFullscreen.set(next);
+                      try {
+                        win.setMode(next ? "fullScreen" : "normal");
+                      } catch {}
+                    }}
+                  />
+                </View>
+              }
+            >
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: safeTop() + BELOW_LINE,
+                  zIndex: 63,
+                }}
+              >
+                <PullArea testID="np-pull-top" active>
+                  <View style={{ alignItems: "center", paddingTop: safeTop() }}>
+                    <GrabLine />
+                  </View>
+                </PullArea>
+              </View>
+            </If>
 
             {/* Side by side from 820 wide; below, one at a time over the controls */}
             <If
@@ -593,7 +593,7 @@ export function NowPlayingSheet() {
                         testID="np-panel"
                         style={{
                           flex: 1,
-                          paddingTop: isMobile() ? safeTop() + BELOW_LINE : BELOW_BUTTON,
+                          paddingTop: safeTop() + (isMobile() ? BELOW_LINE : BELOW_BUTTON),
                           paddingLeft: STACKED_EDGE,
                           paddingRight: STACKED_EDGE,
                           paddingBottom: ABOVE_CONTROLS,

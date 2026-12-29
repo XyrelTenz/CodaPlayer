@@ -1,7 +1,7 @@
 import { Animated, PanResponder, View, type AnimatedNode, type JSX } from "nsh";
 import { BendingLine } from "../../shared/components/BendingLine";
 import { closePlayerMenus, isMobile, nowPlayingOpen } from "../../core/state";
-import { dragY, gripBend, letGo, pickUp, pullTo, release, take } from "./playerMorph";
+import { dragY, gripBend, pullTo, release, take } from "./playerMorph";
 
 /** How far a drag goes before the line is bent all the way. */
 const FULL_BEND_AT = 90;
@@ -17,7 +17,7 @@ const bend: AnimatedNode = Animated.add(
 );
 const PULL_STARTS_AT = 6;
 
-/** Dragged down, takes the player with it: in the mobile view, into the pill it came out of. */
+/** Dragged down in the mobile view, takes the player with it into the pill it came out of. */
 export function PullArea(props: { testID: string; active: boolean; children?: JSX.Element }) {
   const pull = PanResponder.create({
     onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
@@ -31,9 +31,6 @@ export function PullArea(props: { testID: string; active: boolean; children?: JS
     <View
       {...pull.panHandlers}
       testID={props.testID}
-      pan={props.active && !isMobile() ? { y: dragY } : undefined}
-      onPanStart={() => pickUp()}
-      onPanEnd={(e) => letGo(e.translation.y, e.velocity.y, e.cancelled)}
       style={{ flex: 1 }}
     >
       {props.children}

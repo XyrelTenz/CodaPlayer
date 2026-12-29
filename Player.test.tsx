@@ -194,3 +194,25 @@ test("the window's buttons are gone while the player is open, and back once it c
   await app.wait(600);
   expect(app.shows("id:window-controls")).toBe(true);
 });
+
+test("from tablet size up an X in the corner closes the player, and pulling it down does not", async () => {
+  const { app, frame } = await openPlayer(760, 900);
+  const close = frame("np-close");
+  expect([close.x, close.y]).toEqual([16, 16]);
+  expect(frame("np-fullscreen").x).toBeGreaterThan(close.x + close.width);
+  expect(app.shows("id:np-pull-top")).toBe(false);
+
+  // To the cover alone, which in the mobile view can be pulled
+  for (let i = 0; i < 2; i++) {
+    await app.press("id:np-bar-btn");
+    await app.wait(500);
+    await app.press("id:np-queue-btn");
+    await app.wait(500);
+  }
+  await app.drag("id:np-pull-cover", { y: 400 });
+  await app.wait(900);
+  expect(app.shows("id:np-title")).toBe(true);
+  await app.press("id:np-close");
+  await app.wait(900);
+  expect(app.shows("id:np-title")).toBe(false);
+});
