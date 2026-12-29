@@ -135,7 +135,7 @@ export function HomeScreen() {
   const cardSize = () => {
     const w = winW();
     if (settings().compactCards) return 118;
-    if (w < 520) return 116;
+    if (isMobile()) return 148;
     if (w < 760) return 132;
     if (w < 1100) return 146;
     return 140;
