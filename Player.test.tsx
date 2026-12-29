@@ -98,7 +98,15 @@ test("a narrow window shows the cover, the lyrics or the queue, one at a time", 
   expect(frame("lyrics-list").height).toBeGreaterThan(700);
   expect(app.shows("id:np-toolbar")).toBe(false);
 
-  // One button brings the choices, which stand on the right
+  // One button brings the choices and puts them away
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
+  expect(app.shows("id:np-toolbar")).toBe(true);
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
+  expect(app.shows("id:np-toolbar")).toBe(false);
+
+  // They stand on the right
   await app.press("id:np-bar-btn");
   await app.wait(500);
   const bar = frame("np-toolbar");

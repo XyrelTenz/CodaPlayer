@@ -185,12 +185,14 @@ export function PlayerChoices(props: { onePane: boolean }) {
   return (
     <>
       <IconButton
+        hint="left"
         icon={liked() ? "heart-filled" : "heart"}
         label={liked() ? "Unlike track" : "Like track"}
         iconColor={liked() ? "#fb7185" : undefined}
         onPress={() => toggleLike(currentTrack().id)}
       />
       <IconButton
+        hint="left"
         testID="np-volume-btn"
         icon={muted() || volume() === 0 ? "volume-muted" : "volume"}
         label="Volume"
@@ -201,6 +203,7 @@ export function PlayerChoices(props: { onePane: boolean }) {
         }}
       />
       <IconButton
+        hint="left"
         testID="np-lyrics-btn"
         icon="lyrics"
         label="Lyrics"
@@ -208,6 +211,7 @@ export function PlayerChoices(props: { onePane: boolean }) {
         onPress={() => choose("lyrics")}
       />
       <IconButton
+        hint="left"
         testID="np-queue-btn"
         icon="queue"
         label="Queue"
@@ -215,8 +219,10 @@ export function PlayerChoices(props: { onePane: boolean }) {
         onPress={() => choose("queue")}
       />
       <IconButton
+        hint="left"
         testID="np-more-btn"
-        icon="more"
+        // The dots are what closes a bar that can be closed
+        icon={props.onePane ? "sliders" : "more"}
         label="More options"
         selected={moreMenuOpen()}
         onPress={() => {

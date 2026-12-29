@@ -35,6 +35,7 @@ import {
 } from "./PlayerControls";
 import { QueuePane } from "./QueuePane";
 import { FlowerGraphic } from "./FlowerGraphic";
+import { BarButton } from "./BarButton";
 import { GrabLine, PullArea } from "./GrabLine";
 import {
   FLOWER_SIZE,
@@ -65,6 +66,8 @@ const BESIDE_TOOLBAR = 84;
 const ABOVE_CONTROLS = 12;
 /** From the toolbar's foot to its volume button. */
 const VOLUME_RISE = 148;
+/** What the button that closes the bar takes up at its foot. */
+const CLOSE_ROOM = BAR_WIDTH - BAR_PADDING + BAR_GAP * 2;
 const VOLUME_WIDTH = 232;
 
 /** Down only: there is nothing under the window's foot to show. */
@@ -537,18 +540,12 @@ export function NowPlayingSheet() {
                 position: "absolute",
                 right: STACKED_EDGE,
                 bottom: toolbarBottom(),
-                zIndex: 63,
+                // Over the bar it closes
+                zIndex: isStacked() ? 66 : 63,
               }}
             >
               <If when={isStacked()} else={<PlayerToolbar />}>
-                <IconButton
-                  testID="np-bar-btn"
-                  icon="more"
-                  label="Lyrics, queue and more"
-                  tone="tonal"
-                  height={BAR_WIDTH}
-                  onPress={() => playerBarOpen.set(true)}
-                />
+                <BarButton />
               </If>
             </View>
 
@@ -582,6 +579,8 @@ export function NowPlayingSheet() {
                 }}
               >
                 <PlayerChoices onePane />
+                {/* Under the button, which stays where it is */}
+                <View style={{ height: CLOSE_ROOM - BAR_GAP }} />
               </Morph>
             </If>
 
@@ -595,7 +594,7 @@ export function NowPlayingSheet() {
                 style={{
                   position: "absolute",
                   right: BESIDE_TOOLBAR,
-                  bottom: toolbarBottom() + VOLUME_RISE,
+                  bottom: toolbarBottom() + VOLUME_RISE + (isStacked() ? CLOSE_ROOM : 0),
                   width: VOLUME_WIDTH,
                   zIndex: 76,
                 }}

@@ -23,6 +23,8 @@ export function IconButton(props: {
   iconSize?: number;
   /** An icon color that says more than the state does, as a liked heart's. */
   iconColor?: string;
+  /** The side its label shows on: beside a column of buttons, not over the next one. */
+  hint?: "top" | "left";
 }) {
   const height = () => props.height ?? 44;
   const palette = () => activeMatugen();
@@ -63,6 +65,8 @@ export function IconButton(props: {
       accessibilityLabel={props.label}
       tooltip={
         <Tooltip
+          placement={props.hint ?? "top"}
+          offset={props.hint === "left" ? 12 : undefined}
           style={{
             paddingHorizontal: 10,
             paddingVertical: 6,
