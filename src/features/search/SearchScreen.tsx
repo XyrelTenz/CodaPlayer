@@ -4,14 +4,17 @@ import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
   activeSearchFilter,
   addSearchHistory,
+  isMobile,
   performOnlineSearch,
   removeSearchHistory,
   scheduleOnlineSearch,
   searchHistory,
   searchQuery,
   showToast,
+  tracks,
 } from "../../core/state";
 import type { MoodCard } from "../../core/types/music";
+import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
 import {
   Page,
@@ -22,7 +25,44 @@ import {
 import { GLASS, glassPane } from "../../shared/glass";
 import { SearchResults } from "./SearchResults";
 
-function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
+const COVER = 46;
+/** Covers of two songs in this mood, thrown on the card's right side. */
+function MoodCovers(props: { mood: string; from: number }) {
+  const picked = () => {
+    const found = tracks().filter((track) => track.moods.includes(props.mood));
+    // Not the same two on every card
+    const first = found.length > 0 ? props.from % found.length : 0;
+    return [...found.slice(first), ...found.slice(0, first)].slice(0, 2).reverse();
+  };
+  return (
+    <Each of={picked()} key={(track) => track.id}>
+      {(track, index) => (
+        <View
+          accessibilityElementsHidden
+          style={{
+            position: "absolute",
+            right: index() === picked().length - 1 ? 8 : 34,
+            top: index() === picked().length - 1 ? 27 : 13,
+            borderRadius: 13,
+            transform: [{ rotate: index() === picked().length - 1 ? "8deg" : "-14deg" }],
+            boxShadow: "0 6px 16px rgba(0, 0, 0, 0.4)",
+            pointerEvents: "none",
+          }}
+        >
+          <AlbumArt
+            track={track()}
+            width={COVER}
+            height={COVER}
+            borderRadius={13}
+            showWordmark={false}
+          />
+        </View>
+      )}
+    </Each>
+  );
+}
+
+function CategoryCard(props: { card: MoodCard; fullWidth: boolean; covers?: number }) {
   const active = () => activeSearchFilter() === props.card.matchTag;
   return (
     <View
@@ -40,10 +80,10 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
       }}
       style={{
         width: props.fullWidth ? "100%" : "47.8%",
-        height: 92,
+        height: isMobile() ? 88 : 92,
         borderRadius: 22,
         padding: 16,
-        justifyContent: "flex-end",
+        justifyContent: isMobile() ? "center" : "flex-end",
         position: "relative",
         overflow: "hidden",
         backgroundColor: "#131315",
@@ -69,6 +109,9 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean }) {
       >
         {props.card.label}
       </Text>
+      <If when={props.covers !== undefined && isMobile()}>
+        <MoodCovers mood={props.card.matchTag} from={props.covers ?? 0} />
+      </If>
     </View>
   );
 }
@@ -315,7 +358,9 @@ export function SearchScreen() {
                 }}
               >
                 <Each of={MOOD_CARDS} key={(c) => c.id}>
-                  {(card) => <CategoryCard card={card()} fullWidth={isSingleColCards()} />}
+                  {(card, index) => (
+                    <CategoryCard card={card()} fullWidth={isSingleColCards()} covers={index()} />
+                  )}
                 </Each>
               </View>
             </View>
