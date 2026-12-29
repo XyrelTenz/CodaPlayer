@@ -10,7 +10,15 @@ import {
   windowSize,
 } from "nsh";
 import { EASE_EMPHASIZED, EASE_IN_EXIT, SPRING_SPATIAL } from "../../core/motion";
-import { nowPlayingOpen, playerStarted } from "../../core/state";
+import {
+  MINI_PLAYER_GAP,
+  TAB_BAR_HEIGHT,
+  TAB_BAR_MARGIN,
+  isMobile,
+  nowPlayingOpen,
+  playerStarted,
+  tabBarWidth,
+} from "../../core/state";
 
 /*
  * The pill opening into Now Playing, one native timeline from the press:
@@ -43,23 +51,16 @@ export const FLOWER_PETAL_RADIUS = FLOWER_SIZE * 0.42;
 const FALL_EASE = Easing.bezier(0.3, 0, 0.1, 1);
 const BLOOM_EASE = Easing.bezier(0.45, 0, 0.2, 1);
 
-/** Where the pill rests, by window width: docked at the bottom of narrow windows. */
+/** Where the pill rests, by window width: on top of the tab bar in the mobile view. */
 export function pillMetrics() {
   const w = windowSize().width || 1280;
   const h = windowSize().height || 760;
-  const docked = w < 560;
-  const compact = !docked && w < 700;
-  const medium = !docked && !compact && w < 900;
-  const width = docked
-    ? Math.max(280, Math.min(440, w - 24))
-    : compact
-      ? Math.max(232, Math.min(300, w - 210))
-      : medium
-        ? 380
-        : 468;
+  const docked = isMobile();
+  const medium = !docked && w < 900;
+  const width = docked ? tabBarWidth() : medium ? 380 : 468;
   const height = docked ? 56 : 48;
-  const top = docked ? h - height - 14 : 10;
-  return { docked, compact, medium, width, height, top };
+  const top = docked ? h - TAB_BAR_MARGIN - TAB_BAR_HEIGHT - MINI_PLAYER_GAP - height : 10;
+  return { docked, medium, width, height, top };
 }
 
 /** Whether the pill is squeezed to a bead, which LayoutAnimation animates. */

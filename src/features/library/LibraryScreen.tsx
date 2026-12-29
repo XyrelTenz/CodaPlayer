@@ -8,6 +8,7 @@ import {
   getTrack,
   importLocalAudioFiles,
   isLiked,
+  isMobile,
   libraryTab,
   likedTracks,
   localTracks,
@@ -15,6 +16,7 @@ import {
   preloadOnHover,
   playlists,
   recentTracks,
+  showView,
   toggleLike,
   totalPlays,
   tracks,
@@ -169,7 +171,22 @@ export function LibraryScreen() {
 
   return (
     <Page testID="library-screen">
-      <PageTitle title="Library" subtitle="Your playlists and liked songs" />
+      <View
+        style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}
+      >
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <PageTitle title="Library" subtitle="Your playlists and liked songs" />
+        </View>
+        {/* The tab bar has no room for them */}
+        <If when={isMobile()}>
+          <PillButton
+            testID="library-folders"
+            icon="folder"
+            label="Folders"
+            onPress={() => showView("folders")}
+          />
+        </If>
+      </View>
 
       <Scroll horizontal scrollbar={false}>
         <View style={[glassPane(23), { overflow: "hidden" }]}>

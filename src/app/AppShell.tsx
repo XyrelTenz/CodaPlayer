@@ -9,6 +9,7 @@ import {
   createPlaylistOpen,
   dismissUpdate,
   hydrateAll,
+  isMobile,
   moreMenuOpen,
   nowPlayingOpen,
   nowPlayingPanel,
@@ -28,6 +29,7 @@ import {
 } from "../core/state";
 import { FloatingPlayerPill } from "../features/chrome/FloatingPlayerPill";
 import { SidebarDrawer } from "../features/chrome/SidebarDrawer";
+import { TabBar } from "../features/chrome/TabBar";
 import { keepInTray } from "../features/chrome/tray";
 import { WindowControls } from "../features/chrome/WindowControls";
 import { FoldersScreen } from "../features/folders/FoldersScreen";
@@ -150,7 +152,9 @@ export function AppShell() {
 
       <PageStack />
 
-      <SidebarDrawer />
+      <If when={isMobile()} else={<SidebarDrawer />}>
+        <TabBar />
+      </If>
 
       <FloatingPlayerPill />
 

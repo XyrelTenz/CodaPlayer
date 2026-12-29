@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { signal, windowSize } from "nsh";
 import { animateLayoutChange } from "../motion";
 import type { LibraryTab, NowPlayingPanel, ViewId } from "../types/music";
 import type { SettingsSectionId } from "../types/settings";
@@ -11,6 +11,17 @@ export const SIDEBAR_WIDTH = 60;
 export const SIDEBAR_MARGIN = 12;
 /** Where a screen's content starts while the sidebar is open. */
 export const SIDEBAR_INSET = SIDEBAR_MARGIN + SIDEBAR_WIDTH + 24;
+
+/** Narrower than this the app is laid out as on a phone. */
+const MOBILE_MAX_WIDTH = 720;
+export const isMobile = () => (windowSize().width || 1280) < MOBILE_MAX_WIDTH;
+/** What everything lines up with on the left and right in the mobile view. */
+export const MOBILE_EDGE = 16;
+/** The tab bar floats; the mini player sits on top of it, as wide. */
+export const TAB_BAR_HEIGHT = 60;
+export const TAB_BAR_MARGIN = 12;
+export const MINI_PLAYER_GAP = 8;
+export const tabBarWidth = () => Math.min(420, (windowSize().width || 1280) - MOBILE_EDGE * 2);
 
 export const nowPlayingOpen = signal(false);
 export const nowPlayingPanel = signal<NowPlayingPanel>("lyrics");
@@ -49,6 +60,7 @@ export function clearToastTimer() {
 }
 
 export function toggleSidebar() {
+  if (isMobile()) return;
   animateLayoutChange();
   sidebarExpanded.update((v) => !v);
 }

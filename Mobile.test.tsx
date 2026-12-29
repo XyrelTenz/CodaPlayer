@@ -1,0 +1,21 @@
+import { expect, open, test } from "nsh/test";
+
+const openPhone = (width = 390, height = 844) =>
+  open("./App.tsx", { width, height, platform: "linux", colorScheme: "dark" });
+
+test("a phone-sized window has a tab bar of four in place of the sidebar", async () => {
+  const app = await openPhone();
+  expect(app.shows("id:sidebar-toggle")).toBe(false);
+  for (const tab of ["home", "search", "library", "profile"]) {
+    expect(app.shows(`id:tab-${tab}`)).toBe(true);
+  }
+  expect(app.shows("id:tab-settings")).toBe(false);
+
+  await app.press("id:tab-search");
+  expect(app.shows("id:search-screen")).toBe(true);
+  await app.press("id:tab-library");
+  await app.press("id:library-folders");
+  expect(app.shows("id:folders-screen")).toBe(true);
+  await app.press("id:tab-library");
+  expect(app.shows("id:library-screen")).toBe(true);
+});

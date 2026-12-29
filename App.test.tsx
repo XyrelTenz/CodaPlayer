@@ -135,11 +135,10 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
   await compact.press("id:card-recent-far-away");
   const cMini = compact.layout("id:mini-player");
   expect(cMini!.y).toBeGreaterThan(600);
+  expect(cMini!.y + cMini!.height).toBeLessThan(compact.layout("id:tab-bar")!.y);
   expect(cMini!.x + cMini!.width).toBeLessThanOrEqual(480);
 
-  await compact.press("id:sidebar-toggle");
-  await compact.waitFor("id:sidebar-rail");
-  await compact.press("id:nav-library");
+  await compact.press("id:tab-library");
   expect(compact.layout("id:library-stats-card")!.width).toBeLessThanOrEqual(480);
 
   await compact.press("id:mini-player-open");
