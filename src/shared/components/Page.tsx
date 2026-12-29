@@ -1,4 +1,4 @@
-import { Scroll, Text, View, type JSX } from "nsh";
+import { PanResponder, Scroll, Text, View, type JSX } from "nsh";
 import {
   MOBILE_EDGE,
   MOBILE_FOOT,
@@ -73,22 +73,49 @@ export function PageTitle(props: { title: string; subtitle?: string }) {
   );
 }
 
-/** A row that scrolls sideways: in the mobile view out to the window's edges, not cut off before. */
+const DRAG_STARTS_AT = 6;
+/** How far a flick carries on, in seconds at the speed it was let go. */
+const DRAG_COASTS = 0.22;
+
+/**
+ * A row that scrolls sideways: in the mobile view out to the window's edges, not cut off before.
+ * A finger scrolls it by itself; the mouse drags it.
+ */
 export function Shelf(props: { gap?: number; children: JSX.Element }) {
+  let el: { scrollTo(to: { x?: number; animated?: boolean }): void } | null = null;
+  let x = 0;
+  let from = 0;
+  const drag = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (e, { dx, dy }) =>
+      e.pointerType === "mouse" && Math.abs(dx) > DRAG_STARTS_AT && Math.abs(dx) > Math.abs(dy),
+    onPanResponderGrant: () => {
+      from = x;
+    },
+    onPanResponderMove: (_, { dx }) => el?.scrollTo({ x: Math.max(0, from - dx), animated: false }),
+    onPanResponderRelease: (_, { dx, vx }) =>
+      el?.scrollTo({ x: Math.max(0, from - dx - vx * DRAG_COASTS), animated: true }),
+  });
   return (
-    <Scroll
-      horizontal
-      scrollbar={false}
-      style={{ marginHorizontal: isMobile() ? -MOBILE_EDGE : 0 }}
-      contentStyle={{
-        flexDirection: "row",
-        gap: props.gap ?? 16,
-        paddingLeft: isMobile() ? MOBILE_EDGE : 0,
-        paddingRight: 16,
-      }}
-    >
-      {props.children}
-    </Scroll>
+    <View {...drag.panHandlers} style={{ marginHorizontal: isMobile() ? -MOBILE_EDGE : 0 }}>
+      <Scroll
+        ref={(node) => {
+          el = node;
+        }}
+        onScroll={(e) => {
+          x = e.offset.x;
+        }}
+        horizontal
+        scrollbar={false}
+        contentStyle={{
+          flexDirection: "row",
+          gap: props.gap ?? 16,
+          paddingLeft: isMobile() ? MOBILE_EDGE : 0,
+          paddingRight: 16,
+        }}
+      >
+        {props.children}
+      </Scroll>
+    </View>
   );
 }
 
