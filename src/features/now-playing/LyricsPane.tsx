@@ -39,6 +39,9 @@ const SUNG_COLOR = "#f8f6fb";
 const UNSUNG_COLOR = "rgba(248, 246, 251, 0.42)";
 const RTL_RE = /[\u0590-\u08ff]/;
 
+/** Where a row is in the list, and where its line starts in it, below the notes of a gap. */
+type RowPlace = { idx: () => number; y?: number; inset?: number };
+
 type ScrollHandle = {
   scrollTo(options: { x?: number; y?: number; animated?: boolean }): void;
 };
@@ -146,13 +149,14 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
   const activeIdx = computed(() => activeLineIndex(activations(), lyricTime()));
 
   let scrollEl: ScrollHandle | null = null;
-  const rowYs = new Map<number, number>();
-  /** Where a line starts in its row, below the notes of the gap before it. */
-  const lineInsets = new Map<number, number>();
+  // Kept by the rows themselves: the same lyrics arriving again lay nothing out, so a row
+  // would never tell its place a second time
+  const rows = new Set<RowPlace>();
   const viewportH = signal(props.winH || 680);
   const flow = createLyricsFlow();
   let manualScrollUntil = 0;
   let lastLines = lines();
+  let lastTrackId = track().id;
   let scrollY = 0;
   let scrolledTo: { idx: number; y: number } | null = null;
 
@@ -160,10 +164,9 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
   const followActiveLine = () => {
     const idx = activeIdx();
     if (idx < 0 || !scrollEl || Date.now() < manualScrollUntil) return;
-    const rowY = rowYs.get(idx);
-    const inset = lineInsets.get(idx);
-    if (rowY === undefined || inset === undefined) return;
-    const y = rowY + inset;
+    const row = [...rows].find((r) => r.idx() === idx);
+    if (row?.y === undefined || row.inset === undefined) return;
+    const y = row.y + row.inset;
     const target = Math.max(0, y - viewportH() * ACTIVE_LINE_ANCHOR);
     if (scrolledTo && scrolledTo.idx === idx && Math.abs(scrolledTo.y - target) < 1) return;
     // Opening mid-song starts at the line being sung, and a resized window keeps it in place
@@ -181,8 +184,11 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
     const current = lines();
     if (current !== lastLines) {
       lastLines = current;
-      rowYs.clear();
-      lineInsets.clear();
+      scrolledTo = null;
+    }
+    // Better lyrics of the same song replace the ones shown without starting over
+    if (track().id !== lastTrackId) {
+      lastTrackId = track().id;
       manualScrollUntil = 0;
       scrolledTo = null;
       scrollY = 0;
@@ -322,11 +328,16 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                 return (lyricTime() - rest.from) / rest.length;
               };
               const slide = flow.row(idx);
+              const place: RowPlace = { idx };
+              effect(() => {
+                rows.add(place);
+                return () => rows.delete(place);
+              });
 
               return (
                 <View
                   onLayout={(e) => {
-                    rowYs.set(idx(), e.bounds.origin.y);
+                    place.y = e.bounds.origin.y;
                     if (idx() === activeIdx()) followActiveLine();
                   }}
                   style={{
@@ -341,7 +352,7 @@ export function LyricsPane(props: { stacked: boolean; winW: number; winH: number
                   <View
                     testID={active() ? "lyrics-active" : undefined}
                     onLayout={(e) => {
-                      lineInsets.set(idx(), e.bounds.origin.y);
+                      place.inset = e.bounds.origin.y;
                       if (idx() === activeIdx()) followActiveLine();
                     }}
                     role="button"

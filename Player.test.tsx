@@ -130,3 +130,25 @@ test("each sung line rests at the same height, whether or not notes come before 
   }
   expect(player.currentTime).toBeLessThan(5);
 });
+
+test("lyrics that arrive again, the same, leave the line being sung where it is", async () => {
+  const { app, frame, online } = await openPlayer(630, 1066, false);
+  await app.press(`label:${NEXT}`);
+  await app.wait(1200);
+  const list = frame("lyrics-list");
+  const anchor = list.y + list.height * 0.3;
+  expect(Math.abs(frame("lyrics-active").y - anchor)).toBeLessThan(1.5);
+
+  Object.assign(online, { song: true, lyrics: true });
+  await app.press("id:np-play-pause");
+  await app.wait(1500);
+  // They are the ones that arrived: the song's own have more lines
+  expect(app.texts().join(" ")).not.toContain("wasted");
+  expect(Math.abs(frame("lyrics-active").y - anchor)).toBeLessThan(1.5);
+
+  await app.press("id:np-queue-btn");
+  await app.wait(600);
+  await app.press("id:np-lyrics-btn");
+  await app.wait(600);
+  expect(Math.abs(frame("lyrics-active").y - anchor)).toBeLessThan(1.5);
+});
