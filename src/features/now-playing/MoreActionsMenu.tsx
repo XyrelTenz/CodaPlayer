@@ -74,12 +74,15 @@ function MenuRow(props: {
 }
 
 const MENU_WIDTH = 264;
+const MENU_HEIGHT = 430;
 /** Down to below the player's buttons, which the menu must not cover. */
 const TOP_ROOM = 64;
 
-export function MoreActionsMenu(props: { stacked: boolean; presence: PresenceController }) {
+export function MoreActionsMenu(props: { toolbarBottom: number; presence: PresenceController }) {
   const track = () => currentTrack();
-  const bottom = () => (props.stacked ? 80 : 20);
+  // Level with the toolbar, or lower where it would not fit above it
+  const bottom = () =>
+    Math.max(20, Math.min(props.toolbarBottom, windowSize().height - TOP_ROOM - MENU_HEIGHT));
   const isDownloaded = () => downloadedIds().includes(track().id);
 
   const cycleCoverQuality = () => {
@@ -108,8 +111,7 @@ export function MoreActionsMenu(props: { stacked: boolean; presence: PresenceCon
       shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
       style={{
         position: "absolute",
-        // Over the middle of the toolbar in a narrow window
-        right: props.stacked ? Math.round((windowSize().width - MENU_WIDTH) / 2) : 84,
+        right: 84,
         bottom: bottom(),
         width: MENU_WIDTH,
         maxHeight: windowSize().height - bottom() - TOP_ROOM,

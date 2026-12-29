@@ -30,7 +30,7 @@ import {
 } from "./library";
 import { settings } from "./settings";
 import { preloadStream, resolveStream } from "./streams";
-import { nowPlayingOpen, nowPlayingPanel, showToast } from "./ui";
+import { nowPlayingOpen, showPanel, showToast } from "./ui";
 
 export type AudioStatus =
   | "idle"
@@ -511,7 +511,7 @@ export function playTrack(trackId: string, openQueue = false) {
     if (!queueIds().includes(track.id)) queueIds.update((q) => [track.id, ...q]);
     if (openQueue) {
       nowPlayingOpen.set(true);
-      nowPlayingPanel.set("queue");
+      showPanel("queue");
     }
   });
   recordPlay(track.id);

@@ -9,7 +9,9 @@ import {
   moreMenuOpen,
   muted,
   nowPlayingPanel,
+  nowPlayingPanelOpen,
   repeatMode,
+  showPanel,
   shuffle,
   skipNext,
   skipPrev,
@@ -19,6 +21,7 @@ import {
   volume,
   volumePopoverOpen,
 } from "../../core/state";
+import type { NowPlayingPanel } from "../../core/types/music";
 import { Icon } from "../../shared/components/Icons";
 import { IconButton } from "../../shared/components/IconButton";
 import { WavyProgress } from "./WavyProgress";
@@ -164,14 +167,22 @@ export function PlayerControls(props: { stacked: boolean }) {
   );
 }
 
-/** Material's floating toolbar: what acts on the track, and what the other side shows. */
-export function PlayerToolbar(props: { vertical: boolean }) {
+/**
+ * Material's floating toolbar: what acts on the track, and what the other side shows. With room
+ * for `onePane` only, the choice shown turns off again, back to the cover.
+ */
+export function PlayerToolbar(props: { onePane: boolean }) {
   const liked = () => isLiked(currentTrack().id);
+  const shows = (panel: NowPlayingPanel) =>
+    nowPlayingPanel() === panel && (!props.onePane || nowPlayingPanelOpen());
+  const choose = (panel: NowPlayingPanel) => {
+    if (props.onePane && shows(panel)) nowPlayingPanelOpen.set(false);
+    else showPanel(panel);
+  };
   return (
     <View
       onPress={() => {}}
       style={{
-        flexDirection: props.vertical ? "column" : "row",
         alignItems: "center",
         gap: 4,
         padding: 6,
@@ -200,15 +211,15 @@ export function PlayerToolbar(props: { vertical: boolean }) {
         testID="np-lyrics-btn"
         icon="lyrics"
         label="Lyrics"
-        selected={nowPlayingPanel() === "lyrics"}
-        onPress={() => nowPlayingPanel.set("lyrics")}
+        selected={shows("lyrics")}
+        onPress={() => choose("lyrics")}
       />
       <IconButton
         testID="np-queue-btn"
         icon="queue"
         label="Queue"
-        selected={nowPlayingPanel() === "queue"}
-        onPress={() => nowPlayingPanel.set("queue")}
+        selected={shows("queue")}
+        onPress={() => choose("queue")}
       />
       <IconButton
         testID="np-more-btn"

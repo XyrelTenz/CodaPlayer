@@ -12,12 +12,12 @@ import {
   isMobile,
   moreMenuOpen,
   nowPlayingOpen,
-  nowPlayingPanel,
   nudge,
   openPages,
   openSettings,
   profilePopoverOpen,
   settingsOpen,
+  showPanel,
   showView,
   skipNext,
   skipPrev,
@@ -64,7 +64,7 @@ export function AppShell() {
   keymap.bind("mod+right", () => skipNext());
   keymap.bind("mod+l", () => {
     nowPlayingOpen.set(true);
-    nowPlayingPanel.set("lyrics");
+    showPanel("lyrics");
   });
   keymap.bind("escape", () => {
     if (updateDialogOpen()) dismissUpdate();

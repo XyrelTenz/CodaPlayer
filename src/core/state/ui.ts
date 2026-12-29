@@ -25,6 +25,13 @@ export const tabBarWidth = () => Math.min(420, (windowSize().width || 1280) - MO
 
 export const nowPlayingOpen = signal(false);
 export const nowPlayingPanel = signal<NowPlayingPanel>("lyrics");
+/** Whether the panel has the cover's place, in a window with room for only one of them. */
+export const nowPlayingPanelOpen = signal(false);
+
+export function showPanel(panel: NowPlayingPanel) {
+  nowPlayingPanel.set(panel);
+  nowPlayingPanelOpen.set(true);
+}
 export const moreMenuOpen = signal(false);
 export const volumePopoverOpen = signal(false);
 
@@ -66,7 +73,8 @@ export function toggleSidebar() {
 }
 
 export function openNowPlaying(panel?: NowPlayingPanel) {
-  if (panel) nowPlayingPanel.set(panel);
+  if (panel) showPanel(panel);
+  else nowPlayingPanelOpen.set(false);
   moreMenuOpen.set(false);
   volumePopoverOpen.set(false);
   profilePopoverOpen.set(false);

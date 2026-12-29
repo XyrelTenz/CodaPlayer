@@ -6,10 +6,12 @@ import {
   activeMatugen,
   currentTrack,
   duration,
+  isMobile,
   moreMenuOpen,
   muted,
   nowPlayingOpen,
   nowPlayingPanel,
+  nowPlayingPanelOpen,
   setVolume,
   settings,
   toggleMute,
@@ -41,8 +43,13 @@ import {
 
 /** What everything in a narrow window lines up with, the buttons in the corner included. */
 const STACKED_EDGE = 16;
-/** The controls, some lines of lyrics and the toolbar, which a taller cover leaves room for. */
-const BELOW_COVER = 620;
+/** Down to below the buttons in the corner. */
+const BELOW_BUTTONS = STACKED_EDGE + 40 + 8;
+/** The toolbar's column, which the lyrics and the queue keep clear of. */
+const TOOLBAR_ROOM = 84;
+const ABOVE_CONTROLS = 12;
+/** From the toolbar's foot to its volume button. */
+const VOLUME_RISE = 148;
 const VOLUME_WIDTH = 232;
 
 export function NowPlayingSheet() {
@@ -53,14 +60,12 @@ export function NowPlayingSheet() {
   const winW = () => windowSize().width || 1280;
   const winH = () => windowSize().height || 760;
   const isStacked = () => winW() < 820;
-  // A strip in a low window; with height to spare the cover shows whole, or nearly
+  const controlsHeight = signal(236);
+  // Fades out behind the title; in a slim window sooner, to show more than a strip of the cover
   const stackedArtHeight = () =>
-    Math.round(
-      Math.max(
-        Math.min(220, winH() * 0.24),
-        Math.min(winW(), winH() * 0.42, winH() - BELOW_COVER),
-      ),
-    );
+    Math.round(Math.min(winH() - controlsHeight() + 56, winW() * 1.3));
+
+  const toolbarBottom = () => (isStacked() ? controlsHeight() + ABOVE_CONTROLS : 20);
 
   usePlayerMorph();
 
@@ -78,6 +83,9 @@ export function NowPlayingSheet() {
   });
 
   const panelAnim = createKeyedEntrance(nowPlayingPanel, 200);
+  // In a narrow window they take turns
+  const coverPresence = createPresence(() => !nowPlayingPanelOpen(), { exitDuration: 140 });
+  const panelPresence = createPresence(nowPlayingPanelOpen, { exitDuration: 140 });
   const morePresence = createPresence(() => nowPlayingOpen() && moreMenuOpen(), {
     exitDuration: MORPH_CLOSE_MS,
   });
@@ -332,89 +340,126 @@ export function NowPlayingSheet() {
                   nowPlayingOpen.set(false);
                 }}
               />
-              <IconButton
-                testID="np-fullscreen"
-                icon={isFullscreen() ? "shrink" : "expand"}
-                label="Toggle fullscreen"
-                tone="tonal"
-                selected={isFullscreen()}
-                height={40}
-                iconSize={16}
-                onPress={() => {
-                  const next = !isFullscreen();
-                  isFullscreen.set(next);
-                  try {
-                    win.setMode(next ? "fullScreen" : "normal");
-                  } catch {}
-                }}
-              />
+              <If when={!isMobile()}>
+                <IconButton
+                  testID="np-fullscreen"
+                  icon={isFullscreen() ? "shrink" : "expand"}
+                  label="Toggle fullscreen"
+                  tone="tonal"
+                  selected={isFullscreen()}
+                  height={40}
+                  iconSize={16}
+                  onPress={() => {
+                    const next = !isFullscreen();
+                    isFullscreen.set(next);
+                    try {
+                      win.setMode(next ? "fullScreen" : "normal");
+                    } catch {}
+                  }}
+                />
+              </If>
             </View>
 
-            {/* Side by side from 820 wide, stacked below */}
+            {/* Side by side from 820 wide; below, one at a time over the controls */}
             <If
               when={!isStacked()}
               else={
-                <View style={{ flex: 1, paddingBottom: 78 }}>
-                  {/* Carries the color the artwork fades to on into the backdrop */}
+                <View style={{ flex: 1 }}>
                   <View
+                    accessibilityElementsHidden={nowPlayingPanelOpen()}
                     style={{
                       position: "absolute",
-                      top: stackedArtHeight(),
+                      top: 0,
                       left: 0,
                       right: 0,
-                      height: 260,
-                      backgroundImage: `linear-gradient(to bottom, ${shellTint()}ff 0%, ${shellTint()}e5 20%, ${shellTint()}a5 40%, ${shellTint()}5a 60%, ${shellTint()}1b 80%, ${shellTint()}00 100%)`,
+                      bottom: 0,
+                      opacity: coverPresence.progress,
+                      // Kept: drawing the cover again on the way back drops frames
+                      visibility: coverPresence.mounted() ? "visible" : "hidden",
                       pointerEvents: "none",
                     }}
-                  />
-                  <View
-                    testID="np-cover"
-                    style={{
-                      position: "relative",
-                      height: stackedArtHeight(),
-                      width: "100%",
-                      overflow: "hidden",
-                    }}
                   >
-                    <AlbumArt track={track()} flexFill borderRadius={0} showWordmark={false} />
+                    {/* Carries the color the artwork fades to on into the backdrop */}
                     <View
                       style={{
                         position: "absolute",
+                        top: stackedArtHeight(),
                         left: 0,
                         right: 0,
-                        bottom: 0,
-                        height: "60%",
-                        // Eased, or it shows an edge
-                        backgroundImage: `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}1b 20%, ${shellTint()}5a 40%, ${shellTint()}a5 60%, ${shellTint()}e5 80%, ${shellTint()}ff 100%)`,
+                        height: 260,
+                        backgroundImage: `linear-gradient(to bottom, ${shellTint()}ff 0%, ${shellTint()}e5 20%, ${shellTint()}a5 40%, ${shellTint()}5a 60%, ${shellTint()}1b 80%, ${shellTint()}00 100%)`,
                       }}
                     />
+                    <View
+                      testID="np-cover"
+                      style={{
+                        height: stackedArtHeight(),
+                        width: "100%",
+                        overflow: "hidden",
+                        transformOrigin: "center top",
+                        transform: [
+                          {
+                            scale: coverPresence.progress.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [1.05, 1],
+                            }),
+                          },
+                        ],
+                      }}
+                    >
+                      <AlbumArt track={track()} flexFill borderRadius={0} showWordmark={false} />
+                      <View
+                        style={{
+                          position: "absolute",
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: "50%",
+                          // Eased, or it shows an edge
+                          backgroundImage: `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}1b 20%, ${shellTint()}5a 40%, ${shellTint()}a5 60%, ${shellTint()}e5 80%, ${shellTint()}ff 100%)`,
+                        }}
+                      />
+                    </View>
                   </View>
-                  <View style={{ paddingHorizontal: STACKED_EDGE }}>
-                    <PlayerControls stacked={true} />
-                  </View>
-                  <View
-                    style={{
-                      flex: 1,
-                      paddingHorizontal: STACKED_EDGE,
-                      marginTop: 10,
-                      opacity: panelAnim,
-                    }}
-                  >
-                    <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={true} />}>
-                      <LyricsPane stacked={true} winW={winW()} winH={winH()} />
+
+                  <View style={{ flex: 1 }}>
+                    <If when={panelPresence.mounted()}>
+                      <View
+                        testID="np-panel"
+                        style={{
+                          flex: 1,
+                          paddingTop: BELOW_BUTTONS,
+                          paddingLeft: STACKED_EDGE,
+                          paddingRight: TOOLBAR_ROOM,
+                          paddingBottom: ABOVE_CONTROLS,
+                          opacity: Animated.multiply(panelPresence.progress, panelAnim),
+                          transform: [
+                            {
+                              translateY: panelPresence.progress.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [24, 0],
+                              }),
+                            },
+                          ],
+                          pointerEvents: panelPresence.interactive() ? "auto" : "none",
+                        }}
+                      >
+                        <If
+                          when={nowPlayingPanel() === "lyrics"}
+                          else={<QueuePane stacked={true} />}
+                        >
+                          <LyricsPane stacked={true} winW={winW()} winH={winH()} />
+                        </If>
+                      </View>
                     </If>
                   </View>
                   <View
-                    style={{
-                      position: "absolute",
-                      left: 0,
-                      right: 0,
-                      bottom: 12,
-                      alignItems: "center",
-                      pointerEvents: "box-none",
+                    onLayout={(e) => {
+                      controlsHeight.set(Math.round(e.bounds.size.height));
                     }}
+                    style={{ paddingHorizontal: STACKED_EDGE, paddingBottom: 24 }}
                   >
-                    <PlayerToolbar vertical={false} />
+                    <PlayerControls stacked={true} />
                   </View>
                 </View>
               }
@@ -447,11 +492,15 @@ export function NowPlayingSheet() {
                   </If>
                 </View>
 
-                <View style={{ position: "absolute", right: 16, bottom: 20, zIndex: 65 }}>
-                  <PlayerToolbar vertical={true} />
-                </View>
               </View>
             </If>
+
+            <View
+              testID="np-toolbar"
+              style={{ position: "absolute", right: 16, bottom: toolbarBottom(), zIndex: 65 }}
+            >
+              <PlayerToolbar onePane={isStacked()} />
+            </View>
 
             <If when={volumePresence.mounted()}>
               <Morph
@@ -462,8 +511,8 @@ export function NowPlayingSheet() {
                 shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
                 style={{
                   position: "absolute",
-                  right: isStacked() ? Math.round((winW() - VOLUME_WIDTH) / 2) : 84,
-                  bottom: isStacked() ? 80 : 168,
+                  right: TOOLBAR_ROOM,
+                  bottom: toolbarBottom() + VOLUME_RISE,
                   width: VOLUME_WIDTH,
                   zIndex: 76,
                 }}
@@ -505,7 +554,7 @@ export function NowPlayingSheet() {
             </If>
 
             <If when={morePresence.mounted()}>
-              <MoreActionsMenu stacked={isStacked()} presence={morePresence} />
+              <MoreActionsMenu toolbarBottom={toolbarBottom()} presence={morePresence} />
             </If>
           </View>
         </View>
