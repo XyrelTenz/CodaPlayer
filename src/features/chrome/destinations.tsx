@@ -18,6 +18,8 @@ export function MarkedIcon(props: {
   slot: number;
   marker: AnimatedNode;
   size: number;
+  /** On the marker: dark by default, for a white one. */
+  markedColor?: string;
 }) {
   const near = [props.slot - 0.45, props.slot, props.slot + 0.45];
   const layer = (opacity: AnimatedNode, icon: () => JSX.Element) => (
@@ -59,7 +61,7 @@ export function MarkedIcon(props: {
             name={props.item.markedIcon ?? props.item.icon}
             solid
             size={props.size}
-            color={GLASS.ink}
+            color={props.markedColor ?? GLASS.ink}
           />
         ),
       )}

@@ -1,11 +1,10 @@
-import { Text, View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
+import { View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
 import type { JSX } from "nsh";
 import { SPRING_SNAPPY, createPresence, notePress } from "../../core/motion";
 import {
   MOBILE_FOOT,
   TAB_BAR_HEIGHT,
   TAB_BAR_MARGIN,
-  activeMatugen,
   activeView,
   libraryTab,
   nowPlayingOpen,
@@ -26,8 +25,7 @@ const PAGES: (Destination & { id: ViewId })[] = [
   { id: "library", label: "Library", icon: "library" },
 ];
 const PAD = 6;
-const MARK_WIDTH = 52;
-const MARK_HEIGHT = 30;
+const MARK_HEIGHT = TAB_BAR_HEIGHT - 2 - PAD * 2;
 
 function Tab(props: {
   testID: string;
@@ -44,7 +42,7 @@ function Tab(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ selected: props.selected }}
       onPress={(e) => {
-        notePress(e, { width: props.width, height: TAB_BAR_HEIGHT - 2, radius: 24, icon: "user" });
+        notePress(e, { width: props.width, height: TAB_BAR_HEIGHT - 2, radius: 26, icon: "user" });
         props.onPress();
       }}
       style={{
@@ -52,34 +50,13 @@ function Tab(props: {
         height: "100%",
         alignItems: "center",
         justifyContent: "center",
-        gap: 3,
         cursor: "pointer",
         transitionProperty: "transform",
         transitionDuration: "160ms",
       }}
       activeStyle={{ scale: 0.94 }}
     >
-      <View
-        style={{
-          width: MARK_WIDTH,
-          height: MARK_HEIGHT,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {props.children}
-      </View>
-      <Text
-        style={{
-          color: props.selected ? GLASS.text : GLASS.textQuiet,
-          fontSize: 10.5,
-          lineHeight: 13,
-          fontWeight: "600",
-          numberOfLines: 1,
-        }}
-      >
-        {props.label}
-      </Text>
+      {props.children}
     </View>
   );
 }
@@ -165,7 +142,7 @@ export function TabBar() {
               overflow: "hidden",
               // Over the page: much has to be held back for the labels to read
               backgroundColor: "rgba(16, 16, 18, 0.95)",
-              backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 60%, ${activeMatugen().primaryDeep}3d 100%)`,
+              backgroundImage: GLASS.sheen,
               backdropFilter: "blur(18px)",
               borderWidth: 1,
               borderColor: GLASS.hairline,
@@ -184,13 +161,12 @@ export function TabBar() {
             <View
               style={{
                 position: "absolute",
-                // As a tab lays its icon and label out
-                top: (TAB_BAR_HEIGHT - 2 - MARK_HEIGHT - 3 - 13) / 2,
-                left: PAD + (tabWidth() - MARK_WIDTH) / 2,
-                width: MARK_WIDTH,
+                top: PAD,
+                left: PAD,
+                width: tabWidth(),
                 height: MARK_HEIGHT,
                 borderRadius: MARK_HEIGHT / 2,
-                backgroundColor: "#ffffff",
+                backgroundColor: "rgba(255, 255, 255, 0.13)",
                 transform: [
                   {
                     translateX: marker.interpolate({
@@ -209,7 +185,7 @@ export function TabBar() {
                 width={tabWidth()}
                 onPress={() => goTo(page.id)}
               >
-                <MarkedIcon item={page} slot={slot} marker={marker} size={19} />
+                <MarkedIcon item={page} slot={slot} marker={marker} size={23} markedColor="#ffffff" />
               </Tab>
             ))}
             <Tab
@@ -219,18 +195,12 @@ export function TabBar() {
               width={tabWidth()}
               onPress={() => profilePopoverOpen.update((v) => !v)}
             >
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  backgroundColor: GLASS.cream,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Icon name="user" size={15} color="#18181b" />
-              </View>
+              <Icon
+                name="user"
+                solid={profilePopoverOpen()}
+                size={23}
+                color={profilePopoverOpen() ? "#ffffff" : GLASS.icon}
+              />
             </Tab>
           </View>
         </If>

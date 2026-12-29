@@ -18,11 +18,11 @@ export const isMobile = () => (windowSize().width || 1280) < MOBILE_MAX_WIDTH;
 /** What everything lines up with on the left and right in the mobile view. */
 export const MOBILE_EDGE = 16;
 /** The tab bar floats; the mini player sits on top of it, as wide. */
-export const TAB_BAR_HEIGHT = 60;
+export const TAB_BAR_HEIGHT = 64;
 export const TAB_BAR_MARGIN = 12;
 export const MINI_PLAYER_GAP = 8;
 /** Down to the mini player and a little more: what a page leaves free at its foot. */
-export const MOBILE_FOOT = 160;
+export const MOBILE_FOOT = 164;
 export const tabBarWidth = () => Math.min(420, (windowSize().width || 1280) - MOBILE_EDGE * 2);
 
 export const nowPlayingOpen = signal(false);
