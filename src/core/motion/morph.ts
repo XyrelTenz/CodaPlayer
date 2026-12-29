@@ -35,7 +35,6 @@ export function notePress(e: PressEvent | undefined, shape: Omit<MorphSource, "x
   };
 }
 
-/** The button just pressed, if any. */
 export function takePress(): MorphSource | null {
   const press = pressed;
   pressed = null;

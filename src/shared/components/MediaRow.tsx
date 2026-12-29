@@ -54,7 +54,6 @@ export function MediaRow(props: { item: MediaItem; place: string; onOpen?: () =>
   );
 }
 
-/** The same on a shelf. */
 export function MediaCard(props: { item: MediaItem; place: string; size: number }) {
   const from = () => `${props.place}/${props.item.id}`;
   const round = () => props.item.kind === "artist";

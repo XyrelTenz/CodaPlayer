@@ -97,7 +97,6 @@ export function pillMetrics() {
 export const pillSqueezed = signal(false);
 /** Whether the pill takes part at all: not before a song is played, nor behind an open player. */
 export const pillShown = signal(false);
-/** Whether the player is on screen, its exit included. */
 export const playerMounted = signal(false);
 
 export const pillOpacity = createAnimatedValue(1);
@@ -136,7 +135,6 @@ export const isHeld = signal(false);
 const pace = signal(SETTLE_PACE);
 export const settleCurve = () => `spring(${Math.round(pace() ** 2)}, ${(pace() * 2).toFixed(1)})` as const;
 
-/** The player's own content, on the grown pill. */
 export const revealed = openness.interpolate({ inputRange: [0.25, 0.85], outputRange: [0, 1] });
 /** 1: the grown pill still has the pill's color, 0: the player's backdrop. */
 export const pillCoat = openness.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0] });
@@ -452,7 +450,6 @@ function close(id: number) {
   );
 }
 
-/** The pill arriving with the first song. */
 function appear(id: number) {
   rest(false);
   pillOpacity.set(0);

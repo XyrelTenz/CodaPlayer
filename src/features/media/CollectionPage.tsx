@@ -17,7 +17,6 @@ import {
   rightInset,
 } from "./parts";
 
-/** An album or a playlist. */
 export function CollectionPage(props: { item: MediaItem }) {
   const page = () => contentOf(props.item.id);
   const artSize = () => (isMobile() ? 168 : 232);

@@ -92,7 +92,6 @@ function PastSearch(props: { term: string; onUse: (term: string) => void }) {
         label={`Remove ${props.term}`}
         onPress={() => removeSearchHistory(props.term)}
       />
-      {/* Into the field, to go on from */}
       <Glyph
         icon="arrow-up-left"
         label={`Edit ${props.term}`}
@@ -254,7 +253,6 @@ export function PhoneSearch() {
         </View>
       </If>
 
-      {/* What scrolls goes dark behind the field */}
       <View
         style={{
           position: "absolute",

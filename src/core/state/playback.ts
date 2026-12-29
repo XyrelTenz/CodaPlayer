@@ -518,7 +518,6 @@ export function playTrack(trackId: string, openQueue = false) {
   startTrackAudio(track).catch(() => startSimClock());
 }
 
-/** Upserts an online track from Audius / iTunes search or trending feed and plays it immediately. */
 export function playStreamTrack(track: Track, openQueue = false) {
   upsertTrack(track);
   playTrack(track.id, openQueue);
@@ -614,7 +613,6 @@ const NUDGE_END_SECS = 1;
 let nudgeTimer: number | undefined;
 let nudgedAt = 0;
 
-/** Moves the song a few seconds back or forward. */
 export function nudge(direction: 1 | -1) {
   const now = Date.now();
   if (!playerStarted() || now - nudgedAt < NUDGE_REPEAT_MS) return;

@@ -5,7 +5,6 @@ import { Morph } from "../components/Morph";
 import { RoundButton } from "../components/Page";
 import { GLASS } from "../glass";
 
-/** What dims and blurs the app behind a dialog. */
 export function Backdrop(props: {
   presence: PresenceController;
   testID?: string;

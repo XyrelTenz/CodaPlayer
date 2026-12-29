@@ -32,7 +32,6 @@ function Figure(props: { value: string; label: string }) {
   );
 }
 
-/** The mobile view's profile, and its way to the settings. */
 export function ProfileScreen() {
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   return (

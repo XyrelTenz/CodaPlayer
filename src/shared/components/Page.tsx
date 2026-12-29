@@ -306,7 +306,6 @@ function ExplicitBadge() {
   );
 }
 
-/** A song's length, or nothing while it is not known. */
 export function TrackLength(props: { track: Track }) {
   return (
     <If when={props.track.duration > 0}>

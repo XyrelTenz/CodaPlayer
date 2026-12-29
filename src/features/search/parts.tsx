@@ -17,7 +17,6 @@ export function isYoutubeLink() {
   return q.includes("youtube.com/") || q.includes("youtu.be/");
 }
 
-/** What was looked for before. */
 export function History() {
   return (
     <View style={{ gap: 4 }}>
@@ -122,7 +121,6 @@ export function LinkCard() {
   );
 }
 
-/** The mood or genre that is shown, and the way out of it. */
 export function FilterChip() {
   return (
     <If when={Boolean(activeSearchFilter())}>

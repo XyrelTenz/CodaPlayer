@@ -81,7 +81,6 @@ const STACKED_EDGE = 16;
 /** Down to below the button in the corner, or the grab line alone. */
 const BELOW_BUTTON = STACKED_EDGE + 40 + 8;
 const BELOW_LINE = 44;
-/** The corners of the player while it is off the window's top. */
 const PULLED_RADIUS = 28;
 /** Beside the toolbar, for what opens from it. */
 const BESIDE_TOOLBAR = 84;

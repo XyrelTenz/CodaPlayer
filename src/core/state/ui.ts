@@ -20,7 +20,6 @@ export const MOBILE_EDGE = 16;
 /** What the status bar and the home handle of a phone cover; the rest of the app goes under them. */
 export const safeTop = () => (isMobile() ? safeArea().top : 0);
 export const safeBottom = () => (isMobile() ? safeArea().bottom : 0);
-/** Where a screen's content starts in the mobile view. */
 export const mobileTop = () => safeTop() + MOBILE_EDGE;
 /** The tab bar floats; the mini player sits on top of it, as wide. */
 export const TAB_BAR_HEIGHT = 64;

@@ -46,9 +46,7 @@ const FILL: ViewStyle = { position: "absolute", top: 0, right: 0, bottom: 0, lef
 export function Morph(props: {
   presence: PresenceController;
   radius: number;
-  /** Where the surface goes, and how large it is. */
   style: ViewStyle;
-  /** The surface: its color, border and padding. */
   surface: ViewStyle;
   shadow: string;
   /** How small it starts. 1 for large surfaces: scaling one draws all of it again every frame. */

@@ -239,7 +239,6 @@ export const BAR_GAP = 4;
 /** As wide as the bar, which it turns into. */
 export const BAR_WIDTH = 56;
 
-/** Material's floating toolbar. */
 export function PlayerToolbar() {
   return (
     <View

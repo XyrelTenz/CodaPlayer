@@ -84,7 +84,6 @@ test("the search field in use takes the title's place, over what was looked for"
   expect(app.shows("id:search-suggestions")).toBe(false);
   expect(app.shows("id:search-back")).toBe(false);
 
-  // A mood shows its songs there too
   await app.press("label:Filter by Chill");
   await app.wait(700);
   expect(app.shows("id:search-results")).toBe(true);

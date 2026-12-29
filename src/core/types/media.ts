@@ -2,7 +2,6 @@ import type { Track } from "./music";
 
 export type MediaKind = "artist" | "album" | "playlist";
 
-/** An artist, album or playlist, to open as a page. */
 export interface MediaItem {
   kind: MediaKind;
   id: string;

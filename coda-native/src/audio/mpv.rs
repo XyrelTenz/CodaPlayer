@@ -283,7 +283,6 @@ impl MpvEngine {
             "none".to_string()
         };
 
-        // Pipeline pre-load state and loadfile over a single IPC connection.
         let batch = self
             .send_cmds_batch(&[
                 json!(["set_property", "volume", vol]),

@@ -841,7 +841,6 @@ export function SettingsSheet() {
           </View>
         }
       >
-        {/* A screen of its own, that comes in from the side */}
         <View
           testID="settings-modal"
           style={{

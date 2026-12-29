@@ -107,7 +107,6 @@ export function PlayButtons(props: { tracks?: Track[] }) {
   );
 }
 
-/** Grey bars where the songs will be. */
 function Placeholder() {
   return (
     <View accessibilityLabel="Loading" style={{ gap: 18 }}>
@@ -134,7 +133,6 @@ function Placeholder() {
   );
 }
 
-/** What stands in for a page's content until it is there. */
 export function Waiting(props: { id: string }) {
   return (
     <If when={pageContents()[props.id] === "missing"} else={<Placeholder />}>

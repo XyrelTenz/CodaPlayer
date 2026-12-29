@@ -59,7 +59,6 @@ function Tab(props: {
   );
 }
 
-/** The mobile view's way around: the sidebar's glass, lying at the foot of the window. */
 export function TabBar() {
   // It makes way as the player grows, and is back once that is the mini player again
   const isMounted = () => !nowPlayingOpen() || pillGrows();

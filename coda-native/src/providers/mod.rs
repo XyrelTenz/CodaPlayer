@@ -50,7 +50,6 @@ impl MusicProviders {
         }
     }
 
-    /// Whether to hold back lookups nobody asked for yet.
     pub fn resting(&self) -> bool {
         self.innertube.resting()
     }
@@ -171,7 +170,6 @@ impl MusicProviders {
         found
     }
 
-    /// The page of an artist, album or playlist.
     pub async fn page(&self, id: &str) -> Option<MediaPage> {
         if let Some((at, page)) = self.page_cache.read().await.get(id)
             && at.elapsed() < CACHE_TTL

@@ -130,7 +130,6 @@ pub struct HealthResponse {
     pub ok: bool,
     pub engine: String,
     pub audio: bool,
-    /// The desktop tiles windows, so it ignores minimize and maximize requests.
     pub tiles_windows: bool,
     pub ffmpeg: bool,
     pub ffprobe: bool,

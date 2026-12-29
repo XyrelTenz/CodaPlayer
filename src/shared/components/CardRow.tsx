@@ -2,7 +2,6 @@ import { Text, View } from "nsh";
 import { GLASS, glassPane } from "../glass";
 import { Icon, type IconName } from "./Icons";
 
-/** A way to another screen, as a card as wide as the page. */
 export function CardRow(props: {
   icon: IconName;
   label: string;

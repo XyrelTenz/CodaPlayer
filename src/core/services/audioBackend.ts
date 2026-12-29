@@ -7,7 +7,6 @@ export interface BackendHealth {
   ok: boolean;
   engine: "native" | "builtin" | "proxy";
   audio: boolean;
-  /** The desktop tiles windows, so it ignores minimize and maximize requests. */
   tilesWindows: boolean;
   ffmpeg: boolean;
   ffprobe: boolean;
@@ -84,7 +83,6 @@ export async function backendSearch(
   }
 }
 
-/** The page of an artist, album or playlist. */
 export async function backendPage(id: string): Promise<MediaPage | null> {
   try {
     return parseJson<MediaPage>(await MusicCatalog.page(id));

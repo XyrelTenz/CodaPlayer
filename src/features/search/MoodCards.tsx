@@ -109,7 +109,6 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean; covers?: numb
   );
 }
 
-/** A section's title; ruled off in the mobile view. */
 export function GridTitle(props: { title: string }) {
   return (
     <If when={isMobile()} else={<SectionTitle title={props.title} />}>
@@ -137,7 +136,6 @@ export function GridTitle(props: { title: string }) {
   );
 }
 
-/** The ways into music without a word to look for. */
 export function MoodCards() {
   return (
     <View style={{ gap: isMobile() ? 34 : 22 }}>

@@ -152,7 +152,6 @@ function TopResult(props: { item: MediaItem }) {
   );
 }
 
-/** One kind of result, with the way to more of it while all kinds show. */
 function Section(props: { kind: SearchKind; title: string; total: number; children: JSX.Element }) {
   const hasMore = () => searchKind() === "all";
   return (
