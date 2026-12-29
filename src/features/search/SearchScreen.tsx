@@ -149,7 +149,7 @@ export function SearchScreen() {
   const winW = () => windowSize().width || 1280;
   const isStacked = () => winW() < 860;
   const hasRoomForHistory = () => winW() >= 1080;
-  const isSingleColCards = () => winW() < 480;
+  const isSingleColCards = () => winW() < 360;
 
   const isYoutubeLink = () => {
     const q = searchQuery().trim().toLowerCase();

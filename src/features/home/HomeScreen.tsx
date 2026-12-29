@@ -2,10 +2,13 @@ import { Scroll, Text, View, windowSize } from "nsh";
 import { HERO_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
+  MOBILE_EDGE,
+  MOBILE_FOOT,
   SIDEBAR_INSET,
   currentTrackId,
   getTrack,
   heroIndex,
+  isMobile,
   isPlaying,
   mostPlayedTracks,
   playStreamTrack,
@@ -21,7 +24,7 @@ import {
 import type { Track } from "../../core/types/music";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { Icon } from "../../shared/components/Icons";
-import { PillButton, SectionTitle } from "../../shared/components/Page";
+import { PillButton, SectionTitle, Shelf } from "../../shared/components/Page";
 
 function TrackCard(props: {
   track: Track;
@@ -107,14 +110,13 @@ function TrackCard(props: {
 export function HomeScreen() {
   const winW = () => windowSize().width || 1280;
   const winH = () => windowSize().height || 760;
-  const isCompactBottom = () => winW() < 560;
   const isSmallWidth = () => winW() < 640;
 
   const leftPad = () => {
-    if (winW() < 620) return 20;
+    if (isMobile()) return MOBILE_EDGE;
     return sidebarExpanded() ? SIDEBAR_INSET : 36;
   };
-  const rightPad = () => (isSmallWidth() ? 20 : 32);
+  const rightPad = () => (isMobile() ? MOBILE_EDGE : 32);
 
   const heroHeight = () => {
     const h = winH();
@@ -158,7 +160,7 @@ export function HomeScreen() {
     <Scroll
       testID="home-screen"
       style={{ flex: 1, backgroundColor: "#000000" }}
-      contentStyle={{ paddingBottom: isCompactBottom() ? 92 : 48 }}
+      contentStyle={{ paddingBottom: isMobile() ? MOBILE_FOOT : 48 }}
     >
       <View
         style={{
@@ -325,38 +327,26 @@ export function HomeScreen() {
       >
         <View style={{ gap: 14 }}>
           <SectionTitle title="Recently played" />
-          <Scroll
-            horizontal
-            scrollbar={false}
-            contentStyle={{ flexDirection: "row", gap: 16, paddingRight: 16 }}
-          >
+          <Shelf>
             <Each of={recentTracks()} key={(t) => `recent-${t.id}`}>
               {(track) => <TrackCard track={track()} shelfKey="recent" size={cardSize()} />}
             </Each>
-          </Scroll>
+          </Shelf>
         </View>
 
         <View style={{ gap: 14 }}>
           <SectionTitle title="Most played" />
-          <Scroll
-            horizontal
-            scrollbar={false}
-            contentStyle={{ flexDirection: "row", gap: 16, paddingRight: 16 }}
-          >
+          <Shelf>
             <Each of={mostPlayedTracks()} key={(t) => `most-${t.id}`}>
               {(track) => <TrackCard track={track()} shelfKey="most" size={cardSize()} showPlays />}
             </Each>
-          </Scroll>
+          </Shelf>
         </View>
 
         <If when={trendingTracks().length > 0}>
           <View style={{ gap: 14 }}>
             <SectionTitle title="Trending full tracks" />
-            <Scroll
-              horizontal
-              scrollbar={false}
-              contentStyle={{ flexDirection: "row", gap: 16, paddingRight: 16 }}
-            >
+            <Shelf>
               <Each of={trendingTracks()} key={(t) => `trend-${t.id}`}>
                 {(track) => (
                   <TrackCard
@@ -367,21 +357,17 @@ export function HomeScreen() {
                   />
                 )}
               </Each>
-            </Scroll>
+            </Shelf>
           </View>
         </If>
 
         <View style={{ gap: 14 }}>
           <SectionTitle title="Jump back in" />
-          <Scroll
-            horizontal
-            scrollbar={false}
-            contentStyle={{ flexDirection: "row", gap: 16, paddingRight: 16 }}
-          >
+          <Shelf>
             <Each of={jumpBackIn()} key={(t) => `jump-${t.id}`}>
               {(track) => <TrackCard track={track()} shelfKey="jump" size={cardSize()} />}
             </Each>
-          </Scroll>
+          </Shelf>
         </View>
       </View>
     </Scroll>

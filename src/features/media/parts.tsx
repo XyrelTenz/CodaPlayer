@@ -1,8 +1,11 @@
-import { Scroll, Text, View, createAnimatedValue, reduceMotion, windowSize, type JSX } from "nsh";
+import { Text, View, createAnimatedValue, reduceMotion, type JSX } from "nsh";
 import { EASE_OUT_EXPO } from "../../core/motion";
 import {
+  MOBILE_EDGE,
+  MOBILE_FOOT,
   SIDEBAR_INSET,
   closePage,
+  isMobile,
   loadPage,
   pageContents,
   playAll,
@@ -11,19 +14,16 @@ import {
 import type { MediaPage, MediaShelf } from "../../core/types/media";
 import type { Track } from "../../core/types/music";
 import { MediaCard } from "../../shared/components/MediaRow";
-import { EmptyState, PillButton, SectionTitle } from "../../shared/components/Page";
+import { EmptyState, PillButton, SectionTitle, Shelf } from "../../shared/components/Page";
 import { GLASS } from "../../shared/glass";
-
-export const isNarrow = () => (windowSize().width || 1280) < 700;
-const isDocked = () => (windowSize().width || 1280) < 560;
 
 /** Where a page's content starts: clear of the logo, or of the open sidebar. */
 export const leftInset = () => {
-  if (isDocked()) return 20;
-  return sidebarExpanded() && !isNarrow() ? SIDEBAR_INSET : 60;
+  if (isMobile()) return MOBILE_EDGE;
+  return sidebarExpanded() ? SIDEBAR_INSET : 60;
 };
-export const rightInset = () => (isNarrow() ? 20 : 32);
-export const bottomInset = () => (isDocked() ? 96 : 52);
+export const rightInset = () => (isMobile() ? MOBILE_EDGE : 32);
+export const bottomInset = () => (isMobile() ? MOBILE_FOOT : 52);
 
 export const contentOf = (id: string): MediaPage | undefined => {
   const found = pageContents()[id];
@@ -35,9 +35,8 @@ export function BackButton() {
     <View
       style={{
         position: "absolute",
-        // Beside the logo and the sidebar button where those share the title bar
-        top: isDocked() ? 23 : 12,
-        left: isDocked() ? 96 : leftInset(),
+        top: isMobile() ? MOBILE_EDGE : 12,
+        left: leftInset(),
         zIndex: 5,
         borderRadius: 19,
         overflow: "hidden",
@@ -154,17 +153,13 @@ export function Shelves(props: { shelves: MediaShelf[]; pageId: string }) {
       {(shelf) => (
         <View style={{ gap: 14 }}>
           <SectionTitle title={shelf().title} />
-          <Scroll
-            horizontal
-            scrollbar={false}
-            contentStyle={{ flexDirection: "row", gap: 18, paddingRight: 16 }}
-          >
+          <Shelf gap={18}>
             <Each of={shelf().items} key={(item) => item.id}>
               {(item) => (
                 <MediaCard item={item()} place={`${props.pageId}/${shelf().title}`} size={156} />
               )}
             </Each>
-          </Scroll>
+          </Shelf>
         </View>
       )}
     </Each>

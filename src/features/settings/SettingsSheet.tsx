@@ -1,10 +1,12 @@
-import { Scroll, Text, View, reduceMotion, windowSize } from "nsh";
+import { Scroll, Text, View, reduceMotion } from "nsh";
 import { Input } from "nsh/base";
 import { OUTPUT_DEVICES } from "../../core/data/catalog";
 import { ACCENT_THEMES } from "../../core/data/themes";
 import { createKeyedEntrance, createPresence } from "../../core/motion";
 import {
+  MOBILE_EDGE,
   formattedListenedTime,
+  isMobile,
   removeSearchHistory,
   resetLocalStats,
   searchHistory,
@@ -565,7 +567,7 @@ function SectionBody() {
 }
 
 export function SettingsSheet() {
-  const isStacked = () => (windowSize().width || 1280) < 680;
+  const isStacked = isMobile;
   const modalPresence = createPresence(settingsOpen, {
     exitDuration: MORPH_CLOSE_MS,
   });
@@ -592,7 +594,7 @@ export function SettingsSheet() {
           zIndex: 80,
           alignItems: "center",
           justifyContent: "center",
-          padding: 20,
+          padding: isStacked() ? MOBILE_EDGE : 20,
           pointerEvents: modalPresence.interactive() ? "auto" : "none",
         }}
       >
@@ -607,10 +609,10 @@ export function SettingsSheet() {
           radius={32}
           shadow="0 28px 68px rgba(0,0,0,0.75)"
           style={{
-            width: isStacked() ? "96%" : 780,
-            maxWidth: "96%",
-            height: isStacked() ? "90%" : 600,
-            maxHeight: "90%",
+            width: isStacked() ? "100%" : 780,
+            maxWidth: isStacked() ? "100%" : "96%",
+            height: isStacked() ? "100%" : 600,
+            maxHeight: isStacked() ? "100%" : "90%",
           }}
           surface={{
             flexDirection: isStacked() ? "column" : "row",

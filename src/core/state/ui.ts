@@ -21,6 +21,8 @@ export const MOBILE_EDGE = 16;
 export const TAB_BAR_HEIGHT = 60;
 export const TAB_BAR_MARGIN = 12;
 export const MINI_PLAYER_GAP = 8;
+/** Down to the mini player and a little more: what a page leaves free at its foot. */
+export const MOBILE_FOOT = 160;
 export const tabBarWidth = () => Math.min(420, (windowSize().width || 1280) - MOBILE_EDGE * 2);
 
 export const nowPlayingOpen = signal(false);

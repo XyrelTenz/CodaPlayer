@@ -1,5 +1,5 @@
 import { Image, Scroll, Text, View, signal } from "nsh";
-import { playAll, preloadOnHover } from "../../core/state";
+import { isMobile, playAll, preloadOnHover } from "../../core/state";
 import type { MediaItem, MediaPage } from "../../core/types/media";
 import { MediaArt } from "../../shared/components/MediaArt";
 import { MediaRow } from "../../shared/components/MediaRow";
@@ -14,7 +14,6 @@ import {
   Waiting,
   bottomInset,
   contentOf,
-  isNarrow,
   leftInset,
   rightInset,
 } from "./parts";
@@ -38,7 +37,7 @@ function About(props: { text: string }) {
       role="button"
       accessibilityLabel={open() ? "Show less about the artist" : "Show more about the artist"}
       onPress={() => open.update((v) => !v)}
-      style={[glassPane(26), { flex: isNarrow() ? undefined : 1, padding: 22, gap: 8, cursor: "pointer" }]}
+      style={[glassPane(26), { flex: isMobile() ? undefined : 1, padding: 22, gap: 8, cursor: "pointer" }]}
       hoverStyle={{ backgroundColor: GLASS.fill }}
     >
       <Text style={{ color: GLASS.text, fontSize: 17, lineHeight: 24, fontWeight: "700" }}>About</Text>
@@ -62,7 +61,7 @@ export function ArtistPage(props: { item: MediaItem }) {
   return (
     <View testID="media-page" style={{ flex: 1, backgroundColor: "#000000" }}>
       <Scroll style={{ flex: 1 }} contentStyle={{ paddingBottom: bottomInset(), gap: 30 }}>
-        <View style={{ height: isNarrow() ? 400 : BANNER_HEIGHT, justifyContent: "flex-end" }}>
+        <View style={{ height: isMobile() ? 400 : BANNER_HEIGHT, justifyContent: "flex-end" }}>
           <If when={page()?.bannerUrl}>
             {(src) => (
               <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
@@ -91,12 +90,12 @@ export function ArtistPage(props: { item: MediaItem }) {
               gap: 16,
             }}
           >
-            <MediaArt item={props.item} size={isNarrow() ? 96 : 124} />
+            <MediaArt item={props.item} size={isMobile() ? 96 : 124} />
             <Arrive delay={60}>
               <View
                 style={{
-                  flexDirection: isNarrow() ? "column" : "row",
-                  alignItems: isNarrow() ? "flex-start" : "flex-end",
+                  flexDirection: isMobile() ? "column" : "row",
+                  alignItems: isMobile() ? "flex-start" : "flex-end",
                   justifyContent: "space-between",
                   gap: 16,
                 }}
@@ -105,8 +104,8 @@ export function ArtistPage(props: { item: MediaItem }) {
                   <Text
                     style={{
                       color: GLASS.text,
-                      fontSize: isNarrow() ? 34 : 50,
-                      lineHeight: isNarrow() ? 40 : 56,
+                      fontSize: isMobile() ? 34 : 50,
+                      lineHeight: isMobile() ? 40 : 56,
                       fontWeight: "700",
                       letterSpacing: -1.4,
                       numberOfLines: 1,
@@ -127,14 +126,14 @@ export function ArtistPage(props: { item: MediaItem }) {
             {(content) => (
               <Arrive>
                 <View style={{ gap: 34 }}>
-                  <View style={{ flexDirection: isNarrow() ? "column" : "row", gap: 18 }}>
+                  <View style={{ flexDirection: isMobile() ? "column" : "row", gap: 18 }}>
                     <If when={content().description}>{(text) => <About text={text()} />}</If>
                     <If when={latestRelease(content())}>
                       {(release) => (
                         <View
                           style={[
                             glassPane(26),
-                            { flex: isNarrow() ? undefined : 1, padding: 22, gap: 10 },
+                            { flex: isMobile() ? undefined : 1, padding: 22, gap: 10 },
                           ]}
                         >
                           <Text
@@ -154,7 +153,7 @@ export function ArtistPage(props: { item: MediaItem }) {
                       <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 32, rowGap: 2 }}>
                         <Each of={content().tracks} key={(track) => track.id}>
                           {(track, index) => (
-                            <View style={{ width: isNarrow() ? "100%" : "47%" }}>
+                            <View style={{ width: isMobile() ? "100%" : "47%" }}>
                               <TrackRow
                                 track={track()}
                                 subtitle={track().album}

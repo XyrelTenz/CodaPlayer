@@ -1,5 +1,5 @@
 import { Scroll, Text, View } from "nsh";
-import { activeMatugen, openPage, playAll, preloadOnHover } from "../../core/state";
+import { activeMatugen, isMobile, openPage, playAll, preloadOnHover } from "../../core/state";
 import type { MediaItem } from "../../core/types/media";
 import { MediaArtLarge, MediaArtSource } from "../../shared/components/MediaArt";
 import { TrackLength, TrackRow } from "../../shared/components/Page";
@@ -13,7 +13,6 @@ import {
   Waiting,
   bottomInset,
   contentOf,
-  isNarrow,
   leftInset,
   rightInset,
 } from "./parts";
@@ -21,7 +20,7 @@ import {
 /** An album or a playlist. */
 export function CollectionPage(props: { item: MediaItem }) {
   const page = () => contentOf(props.item.id);
-  const artSize = () => (isNarrow() ? 168 : 232);
+  const artSize = () => (isMobile() ? 168 : 232);
   const isAlbum = () => props.item.kind === "album";
   const artist = () => page()?.artist;
   const artistFrom = () => `${props.item.id}/artist`;
@@ -42,7 +41,7 @@ export function CollectionPage(props: { item: MediaItem }) {
       <Scroll
         style={{ flex: 1 }}
         contentStyle={{
-          paddingTop: 92,
+          paddingTop: isMobile() ? 74 : 92,
           paddingLeft: leftInset(),
           paddingRight: rightInset(),
           paddingBottom: bottomInset(),
@@ -51,13 +50,13 @@ export function CollectionPage(props: { item: MediaItem }) {
       >
         <View
           style={{
-            flexDirection: isNarrow() ? "column" : "row",
-            alignItems: isNarrow() ? "flex-start" : "flex-end",
-            gap: isNarrow() ? 20 : 30,
+            flexDirection: isMobile() ? "column" : "row",
+            alignItems: isMobile() ? "flex-start" : "flex-end",
+            gap: isMobile() ? 20 : 30,
           }}
         >
           <MediaArtLarge item={props.item} url={page()?.artworkUrl} size={artSize()} />
-          <Arrive delay={60} grow={!isNarrow()}>
+          <Arrive delay={60} grow={!isMobile()}>
             <View style={{ gap: 14 }}>
               <View style={{ gap: 4 }}>
                 <Text style={{ color: GLASS.textQuiet, fontSize: 13, lineHeight: 18, fontWeight: "600" }}>
@@ -66,8 +65,8 @@ export function CollectionPage(props: { item: MediaItem }) {
                 <Text
                   style={{
                     color: GLASS.text,
-                    fontSize: isNarrow() ? 30 : 44,
-                    lineHeight: isNarrow() ? 36 : 50,
+                    fontSize: isMobile() ? 30 : 44,
+                    lineHeight: isMobile() ? 36 : 50,
                     fontWeight: "700",
                     letterSpacing: -1.2,
                     numberOfLines: 2,

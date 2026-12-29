@@ -1,4 +1,4 @@
-import { Scroll, Text, View, windowSize, type JSX } from "nsh";
+import { Text, View, windowSize, type JSX } from "nsh";
 import { STATS_FAN_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
@@ -34,6 +34,7 @@ import {
   RoundButton,
   RowMeta,
   SectionTitle,
+  Shelf,
   TrackRow,
 } from "../../shared/components/Page";
 import { GLASS, glassPane } from "../../shared/glass";
@@ -188,7 +189,7 @@ export function LibraryScreen() {
         </If>
       </View>
 
-      <Scroll horizontal scrollbar={false}>
+      <Shelf>
         <View style={[glassPane(23), { overflow: "hidden" }]}>
           <Glide
             items={TABS}
@@ -219,7 +220,7 @@ export function LibraryScreen() {
             )}
           </Glide>
         </View>
-      </Scroll>
+      </Shelf>
 
       <View
         style={{

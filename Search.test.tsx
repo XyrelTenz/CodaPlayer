@@ -49,10 +49,10 @@ const pages: Record<string, object> = {
   },
 };
 
-const openSearch = async () => {
+const openSearch = async (width = 1280) => {
   const calls: string[] = [];
   const app = await open("./App.tsx", {
-    width: 1280,
+    width,
     height: 760,
     platform: "linux",
     colorScheme: "dark",
@@ -76,8 +76,11 @@ const openSearch = async () => {
       },
     },
   });
-  await app.press("id:sidebar-toggle");
-  await app.press("id:nav-search");
+  if (width < 720) await app.press("id:tab-search");
+  else {
+    await app.press("id:sidebar-toggle");
+    await app.press("id:nav-search");
+  }
   await app.type("id:search-input", "chase anlantic");
   await app.waitFor("id:search-top");
   return { app, calls };
@@ -117,6 +120,17 @@ test("an album opens its page and plays only when asked to", async () => {
   await app.press("id:page-back");
   expect(app.shows("id:media-page")).toBe(false);
   expect(app.shows("id:search-top")).toBe(true);
+});
+
+test("an album page in a phone-sized window has the edges of everything else", async () => {
+  const { app } = await openSearch(390);
+  await app.press(`id:media-albums/${album.id}`);
+  await app.waitFor("id:page-play");
+  await app.wait(500);
+  const edge = app.layout("id:tab-bar")!.x;
+  expect(app.layout("id:page-back")!.x).toBe(edge);
+  expect(app.layout("id:page-play")!.x).toBe(edge);
+  expect(app.layout("id:page-back")!.y).toBe(edge);
 });
 
 test("a page that cannot be loaded says so and offers another try", async () => {

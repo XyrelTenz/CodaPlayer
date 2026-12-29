@@ -1,8 +1,11 @@
-import { Scroll, Text, View, windowSize, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import {
+  MOBILE_EDGE,
+  MOBILE_FOOT,
   SIDEBAR_INSET,
   activeMatugen,
   currentTrackId,
+  isMobile,
   isPlaying,
   sidebarExpanded,
 } from "../../core/state";
@@ -14,13 +17,10 @@ import { AlbumArt } from "./AlbumArt";
 import { Icon, type IconName } from "./Icons";
 
 export function Page(props: { testID: string; children: JSX.Element }) {
-  const winW = () => windowSize().width || 1280;
-  const isNarrow = () => winW() < 620;
-  const isDocked = () => winW() < 560;
-  // Clear of the logo and toggle: under them in a phone-sized window, else beside them
+  // Clear of the logo and toggle, where there are any
   const leftPad = () => {
-    if (isDocked()) return 20;
-    return sidebarExpanded() && !isNarrow() ? SIDEBAR_INSET : 60;
+    if (isMobile()) return MOBILE_EDGE;
+    return sidebarExpanded() ? SIDEBAR_INSET : 60;
   };
   return (
     <View style={{ flex: 1, backgroundColor: "#000000" }}>
@@ -39,10 +39,10 @@ export function Page(props: { testID: string; children: JSX.Element }) {
         testID={props.testID}
         style={{ flex: 1 }}
         contentStyle={{
-          paddingTop: isDocked() ? 78 : 84,
+          paddingTop: isMobile() ? 28 : 84,
           paddingLeft: leftPad(),
-          paddingRight: isNarrow() ? 20 : 32,
-          paddingBottom: isDocked() ? 96 : 52,
+          paddingRight: isMobile() ? MOBILE_EDGE : 32,
+          paddingBottom: isMobile() ? MOBILE_FOOT : 52,
           gap: 24,
         }}
       >
@@ -58,10 +58,10 @@ export function PageTitle(props: { title: string; subtitle?: string }) {
       <Text
         style={{
           color: GLASS.text,
-          fontSize: 42,
-          lineHeight: 46,
+          fontSize: isMobile() ? 34 : 42,
+          lineHeight: isMobile() ? 38 : 46,
           fontWeight: "700",
-          letterSpacing: -1.4,
+          letterSpacing: isMobile() ? -1 : -1.4,
         }}
       >
         {props.title}
@@ -70,6 +70,25 @@ export function PageTitle(props: { title: string; subtitle?: string }) {
         <Text style={{ color: GLASS.textQuiet, fontSize: 14, lineHeight: 20 }}>{props.subtitle}</Text>
       </If>
     </View>
+  );
+}
+
+/** A row that scrolls sideways: in the mobile view out to the window's edges, not cut off before. */
+export function Shelf(props: { gap?: number; children: JSX.Element }) {
+  return (
+    <Scroll
+      horizontal
+      scrollbar={false}
+      style={{ marginHorizontal: isMobile() ? -MOBILE_EDGE : 0 }}
+      contentStyle={{
+        flexDirection: "row",
+        gap: props.gap ?? 16,
+        paddingLeft: isMobile() ? MOBILE_EDGE : 0,
+        paddingRight: 16,
+      }}
+    >
+      {props.children}
+    </Scroll>
   );
 }
 

@@ -2,6 +2,7 @@ import { Text, View, createAnimatedValue, effect, reduceMotion, windowSize } fro
 import type { JSX } from "nsh";
 import { SPRING_SNAPPY, createPresence, notePress } from "../../core/motion";
 import {
+  MOBILE_FOOT,
   TAB_BAR_HEIGHT,
   TAB_BAR_MARGIN,
   activeMatugen,
@@ -106,124 +107,142 @@ export function TabBar() {
   };
 
   return (
-    <View
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        // Over the mini player, for the profile menu to cover it
-        zIndex: 73,
-        pointerEvents: "none",
-      }}
-    >
-      <If when={profilePopoverOpen() && !nowPlayingOpen()}>
-        <View
-          accessibilityElementsHidden
-          onPress={() => profilePopoverOpen.set(false)}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            pointerEvents: "auto",
-          }}
-        />
-      </If>
-
-      <If when={presence.mounted()}>
-        <View
-          testID="tab-bar"
-          style={{
-            position: "absolute",
-            left: Math.round((windowSize().width - tabBarWidth()) / 2),
-            bottom: TAB_BAR_MARGIN,
-            width: tabBarWidth(),
-            height: TAB_BAR_HEIGHT,
-            borderRadius: TAB_BAR_HEIGHT / 2,
-            flexDirection: "row",
-            paddingHorizontal: PAD,
-            overflow: "hidden",
-            backgroundColor: "rgba(16, 16, 18, 0.84)",
-            backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 60%, ${activeMatugen().primaryDeep}3d 100%)`,
-            backdropFilter: "blur(18px)",
-            borderWidth: 1,
-            borderColor: GLASS.hairline,
-            opacity: presence.progress,
-            transform: [
-              {
-                translateY: presence.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [18, 0],
-                }),
-              },
-            ],
-            pointerEvents: presence.interactive() ? "auto" : "none",
-          }}
-        >
+    <>
+      {/* The page fades out under the bars, the mini player included */}
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: MOBILE_FOOT,
+          zIndex: 71,
+          backgroundImage:
+            "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.36) 30%, rgba(0,0,0,0.78) 64%, rgba(0,0,0,0.94) 100%)",
+          pointerEvents: "none",
+          visibility: nowPlayingOpen() ? "hidden" : "visible",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          // Over the mini player, for the profile menu to cover it
+          zIndex: 73,
+          pointerEvents: "none",
+        }}
+      >
+        <If when={profilePopoverOpen() && !nowPlayingOpen()}>
           <View
+            accessibilityElementsHidden
+            onPress={() => profilePopoverOpen.set(false)}
             style={{
               position: "absolute",
-              // As a tab lays its icon and label out
-              top: (TAB_BAR_HEIGHT - 2 - MARK_HEIGHT - 3 - 13) / 2,
-              left: PAD + (tabWidth() - MARK_WIDTH) / 2,
-              width: MARK_WIDTH,
-              height: MARK_HEIGHT,
-              borderRadius: MARK_HEIGHT / 2,
-              backgroundColor: "#ffffff",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              pointerEvents: "auto",
+            }}
+          />
+        </If>
+
+        <If when={presence.mounted()}>
+          <View
+            testID="tab-bar"
+            style={{
+              position: "absolute",
+              left: Math.round((windowSize().width - tabBarWidth()) / 2),
+              bottom: TAB_BAR_MARGIN,
+              width: tabBarWidth(),
+              height: TAB_BAR_HEIGHT,
+              borderRadius: TAB_BAR_HEIGHT / 2,
+              flexDirection: "row",
+              paddingHorizontal: PAD,
+              overflow: "hidden",
+              // Over the page: much has to be held back for the labels to read
+              backgroundColor: "rgba(16, 16, 18, 0.95)",
+              backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 60%, ${activeMatugen().primaryDeep}3d 100%)`,
+              backdropFilter: "blur(18px)",
+              borderWidth: 1,
+              borderColor: GLASS.hairline,
+              opacity: presence.progress,
               transform: [
                 {
-                  translateX: marker.interpolate({
-                    inputRange: PAGES.map((_, slot) => slot),
-                    outputRange: PAGES.map((_, slot) => slot * tabWidth()),
+                  translateY: presence.progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [18, 0],
                   }),
                 },
               ],
+              pointerEvents: presence.interactive() ? "auto" : "none",
             }}
-          />
-          {PAGES.map((page, slot) => (
-            <Tab
-              testID={`tab-${page.id}`}
-              label={page.label}
-              selected={activeSlot() === slot}
-              width={tabWidth()}
-              onPress={() => goTo(page.id)}
-            >
-              <MarkedIcon item={page} slot={slot} marker={marker} size={19} />
-            </Tab>
-          ))}
-          <Tab
-            testID="tab-profile"
-            label="Profile"
-            selected={profilePopoverOpen()}
-            width={tabWidth()}
-            onPress={() => profilePopoverOpen.update((v) => !v)}
           >
             <View
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                backgroundColor: GLASS.cream,
-                alignItems: "center",
-                justifyContent: "center",
+                position: "absolute",
+                // As a tab lays its icon and label out
+                top: (TAB_BAR_HEIGHT - 2 - MARK_HEIGHT - 3 - 13) / 2,
+                left: PAD + (tabWidth() - MARK_WIDTH) / 2,
+                width: MARK_WIDTH,
+                height: MARK_HEIGHT,
+                borderRadius: MARK_HEIGHT / 2,
+                backgroundColor: "#ffffff",
+                transform: [
+                  {
+                    translateX: marker.interpolate({
+                      inputRange: PAGES.map((_, slot) => slot),
+                      outputRange: PAGES.map((_, slot) => slot * tabWidth()),
+                    }),
+                  },
+                ],
               }}
+            />
+            {PAGES.map((page, slot) => (
+              <Tab
+                testID={`tab-${page.id}`}
+                label={page.label}
+                selected={activeSlot() === slot}
+                width={tabWidth()}
+                onPress={() => goTo(page.id)}
+              >
+                <MarkedIcon item={page} slot={slot} marker={marker} size={19} />
+              </Tab>
+            ))}
+            <Tab
+              testID="tab-profile"
+              label="Profile"
+              selected={profilePopoverOpen()}
+              width={tabWidth()}
+              onPress={() => profilePopoverOpen.update((v) => !v)}
             >
-              <Icon name="user" size={15} color="#18181b" />
-            </View>
-          </Tab>
-        </View>
-      </If>
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  backgroundColor: GLASS.cream,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Icon name="user" size={15} color="#18181b" />
+              </View>
+            </Tab>
+          </View>
+        </If>
 
-      <ProfileMenu
-        shown
-        style={{
-          right: Math.round((windowSize().width - tabBarWidth()) / 2),
-          bottom: TAB_BAR_MARGIN + TAB_BAR_HEIGHT + 8,
-        }}
-      />
-    </View>
+        <ProfileMenu
+          shown
+          style={{
+            right: Math.round((windowSize().width - tabBarWidth()) / 2),
+            bottom: TAB_BAR_MARGIN + TAB_BAR_HEIGHT + 8,
+          }}
+        />
+      </View>
+    </>
   );
 }

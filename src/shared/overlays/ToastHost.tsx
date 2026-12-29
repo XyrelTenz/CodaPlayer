@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import { SPRING_SNAPPY, createPresence } from "../../core/motion";
-import { toastMessage } from "../../core/state";
+import { MOBILE_FOOT, isMobile, nowPlayingOpen, toastMessage } from "../../core/state";
 
 export function ToastHost() {
   let cachedText = "";
@@ -16,13 +16,19 @@ export function ToastHost() {
     exitDuration: 180,
   });
 
+  // Over the mini player, or the controls of the open player, not on them
+  const bottom = () => {
+    if (!isMobile()) return 24;
+    return nowPlayingOpen() ? 248 : MOBILE_FOOT;
+  };
+
   return (
     <If when={presence.mounted()}>
       <View
         style={{
           pointerEvents: "none",
           position: "absolute",
-          bottom: 24,
+          bottom: bottom(),
           left: 0,
           right: 0,
           alignItems: "center",
