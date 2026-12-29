@@ -1,6 +1,6 @@
 # Maintainer: XyrelTenz <https://github.com/XyrelTenz>
 pkgname=codaplayer-bin
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc='OLED-dark desktop music player with synced lyrics'
 arch=('x86_64')
@@ -15,7 +15,7 @@ provides=('codaplayer')
 conflicts=('codaplayer')
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/CodaPlayer-$pkgver-linux-x86_64.tar.gz")
-sha256sums=('55a448ea5346a7cd836de8edec922d4fbe2e0ed7547703c65dd1024589929c61')
+sha256sums=('d3246a733780072f4ff2e0a612a0700e29102d060ad00210762e663599e58c0e')
 _appid=xyrel.codaplayer
 
 package() {
