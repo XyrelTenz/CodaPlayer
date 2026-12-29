@@ -89,16 +89,12 @@ const openPlayer = async (width: number, height: number, songFound = true) => {
   return { app, player, frames, frame, online };
 };
 
-const middle = (f: Frame) => f.y + f.height / 2;
-
 test("a narrow window has one edge, and a cover as tall as the lyrics leave room for", async () => {
   const { app, frame } = await openPlayer(680, 1071);
   const edge = frame("np-title").x;
   expect(frame("np-close").x).toBe(edge);
   expect(frame("lyrics-list").x).toBe(edge);
-  const controls = frame("window-controls");
-  expect(680 - controls.x - controls.width).toBe(edge);
-  expect(middle(frame("np-close"))).toBe(middle(controls));
+  expect(frame("np-close").y).toBe(edge);
 
   expect(frame("np-cover").height).toBeGreaterThan(400);
   expect(frame("lyrics-list").height).toBeGreaterThan(300);
@@ -109,13 +105,13 @@ test("a narrow window has one edge, and a cover as tall as the lyrics leave room
   expect(menu.x + menu.width / 2).toBe(340);
 });
 
-test("the menu stays under the window's buttons in the smallest window", async () => {
+test("the menu stays under the player's buttons in the smallest window", async () => {
   const { app, frame } = await openPlayer(420, 520);
   await app.press("id:np-more-btn");
   await app.wait(600);
   const menu = frame("more-popup-menu");
-  const controls = frame("window-controls");
-  expect(menu.y).toBeGreaterThan(controls.y + controls.height);
+  const close = frame("np-close");
+  expect(menu.y).toBeGreaterThan(close.y + close.height);
   expect(app.shows("text:Download")).toBe(true);
 });
 
@@ -151,4 +147,12 @@ test("lyrics that arrive again, the same, leave the line being sung where it is"
   await app.press("id:np-lyrics-btn");
   await app.wait(600);
   expect(Math.abs(frame("lyrics-active").y - anchor)).toBeLessThan(1.5);
+});
+
+test("the window's buttons are gone while the player is open, and back once it closes", async () => {
+  const { app } = await openPlayer(680, 760);
+  expect(app.shows("id:window-controls")).toBe(false);
+  await app.press("id:np-close");
+  await app.wait(600);
+  expect(app.shows("id:window-controls")).toBe(true);
 });

@@ -39,7 +39,7 @@ import {
   usePlayerMorph,
 } from "./playerMorph";
 
-/** What everything in a narrow window lines up with, the window's own buttons included. */
+/** What everything in a narrow window lines up with, the buttons in the corner included. */
 const STACKED_EDGE = 16;
 /** The controls, some lines of lyrics and the toolbar, which a taller cover leaves room for. */
 const BELOW_COVER = 620;
@@ -311,8 +311,7 @@ export function NowPlayingSheet() {
             <View
               style={{
                 position: "absolute",
-                // Level with the window's buttons across from it
-                top: 11,
+                top: STACKED_EDGE,
                 left: STACKED_EDGE,
                 zIndex: 64,
                 flexDirection: "row",
@@ -325,7 +324,7 @@ export function NowPlayingSheet() {
                 icon="close"
                 label="Close Now Playing"
                 tone="tonal"
-                height={36}
+                height={40}
                 iconSize={16}
                 onPress={() => {
                   moreMenuOpen.set(false);
@@ -339,7 +338,7 @@ export function NowPlayingSheet() {
                 label="Toggle fullscreen"
                 tone="tonal"
                 selected={isFullscreen()}
-                height={36}
+                height={40}
                 iconSize={16}
                 onPress={() => {
                   const next = !isFullscreen();

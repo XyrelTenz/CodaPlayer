@@ -74,8 +74,8 @@ function MenuRow(props: {
 }
 
 const MENU_WIDTH = 264;
-/** Down to below the window's buttons, which the menu must not cover. */
-const TOP_ROOM = 52;
+/** Down to below the player's buttons, which the menu must not cover. */
+const TOP_ROOM = 64;
 
 export function MoreActionsMenu(props: { stacked: boolean; presence: PresenceController }) {
   const track = () => currentTrack();
