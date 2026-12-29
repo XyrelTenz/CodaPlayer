@@ -39,6 +39,12 @@ import {
   usePlayerMorph,
 } from "./playerMorph";
 
+/** What everything in a narrow window lines up with, the window's own buttons included. */
+const STACKED_EDGE = 16;
+/** The controls, some lines of lyrics and the toolbar, which a taller cover leaves room for. */
+const BELOW_COVER = 620;
+const VOLUME_WIDTH = 232;
+
 export function NowPlayingSheet() {
   const win = currentWindow();
   const isFullscreen = signal(false);
@@ -47,7 +53,14 @@ export function NowPlayingSheet() {
   const winW = () => windowSize().width || 1280;
   const winH = () => windowSize().height || 760;
   const isStacked = () => winW() < 820;
-  const stackedArtHeight = () => Math.round(Math.min(220, winH() * 0.24));
+  // A strip in a low window; with height to spare the cover shows whole, or nearly
+  const stackedArtHeight = () =>
+    Math.round(
+      Math.max(
+        Math.min(220, winH() * 0.24),
+        Math.min(winW(), winH() * 0.42, winH() - BELOW_COVER),
+      ),
+    );
 
   usePlayerMorph();
 
@@ -298,8 +311,9 @@ export function NowPlayingSheet() {
             <View
               style={{
                 position: "absolute",
-                top: 16,
-                left: 16,
+                // Level with the window's buttons across from it
+                top: 11,
+                left: STACKED_EDGE,
                 zIndex: 64,
                 flexDirection: "row",
                 alignItems: "center",
@@ -311,7 +325,7 @@ export function NowPlayingSheet() {
                 icon="close"
                 label="Close Now Playing"
                 tone="tonal"
-                height={40}
+                height={36}
                 iconSize={16}
                 onPress={() => {
                   moreMenuOpen.set(false);
@@ -325,7 +339,7 @@ export function NowPlayingSheet() {
                 label="Toggle fullscreen"
                 tone="tonal"
                 selected={isFullscreen()}
-                height={40}
+                height={36}
                 iconSize={16}
                 onPress={() => {
                   const next = !isFullscreen();
@@ -350,11 +364,12 @@ export function NowPlayingSheet() {
                       left: 0,
                       right: 0,
                       height: 260,
-                      backgroundImage: `linear-gradient(to bottom, ${shellTint()}ff 0%, ${shellTint()}d9 40%, ${shellTint()}00 100%)`,
+                      backgroundImage: `linear-gradient(to bottom, ${shellTint()}ff 0%, ${shellTint()}e5 20%, ${shellTint()}a5 40%, ${shellTint()}5a 60%, ${shellTint()}1b 80%, ${shellTint()}00 100%)`,
                       pointerEvents: "none",
                     }}
                   />
                   <View
+                    testID="np-cover"
                     style={{
                       position: "relative",
                       height: stackedArtHeight(),
@@ -370,15 +385,21 @@ export function NowPlayingSheet() {
                         right: 0,
                         bottom: 0,
                         height: "60%",
-                        backgroundImage: `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}d9 68%, ${shellTint()} 100%)`,
+                        // Eased, or it shows an edge
+                        backgroundImage: `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}1b 20%, ${shellTint()}5a 40%, ${shellTint()}a5 60%, ${shellTint()}e5 80%, ${shellTint()}ff 100%)`,
                       }}
                     />
                   </View>
-                  <View style={{ paddingHorizontal: 20 }}>
+                  <View style={{ paddingHorizontal: STACKED_EDGE }}>
                     <PlayerControls stacked={true} />
                   </View>
                   <View
-                    style={{ flex: 1, paddingHorizontal: 20, marginTop: 10, opacity: panelAnim }}
+                    style={{
+                      flex: 1,
+                      paddingHorizontal: STACKED_EDGE,
+                      marginTop: 10,
+                      opacity: panelAnim,
+                    }}
                   >
                     <If when={nowPlayingPanel() === "lyrics"} else={<QueuePane stacked={true} />}>
                       <LyricsPane stacked={true} winW={winW()} winH={winH()} />
@@ -442,9 +463,9 @@ export function NowPlayingSheet() {
                 shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
                 style={{
                   position: "absolute",
-                  right: isStacked() ? 16 : 84,
+                  right: isStacked() ? Math.round((winW() - VOLUME_WIDTH) / 2) : 84,
                   bottom: isStacked() ? 80 : 168,
-                  width: 232,
+                  width: VOLUME_WIDTH,
                   zIndex: 76,
                 }}
                 surface={{

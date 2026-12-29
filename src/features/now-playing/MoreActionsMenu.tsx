@@ -1,4 +1,4 @@
-import { Text, View, windowSize } from "nsh";
+import { Scroll, Text, View, windowSize } from "nsh";
 import {
   activeMatugen,
   activeSearchFilter,
@@ -73,8 +73,13 @@ function MenuRow(props: {
   );
 }
 
+const MENU_WIDTH = 264;
+/** Down to below the window's buttons, which the menu must not cover. */
+const TOP_ROOM = 52;
+
 export function MoreActionsMenu(props: { stacked: boolean; presence: PresenceController }) {
   const track = () => currentTrack();
+  const bottom = () => (props.stacked ? 80 : 20);
   const isDownloaded = () => downloadedIds().includes(track().id);
 
   const cycleCoverQuality = () => {
@@ -103,209 +108,212 @@ export function MoreActionsMenu(props: { stacked: boolean; presence: PresenceCon
       shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
       style={{
         position: "absolute",
-        right: props.stacked ? 16 : 84,
-        bottom: props.stacked ? 76 : 20,
-        width: 264,
+        // Over the middle of the toolbar in a narrow window
+        right: props.stacked ? Math.round((windowSize().width - MENU_WIDTH) / 2) : 84,
+        bottom: bottom(),
+        width: MENU_WIDTH,
+        maxHeight: windowSize().height - bottom() - TOP_ROOM,
         zIndex: 75,
       }}
       surface={{
         backgroundColor: activeMatugen().surfaceContainerHigh,
         padding: 10,
-        gap: 8,
       }}
     >
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <View
-          role="button"
-          onPress={() => {
-            toggleDownload(track().id);
-            moreMenuOpen.set(false);
-          }}
-          style={{
-            flex: 1,
-            borderRadius: 12,
-            backgroundColor: "rgba(255,255,255,0.08)",
-            paddingVertical: 10,
-            paddingHorizontal: 10,
-            gap: 6,
-            cursor: "pointer",
-          }}
-          hoverStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
-          activeStyle={{ scale: 0.96 }}
-        >
-          <Icon name={isDownloaded() ? "check" : "download"} size={15} color="#ffffff" />
-          <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>
-            {isDownloaded() ? "Downloaded" : "Download"}
-          </Text>
+      <Scroll scrollbar={false} style={{ flexShrink: 1 }} contentStyle={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View
+            role="button"
+            onPress={() => {
+              toggleDownload(track().id);
+              moreMenuOpen.set(false);
+            }}
+            style={{
+              flex: 1,
+              borderRadius: 12,
+              backgroundColor: "rgba(255,255,255,0.08)",
+              paddingVertical: 10,
+              paddingHorizontal: 10,
+              gap: 6,
+              cursor: "pointer",
+            }}
+            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+            activeStyle={{ scale: 0.96 }}
+          >
+            <Icon name={isDownloaded() ? "check" : "download"} size={15} color="#ffffff" />
+            <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>
+              {isDownloaded() ? "Downloaded" : "Download"}
+            </Text>
+          </View>
+
+          <View
+            role="button"
+            onPress={() => {
+              playNextInQueue(track().id);
+              moreMenuOpen.set(false);
+            }}
+            style={{
+              flex: 1,
+              borderRadius: 12,
+              backgroundColor: "rgba(255,255,255,0.08)",
+              paddingVertical: 10,
+              paddingHorizontal: 10,
+              gap: 6,
+              cursor: "pointer",
+            }}
+            hoverStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+            activeStyle={{ scale: 0.96 }}
+          >
+            <Icon name="play-next" size={15} color="#ffffff" />
+            <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>Play next</Text>
+          </View>
         </View>
 
         <View
-          role="button"
-          onPress={() => {
-            playNextInQueue(track().id);
-            moreMenuOpen.set(false);
-          }}
           style={{
-            flex: 1,
             borderRadius: 12,
-            backgroundColor: "rgba(255,255,255,0.08)",
-            paddingVertical: 10,
-            paddingHorizontal: 10,
-            gap: 6,
-            cursor: "pointer",
+            backgroundColor: "rgba(255,255,255,0.04)",
+            padding: 4,
+            gap: 1,
           }}
-          hoverStyle={{ backgroundColor: "rgba(255,255,255,0.14)" }}
-          activeStyle={{ scale: 0.96 }}
         >
-          <Icon name="play-next" size={15} color="#ffffff" />
-          <Text style={{ color: "#ffffff", fontSize: 11.5, fontWeight: "600" }}>Play next</Text>
+          <MenuRow
+            icon="playlist-add"
+            label="Add to a playlist"
+            onPress={() => {
+              addToPlaylistTrackId.set(track().id);
+              moreMenuOpen.set(false);
+            }}
+          />
+          <MenuRow
+            icon="share"
+            label="Share"
+            onPress={() => {
+              shareTrack(track());
+              moreMenuOpen.set(false);
+            }}
+          />
+          <MenuRow icon="disc" label="View album" onPress={() => goSearch(track().album)} />
+          <MenuRow icon="artist" label="View artist" onPress={() => goSearch(track().artist)} />
         </View>
-      </View>
 
-      <View
-        style={{
-          borderRadius: 12,
-          backgroundColor: "rgba(255,255,255,0.04)",
-          padding: 4,
-          gap: 1,
-        }}
-      >
-        <MenuRow
-          icon="playlist-add"
-          label="Add to a playlist"
-          onPress={() => {
-            addToPlaylistTrackId.set(track().id);
-            moreMenuOpen.set(false);
+        <View
+          style={{
+            borderRadius: 12,
+            backgroundColor: "rgba(255,255,255,0.04)",
+            padding: 4,
+            gap: 1,
           }}
-        />
-        <MenuRow
-          icon="share"
-          label="Share"
-          onPress={() => {
-            shareTrack(track());
-            moreMenuOpen.set(false);
-          }}
-        />
-        <MenuRow icon="disc" label="View album" onPress={() => goSearch(track().album)} />
-        <MenuRow icon="artist" label="View artist" onPress={() => goSearch(track().artist)} />
-      </View>
+        >
+          <MenuRow
+            icon="radio"
+            label="Start radio"
+            onPress={() => {
+              showToast(`Started radio from ${track().title}`);
+              moreMenuOpen.set(false);
+            }}
+          />
+          <MenuRow
+            icon="queue-add"
+            label="Add to queue"
+            onPress={() => {
+              addToQueue(track().id);
+              moreMenuOpen.set(false);
+            }}
+          />
+        </View>
 
-      <View
-        style={{
-          borderRadius: 12,
-          backgroundColor: "rgba(255,255,255,0.04)",
-          padding: 4,
-          gap: 1,
-        }}
-      >
-        <MenuRow
-          icon="radio"
-          label="Start radio"
-          onPress={() => {
-            showToast(`Started radio from ${track().title}`);
-            moreMenuOpen.set(false);
+        <View
+          style={{
+            borderRadius: 12,
+            backgroundColor: "rgba(255,255,255,0.04)",
+            padding: 4,
+            gap: 1,
           }}
-        />
-        <MenuRow
-          icon="queue-add"
-          label="Add to queue"
-          onPress={() => {
-            addToQueue(track().id);
-            moreMenuOpen.set(false);
-          }}
-        />
-      </View>
-
-      <View
-        style={{
-          borderRadius: 12,
-          backgroundColor: "rgba(255,255,255,0.04)",
-          padding: 4,
-          gap: 1,
-        }}
-      >
-        <MenuRow
-          icon="info"
-          label="Song details"
-          onPress={() => {
-            songDetailsTrackId.set(track().id);
-            moreMenuOpen.set(false);
-          }}
-        />
-        <MenuRow
-          testID="more-youtube-toggle"
-          icon="video"
-          label="YouTube video"
-          onPress={() => {
-            const next = !settings().youtubeVideoMode;
-            updateSettings({ youtubeVideoMode: next });
-            showToast(`YouTube video ${next ? "On" : "Off"}`);
-          }}
-          right={
-            <View
-              style={{
-                paddingHorizontal: 8,
-                paddingVertical: 2,
-                borderRadius: 999,
-                backgroundColor: settings().youtubeVideoMode ? "#ffffff" : "rgba(255,255,255,0.12)",
-              }}
-            >
-              <Text
+        >
+          <MenuRow
+            icon="info"
+            label="Song details"
+            onPress={() => {
+              songDetailsTrackId.set(track().id);
+              moreMenuOpen.set(false);
+            }}
+          />
+          <MenuRow
+            testID="more-youtube-toggle"
+            icon="video"
+            label="YouTube video"
+            onPress={() => {
+              const next = !settings().youtubeVideoMode;
+              updateSettings({ youtubeVideoMode: next });
+              showToast(`YouTube video ${next ? "On" : "Off"}`);
+            }}
+            right={
+              <View
                 style={{
-                  color: settings().youtubeVideoMode ? "#0a0a0a" : "#d4d4d8",
-                  fontSize: 10.5,
-                  fontWeight: "700",
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 999,
+                  backgroundColor: settings().youtubeVideoMode ? "#ffffff" : "rgba(255,255,255,0.12)",
                 }}
               >
-                {settings().youtubeVideoMode ? "On" : "Off"}
-              </Text>
-            </View>
-          }
-        />
-        <MenuRow
-          testID="more-cover-quality"
-          icon="sparkle"
-          label="High quality covers"
-          onPress={cycleCoverQuality}
-          right={
-            <View
-              style={{
-                paddingHorizontal: 8,
-                paddingVertical: 2,
-                borderRadius: 999,
-                backgroundColor: "#ffffff",
-              }}
-            >
-              <Text style={{ color: "#0a0a0a", fontSize: 10.5, fontWeight: "700" }}>
-                {settings().coverQuality}
-              </Text>
-            </View>
-          }
-        />
-        <MenuRow
-          icon="moon"
-          label="Sleep timer"
-          onPress={() => cycleSleepTimer()}
-          right={
-            <If when={sleepRemainingSeconds() > 0}>
-              <Text
+                <Text
+                  style={{
+                    color: settings().youtubeVideoMode ? "#0a0a0a" : "#d4d4d8",
+                    fontSize: 10.5,
+                    fontWeight: "700",
+                  }}
+                >
+                  {settings().youtubeVideoMode ? "On" : "Off"}
+                </Text>
+              </View>
+            }
+          />
+          <MenuRow
+            testID="more-cover-quality"
+            icon="sparkle"
+            label="High quality covers"
+            onPress={cycleCoverQuality}
+            right={
+              <View
                 style={{
-                  color: "rgba(255,255,255,0.65)",
-                  fontSize: 10.5,
-                  fontVariant: ["tabular-nums"],
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 999,
+                  backgroundColor: "#ffffff",
                 }}
               >
-                {formatTime(sleepRemainingSeconds())}
-              </Text>
-            </If>
-          }
-        />
-        <MenuRow
-          icon="speaker"
-          label="Device output"
-          onPress={() => openSettings("device-integration")}
-        />
-      </View>
+                <Text style={{ color: "#0a0a0a", fontSize: 10.5, fontWeight: "700" }}>
+                  {settings().coverQuality}
+                </Text>
+              </View>
+            }
+          />
+          <MenuRow
+            icon="moon"
+            label="Sleep timer"
+            onPress={() => cycleSleepTimer()}
+            right={
+              <If when={sleepRemainingSeconds() > 0}>
+                <Text
+                  style={{
+                    color: "rgba(255,255,255,0.65)",
+                    fontSize: 10.5,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {formatTime(sleepRemainingSeconds())}
+                </Text>
+              </If>
+            }
+          />
+          <MenuRow
+            icon="speaker"
+            label="Device output"
+            onPress={() => openSettings("device-integration")}
+          />
+        </View>
+      </Scroll>
     </Morph>
   );
 }
