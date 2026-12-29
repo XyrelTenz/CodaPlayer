@@ -1,19 +1,26 @@
-## Search finds albums, artists and playlists
+## CodaPlayer on Android
 
-- Filter by songs, videos, albums, artists or playlists, and see how long each song is
-- Albums, artists and playlists open their own page, with everything to play, shuffle or explore
-- Misspelled a name? The search shows what it looked for instead
+- The first version for Android phones, as an APK to download below
+- The equalizer is only on Linux for now
+- Android asks you to allow installing apps from your browser the first time
 
-## Music keeps playing in the tray
+## A mobile view
 
-- Closing the window no longer stops the music: CodaPlayer stays in the tray
-- The tray icon opens the app, plays, pauses, skips and quits
-- Prefer closing to quit? Turn off "Minimize to tray" in Settings
+- Phones and narrow windows get a layout of their own, with a floating tab bar of blurred glass
+- The mini player grows into the player and follows your finger: swipe it up to open the player, pull the player down to close it, swipe the mini player down to stop
+- The player shows one thing at a time: the cover, the lyrics or the queue
+- Search, settings and your profile are full screens, and search folds its title away as you scroll
 
-## Also new
+## Smoother everywhere
 
-- Settings has an About section, where you can check for updates yourself
-- Songs always play in full, never as 30 second previews
-- The player appears once you play something, not on a fresh start
-- The minimize and maximize buttons work on tiling desktops
-- Quitting always stops the music
+- Lyrics move on with a bounce, each line a little after the one above
+- Menus and dialogs grow out of the button that opens them
+- Left and right arrow keys move the song 5 seconds, and add up as you keep pressing
+- Pull the player down by the line at its top to close it
+- Drag a row that runs out of the window with the mouse
+
+## Fixed
+
+- Lyrics start with the sound and stay with it when you skip through a song
+- Coming back to the lyrics no longer loses the line being sung
+- The new update window can remind you again in 24 hours

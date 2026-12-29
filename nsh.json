@@ -1,8 +1,8 @@
 {
   "name": "CodaPlayer",
   "id": "xyrel.codaplayer",
-  "version": "1.0.2",
-  "build": 1,
+  "version": "1.2.0",
+  "build": 2,
   "appearance": "dark",
   "icon": {
     "linux": "packaging/icon.svg",
