@@ -29,6 +29,8 @@ export const nowPlayingOpen = signal(false);
 export const nowPlayingPanel = signal<NowPlayingPanel>("lyrics");
 /** Whether the panel has the cover's place, in a window with room for only one of them. */
 export const nowPlayingPanelOpen = signal(false);
+/** Whether the player's bar is out of its one button, in such a window. */
+export const playerBarOpen = signal(false);
 
 export function showPanel(panel: NowPlayingPanel) {
   nowPlayingPanel.set(panel);
@@ -77,8 +79,7 @@ export function toggleSidebar() {
 export function openNowPlaying(panel?: NowPlayingPanel) {
   if (panel) showPanel(panel);
   else nowPlayingPanelOpen.set(false);
-  moreMenuOpen.set(false);
-  volumePopoverOpen.set(false);
+  closePlayerMenus();
   profilePopoverOpen.set(false);
   nowPlayingOpen.set(true);
 }
@@ -90,4 +91,11 @@ export function openSettings(section: SettingsSectionId = "audio-lab") {
   moreMenuOpen.set(false);
   profilePopoverOpen.set(false);
   settingsOpen.set(true);
+}
+
+/** What is open over the player: its bar, its menu and its volume. */
+export function closePlayerMenus() {
+  moreMenuOpen.set(false);
+  volumePopoverOpen.set(false);
+  playerBarOpen.set(false);
 }

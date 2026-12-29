@@ -14,12 +14,11 @@ import {
   MINI_PLAYER_GAP,
   TAB_BAR_HEIGHT,
   TAB_BAR_MARGIN,
+  closePlayerMenus,
   isMobile,
-  moreMenuOpen,
   nowPlayingOpen,
   playerStarted,
   tabBarWidth,
-  volumePopoverOpen,
 } from "../../core/state";
 
 /*
@@ -130,8 +129,7 @@ function rest(open: boolean) {
 
 export function pickUp() {
   if (!nowPlayingOpen()) return;
-  moreMenuOpen.set(false);
-  volumePopoverOpen.set(false);
+  closePlayerMenus();
   isPulled.set(true);
 }
 

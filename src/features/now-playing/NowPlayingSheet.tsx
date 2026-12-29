@@ -4,6 +4,7 @@ import { currentWindow } from "nsh/desktop";
 import { createKeyedEntrance, createPresence } from "../../core/motion";
 import {
   activeMatugen,
+  closePlayerMenus,
   currentTrack,
   duration,
   isMobile,
@@ -12,6 +13,7 @@ import {
   nowPlayingOpen,
   nowPlayingPanel,
   nowPlayingPanelOpen,
+  playerBarOpen,
   setVolume,
   settings,
   toggleMute,
@@ -23,7 +25,14 @@ import { IconButton } from "../../shared/components/IconButton";
 import { MORPH_CLOSE_MS, Morph } from "../../shared/components/Morph";
 import { LyricsPane } from "./LyricsPane";
 import { MoreActionsMenu } from "./MoreActionsMenu";
-import { PlayerControls, PlayerToolbar } from "./PlayerControls";
+import {
+  BAR_GAP,
+  BAR_PADDING,
+  BAR_WIDTH,
+  PlayerChoices,
+  PlayerControls,
+  PlayerToolbar,
+} from "./PlayerControls";
 import { QueuePane } from "./QueuePane";
 import { FlowerGraphic } from "./FlowerGraphic";
 import { GrabLine, PullArea } from "./GrabLine";
@@ -51,8 +60,8 @@ const BELOW_BUTTON = STACKED_EDGE + 40 + 8;
 const BELOW_LINE = 44;
 /** The corners of the player while it is off the window's top. */
 const PULLED_RADIUS = 28;
-/** The toolbar's column, which the lyrics and the queue keep clear of. */
-const TOOLBAR_ROOM = 84;
+/** Beside the toolbar, for what opens from it. */
+const BESIDE_TOOLBAR = 84;
 const ABOVE_CONTROLS = 12;
 /** From the toolbar's foot to its volume button. */
 const VOLUME_RISE = 148;
@@ -79,7 +88,8 @@ export function NowPlayingSheet() {
   const stackedArtHeight = () =>
     Math.round(Math.min(winH() - controlsHeight() + 56, winW() * 1.3));
 
-  const toolbarBottom = () => (isStacked() ? controlsHeight() + ABOVE_CONTROLS : 20);
+  // In a narrow window it comes out of a button beside the title
+  const toolbarBottom = () => (isStacked() ? controlsHeight() - BAR_WIDTH : 20);
 
   usePlayerMorph();
 
@@ -100,6 +110,10 @@ export function NowPlayingSheet() {
   // In a narrow window they take turns
   const coverPresence = createPresence(() => !nowPlayingPanelOpen(), { exitDuration: 140 });
   const panelPresence = createPresence(nowPlayingPanelOpen, { exitDuration: 140 });
+  const barPresence = createPresence(
+    () => nowPlayingOpen() && playerBarOpen() && isStacked(),
+    { exitDuration: MORPH_CLOSE_MS },
+  );
   const morePresence = createPresence(() => nowPlayingOpen() && moreMenuOpen(), {
     exitDuration: MORPH_CLOSE_MS,
   });
@@ -303,8 +317,7 @@ export function NowPlayingSheet() {
         <View
           testID="now-playing-view"
           onPress={() => {
-            if (moreMenuOpen()) moreMenuOpen.set(false);
-            if (volumePopoverOpen()) volumePopoverOpen.set(false);
+            closePlayerMenus();
           }}
           style={{
             position: "absolute",
@@ -454,7 +467,7 @@ export function NowPlayingSheet() {
                           flex: 1,
                           paddingTop: isMobile() ? BELOW_LINE : BELOW_BUTTON,
                           paddingLeft: STACKED_EDGE,
-                          paddingRight: TOOLBAR_ROOM,
+                          paddingRight: STACKED_EDGE,
                           paddingBottom: ABOVE_CONTROLS,
                           opacity: Animated.multiply(panelPresence.progress, panelAnim),
                           transform: [
@@ -520,11 +533,57 @@ export function NowPlayingSheet() {
             </If>
 
             <View
-              testID="np-toolbar"
-              style={{ position: "absolute", right: 16, bottom: toolbarBottom(), zIndex: 65 }}
+              style={{
+                position: "absolute",
+                right: STACKED_EDGE,
+                bottom: toolbarBottom(),
+                zIndex: 63,
+              }}
             >
-              <PlayerToolbar onePane={isStacked()} />
+              <If when={isStacked()} else={<PlayerToolbar />}>
+                <IconButton
+                  testID="np-bar-btn"
+                  icon="more"
+                  label="Lyrics, queue and more"
+                  tone="tonal"
+                  height={BAR_WIDTH}
+                  onPress={() => playerBarOpen.set(true)}
+                />
+              </If>
             </View>
+
+            <If when={barPresence.interactive()}>
+              <View
+                testID="np-bar-scrim"
+                accessibilityElementsHidden
+                onPress={() => closePlayerMenus()}
+                style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 64 }}
+              />
+            </If>
+            <If when={barPresence.mounted()}>
+              <Morph
+                presence={barPresence}
+                testID="np-toolbar"
+                radius={BAR_WIDTH / 2}
+                scale={0.9}
+                melts
+                shadow="0 6px 20px rgba(0, 0, 0, 0.36)"
+                style={{
+                  position: "absolute",
+                  right: STACKED_EDGE,
+                  bottom: toolbarBottom(),
+                  width: BAR_WIDTH,
+                  zIndex: 65,
+                }}
+                surface={{
+                  backgroundColor: activeMatugen().surfaceContainerHigh,
+                  padding: BAR_PADDING,
+                  gap: BAR_GAP,
+                }}
+              >
+                <PlayerChoices onePane />
+              </Morph>
+            </If>
 
             <If when={volumePresence.mounted()}>
               <Morph
@@ -535,7 +594,7 @@ export function NowPlayingSheet() {
                 shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
                 style={{
                   position: "absolute",
-                  right: TOOLBAR_ROOM,
+                  right: BESIDE_TOOLBAR,
                   bottom: toolbarBottom() + VOLUME_RISE,
                   width: VOLUME_WIDTH,
                   zIndex: 76,

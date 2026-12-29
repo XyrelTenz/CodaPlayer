@@ -145,6 +145,8 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
   await compact.waitFor("id:now-playing-view");
   await compact.wait(1700);
   expect(compact.layout("id:now-playing-view")!.width).toBe(480);
+  await compact.press("id:np-bar-btn");
+  await compact.wait(400);
   await compact.press("id:np-more-btn");
   const cMore = compact.layout("id:more-popup-menu");
   expect(cMore!.x).toBeGreaterThanOrEqual(0);

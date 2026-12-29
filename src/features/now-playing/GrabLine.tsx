@@ -1,5 +1,5 @@
 import { Animated, View, type AnimatedNode, type JSX } from "nsh";
-import { moreMenuOpen, nowPlayingOpen, volumePopoverOpen } from "../../core/state";
+import { closePlayerMenus, nowPlayingOpen } from "../../core/state";
 import { dragY, gripBend, letGo, pickUp } from "./playerMorph";
 
 const HALF_WIDTH = 24;
@@ -72,8 +72,7 @@ export function GrabLine() {
       role="button"
       accessibilityLabel="Close Now Playing"
       onPress={() => {
-        moreMenuOpen.set(false);
-        volumePopoverOpen.set(false);
+        closePlayerMenus();
         nowPlayingOpen.set(false);
       }}
       style={{

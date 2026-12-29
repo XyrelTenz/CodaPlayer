@@ -15,6 +15,7 @@ import {
   nudge,
   openPages,
   openSettings,
+  playerBarOpen,
   profilePopoverOpen,
   settingsOpen,
   showPanel,
@@ -75,6 +76,7 @@ export function AppShell() {
     else if (moreMenuOpen()) moreMenuOpen.set(false);
     else if (volumePopoverOpen()) volumePopoverOpen.set(false);
     else if (profilePopoverOpen()) profilePopoverOpen.set(false);
+    else if (nowPlayingOpen() && playerBarOpen()) playerBarOpen.set(false);
     else if (nowPlayingOpen()) nowPlayingOpen.set(false);
     else if (openPages().length > 0) closePage();
   });

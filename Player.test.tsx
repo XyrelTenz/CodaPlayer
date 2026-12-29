@@ -96,32 +96,45 @@ test("a narrow window shows the cover, the lyrics or the queue, one at a time", 
   expect(frame("np-close").x + frame("np-close").width / 2).toBe(340);
   expect(frame("lyrics-list").x).toBe(edge);
   expect(frame("lyrics-list").height).toBeGreaterThan(700);
-  // The choices stand on the right, beside what they show
+  expect(app.shows("id:np-toolbar")).toBe(false);
+
+  // One button brings the choices, which stand on the right
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
   const bar = frame("np-toolbar");
   expect(bar.height).toBeGreaterThan(bar.width * 3);
   expect(bar.x + bar.width).toBe(680 - edge);
-  expect(frame("lyrics-list").x + frame("lyrics-list").width).toBeLessThanOrEqual(bar.x);
-
   await app.press("id:np-queue-btn");
-  await app.wait(400);
+  await app.wait(500);
+  expect(app.shows("id:np-toolbar")).toBe(false);
   expect(app.shows("id:lyrics-list")).toBe(false);
-  expect(frame("queue-pane").x + frame("queue-pane").width).toBeLessThanOrEqual(bar.x);
+  expect(app.shows("id:queue-pane")).toBe(true);
 
   // The same choice again puts it away, and the controls never move
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
   await app.press("id:np-queue-btn");
-  await app.wait(400);
+  await app.wait(500);
   expect(app.shows("id:queue-pane")).toBe(false);
   expect(app.shows("id:np-cover")).toBe(true);
   expect(frame("np-title").y).toBe(title);
 
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
   await app.press("id:np-more-btn");
   await app.wait(600);
   const menu = frame("more-popup-menu");
   expect(menu.x + menu.width).toBeLessThanOrEqual(bar.x);
+  await app.press("id:np-bar-scrim", { position: { x: 20, y: 300 } });
+  await app.wait(500);
+  expect(app.shows("id:more-popup-menu")).toBe(false);
+  expect(app.shows("id:np-toolbar")).toBe(false);
 });
 
 test("the menu stays under the player's buttons in the smallest window", async () => {
   const { app, frame } = await openPlayer(420, 520);
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
   await app.press("id:np-more-btn");
   await app.wait(600);
   const menu = frame("more-popup-menu");
@@ -157,8 +170,12 @@ test("lyrics that arrive again, the same, leave the line being sung where it is"
   expect(app.texts().join(" ")).not.toContain("wasted");
   expect(Math.abs(frame("lyrics-active").y - anchor)).toBeLessThan(1.5);
 
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
   await app.press("id:np-queue-btn");
   await app.wait(600);
+  await app.press("id:np-bar-btn");
+  await app.wait(500);
   await app.press("id:np-lyrics-btn");
   await app.wait(600);
   expect(Math.abs(frame("lyrics-active").y - anchor)).toBeLessThan(1.5);

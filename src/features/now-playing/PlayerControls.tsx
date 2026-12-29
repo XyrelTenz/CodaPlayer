@@ -2,6 +2,7 @@ import { Text, View } from "nsh";
 import {
   activeMatugen,
   audioStatus,
+  closePlayerMenus,
   currentTrack,
   cycleRepeatMode,
   isLiked,
@@ -53,7 +54,8 @@ function StatusChip() {
 function TrackHeading(props: { stacked: boolean }) {
   const palette = () => activeMatugen();
   return (
-    <View style={{ gap: 4 }}>
+    // Beside the button the bar comes out of, where there is one
+    <View style={{ gap: 4, paddingRight: props.stacked ? BAR_WIDTH + 12 : 0 }}>
       <Text
         testID="np-title"
         style={{
@@ -168,29 +170,20 @@ export function PlayerControls(props: { stacked: boolean }) {
 }
 
 /**
- * Material's floating toolbar: what acts on the track, and what the other side shows. With room
- * for `onePane` only, the choice shown turns off again, back to the cover.
+ * What acts on the track, and what the other side shows. With room for `onePane` only, the
+ * choice shown turns off again, back to the cover.
  */
-export function PlayerToolbar(props: { onePane: boolean }) {
+export function PlayerChoices(props: { onePane: boolean }) {
   const liked = () => isLiked(currentTrack().id);
   const shows = (panel: NowPlayingPanel) =>
     nowPlayingPanel() === panel && (!props.onePane || nowPlayingPanelOpen());
   const choose = (panel: NowPlayingPanel) => {
+    closePlayerMenus();
     if (props.onePane && shows(panel)) nowPlayingPanelOpen.set(false);
     else showPanel(panel);
   };
   return (
-    <View
-      onPress={() => {}}
-      style={{
-        alignItems: "center",
-        gap: 4,
-        padding: 6,
-        borderRadius: 28,
-        backgroundColor: activeMatugen().surfaceContainerHigh,
-        boxShadow: "0 6px 20px rgba(0, 0, 0, 0.36)",
-      }}
-    >
+    <>
       <IconButton
         icon={liked() ? "heart-filled" : "heart"}
         label={liked() ? "Unlike track" : "Like track"}
@@ -231,6 +224,30 @@ export function PlayerToolbar(props: { onePane: boolean }) {
           moreMenuOpen.update((v) => !v);
         }}
       />
+    </>
+  );
+}
+
+export const BAR_PADDING = 6;
+export const BAR_GAP = 4;
+/** As wide as the bar, which it turns into. */
+export const BAR_WIDTH = 56;
+
+/** Material's floating toolbar. */
+export function PlayerToolbar() {
+  return (
+    <View
+      onPress={() => {}}
+      style={{
+        alignItems: "center",
+        gap: BAR_GAP,
+        padding: BAR_PADDING,
+        borderRadius: BAR_WIDTH / 2,
+        backgroundColor: activeMatugen().surfaceContainerHigh,
+        boxShadow: "0 6px 20px rgba(0, 0, 0, 0.36)",
+      }}
+    >
+      <PlayerChoices onePane={false} />
     </View>
   );
 }
