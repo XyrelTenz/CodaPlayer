@@ -150,7 +150,7 @@ test("lyrics that arrive again, the same, leave the line being sung where it is"
 });
 
 test("the window's buttons are gone while the player is open, and back once it closes", async () => {
-  const { app } = await openPlayer(680, 760);
+  const { app } = await openPlayer(900, 760);
   expect(app.shows("id:window-controls")).toBe(false);
   await app.press("id:np-close");
   await app.wait(600);

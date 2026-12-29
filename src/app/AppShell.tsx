@@ -98,8 +98,8 @@ export function AppShell() {
           pointerEvents: "auto",
           position: "absolute",
           top: 0,
-          left: 72,
-          right: 112,
+          left: isMobile() ? 0 : 72,
+          right: isMobile() ? 0 : 112,
           height: 16,
           zIndex: 35,
         }}

@@ -2,7 +2,7 @@ import { View } from "nsh";
 import { type WindowControl, currentWindow } from "nsh/desktop";
 import { backendHealth } from "../../core/services/audioBackend";
 import { createPresence } from "../../core/motion";
-import { nowPlayingOpen, settings } from "../../core/state";
+import { isMobile, nowPlayingOpen, settings } from "../../core/state";
 import { Icon, type IconName } from "../../shared/components/Icons";
 
 const BUTTONS: Array<{ control: WindowControl; icon: IconName; size: number }> = [
@@ -33,8 +33,8 @@ export function WindowControls() {
   const useful = (control: WindowControl) =>
     control !== "minimize" || !tiled() || settings().minimizeToTray;
 
-  // The player has buttons of its own, and its cover to itself
-  const presence = createPresence(() => !nowPlayingOpen(), { exitDuration: 140 });
+  // The player has buttons of its own, and its cover to itself; a phone has none at all
+  const presence = createPresence(() => !nowPlayingOpen() && !isMobile(), { exitDuration: 140 });
 
   return (
     <If when={presence.mounted()}>

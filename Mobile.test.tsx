@@ -19,3 +19,10 @@ test("a phone-sized window has a tab bar of four in place of the sidebar", async
   await app.press("id:tab-library");
   expect(app.shows("id:library-screen")).toBe(true);
 });
+
+test("a phone-sized window has no minimize, maximize and close buttons", async () => {
+  const phone = await openPhone();
+  expect(phone.shows("id:window-controls")).toBe(false);
+  const desktop = await openPhone(1024, 760);
+  expect(desktop.shows("id:window-controls")).toBe(true);
+});
