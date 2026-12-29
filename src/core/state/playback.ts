@@ -12,6 +12,7 @@ import {
   backendPlayerVolume,
   backendServerOnline,
   probeBackendServer,
+  type BackendPlayerState,
 } from "../services/audioBackend";
 import type { LyricsFetchResult } from "../services/lyrics";
 import type { RepeatMode, Track } from "../types/music";
@@ -91,6 +92,8 @@ let clockRunning = false;
 let pollInFlight = false;
 let lastUiTimePush = -1;
 let seekGuardUntil = 0;
+/** Tells what the engine says after the last seek from what it said before it. */
+let seekCount = 0;
 
 /** Past this gap from the engine's position the clock jumps; within it, it eases over. */
 const MAX_CLOCK_JITTER_SECS = 0.14;
@@ -192,6 +195,24 @@ function stopEnginePoll() {
   }
 }
 
+/** Takes over where the engine is and whether it sounds. False for word from before a seek. */
+function followEngine(st: BackendPlayerState, askedAt: number): boolean {
+  if (Date.now() < seekGuardUntil && Math.abs(st.currentTime - clockPosition()) > 0.75) return false;
+
+  const rttSec = Math.min(0.16, Math.max(0, (Date.now() - askedAt) / 1000));
+  const livePlaying = !st.paused && !st.buffering && st.currentTime > 0;
+  if (livePlaying) {
+    if (audioStatus() !== "playing") audioStatus.set("playing");
+    setClockAnchor(st.currentTime + rttSec * 0.5, true, false);
+    if (lyricRafHandle === undefined && lyricTickerHandle === undefined) startLyricClock();
+  } else {
+    if (st.buffering && audioStatus() !== "buffering") audioStatus.set("buffering");
+    setClockAnchor(st.currentTime, false, true);
+    stopLyricClock();
+  }
+  return true;
+}
+
 function startEnginePoll(trackId: string, runId: number) {
   stopEnginePoll();
   const pollOnce = async () => {
@@ -201,7 +222,8 @@ function startEnginePoll(trackId: string, runId: number) {
     }
     if (pollInFlight) return;
     pollInFlight = true;
-    const reqAt = Date.now();
+    const askedAt = Date.now();
+    const seeks = seekCount;
     const st = await backendPlayerState();
     pollInFlight = false;
     if (!st || runId !== playbackRunId || currentTrackId() !== trackId) return;
@@ -218,31 +240,32 @@ function startEnginePoll(trackId: string, runId: number) {
       handleTrackEnd();
       return;
     }
-
-    if (Date.now() < seekGuardUntil && Math.abs(st.currentTime - clockPosition()) > 0.75) return;
-
-    const rttSec = Math.min(0.16, Math.max(0, (Date.now() - reqAt) / 1000));
-    const livePlaying = !st.paused && !st.buffering && st.currentTime > 0;
-    const compensatedPos = livePlaying ? st.currentTime + rttSec * 0.5 : st.currentTime;
-
-    if (st.buffering) {
-      if (audioStatus() !== "buffering") audioStatus.set("buffering");
-      setClockAnchor(st.currentTime, false, true);
-      stopLyricClock();
-    } else if (!st.paused) {
+    if (seeks !== seekCount) return;
+    if (followEngine(st, askedAt) && !st.paused && !st.buffering) {
       totalListenedSeconds.update((s) => s + 0.16);
-      if (audioStatus() !== "playing") audioStatus.set("playing");
-      setClockAnchor(compensatedPos, livePlaying, false);
-      if (livePlaying && lyricRafHandle === undefined && lyricTickerHandle === undefined) {
-        startLyricClock();
-      }
-    } else {
-      setClockAnchor(st.currentTime, false, true);
-      stopLyricClock();
     }
   };
   pollOnce();
   enginePollTimer = setInterval(pollOnce, 160);
+}
+
+/**
+ * Seeks the engine. The clock waits at the new place until there is sound from it: running on
+ * meanwhile, the lyrics would get ahead and jump back.
+ */
+async function seekEngine(seconds: number) {
+  const seek = ++seekCount;
+  setClockAnchor(seconds, false, true);
+  stopLyricClock();
+  let askedAt = Date.now();
+  let st = await backendPlayerSeek(seconds);
+  // Its answer can be from just before it moved
+  while (st && seek === seekCount && usingBackendEngine && !followEngine(st, askedAt)) {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    if (seek !== seekCount || !usingBackendEngine) return;
+    askedAt = Date.now();
+    st = await backendPlayerState();
+  }
 }
 
 function stopSimTimer() {
@@ -557,10 +580,8 @@ export function togglePlayPause() {
 export function seekTo(seconds: number) {
   const clamped = Math.max(0, Math.min(duration(), seconds));
   seekGuardUntil = Date.now() + SEEK_GUARD_MS;
-  setClockAnchor(clamped, clockRunning, true);
-  if (usingBackendEngine) {
-    backendPlayerSeek(clamped).catch(() => {});
-  }
+  if (usingBackendEngine) seekEngine(clamped).catch(() => {});
+  else setClockAnchor(clamped, clockRunning, true);
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.seek(clamped);

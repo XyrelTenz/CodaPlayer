@@ -122,3 +122,22 @@ test("the arrow keys stop at the start of the song and never skip past its end",
   expect(player.currentTime).toBe(184);
   expect(app.texts()).toContain("Waste Of Time");
 });
+
+test("lyrics neither run ahead nor jump back while a seek waits for its sound", async () => {
+  const { app, player } = await openBuffering();
+  Object.assign(player, { buffering: false, currentTime: 3 });
+  await app.waitUntil(() => app.texts().includes("0:03"));
+
+  // The place is not loaded yet: silent until the player says otherwise
+  player.buffering = true;
+  await app.press(`label:${LINE}`);
+  const shown = new Set<string>();
+  for (let i = 0; i < 8; i++) {
+    await app.wait(100);
+    shown.add(app.texts().find((t) => /^0:\d\d$/.test(t)) ?? "");
+  }
+  expect([...shown]).toEqual(["0:18"]);
+
+  Object.assign(player, { buffering: false, currentTime: 19 });
+  await app.waitUntil(() => app.texts().includes("0:19"));
+});
