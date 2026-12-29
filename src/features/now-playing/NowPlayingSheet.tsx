@@ -272,7 +272,13 @@ export function NowPlayingSheet() {
             left: 0,
             backgroundColor: shellTint(),
             overflow: "hidden",
-            opacity: Animated.add(sheetOpacity, backdropWarmth),
+            // Out of the pill's glass, which is see-through as well
+            opacity: isMobile()
+              ? Animated.multiply(
+                  Animated.add(sheetOpacity, backdropWarmth),
+                  openness.interpolate({ inputRange: [0, 0.1], outputRange: [0.7, 1], extrapolate: "clamp" }),
+                )
+              : Animated.add(sheetOpacity, backdropWarmth),
             borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
             borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
             transform: [{ translateY: isMobile() ? alongWithPill(pillMetrics().top, 0) : pulledDown }],

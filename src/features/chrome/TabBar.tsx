@@ -15,6 +15,7 @@ import {
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
 import { openness, pillGrows, restingOpacity } from "../now-playing/playerMorph";
+import { FROST_BLUR, FROST_SHADOW, frostTint } from "../../shared/glass";
 import { MarkedIcon, type Destination } from "./destinations";
 
 /** Four at most: more would crowd a phone. Folders are found in the library. */
@@ -84,7 +85,7 @@ export function TabBar() {
 
   return (
     <>
-      {/* The page fades out under the bars, the mini player included */}
+      {/* The page dims toward the foot, but still shows through the glass of the bars */}
       <View
         style={{
           position: "absolute",
@@ -95,7 +96,7 @@ export function TabBar() {
           // Under the player, which grows out of the bars
           zIndex: 54,
           backgroundImage:
-            "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.36) 30%, rgba(0,0,0,0.78) 64%, rgba(0,0,0,0.94) 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.14) 30%, rgba(0,0,0,0.36) 64%, rgba(0,0,0,0.6) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -124,8 +125,9 @@ export function TabBar() {
               paddingHorizontal: PAD,
               overflow: "hidden",
               // The mini player's, for the two to be one set in the song's colors
-              backgroundColor: activeMatugen().surfaceContainerHigh,
-              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+              backgroundColor: frostTint(activeMatugen().surfaceContainerHigh),
+              backdropFilter: FROST_BLUR,
+              boxShadow: FROST_SHADOW,
               opacity: restingOpacity,
               transform: [
                 {

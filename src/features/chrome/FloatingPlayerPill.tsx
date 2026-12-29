@@ -26,6 +26,7 @@ import {
   togglePlayPause,
   toggleShuffle,
 } from "../../core/state";
+import { FROST_BLUR, FROST_SHADOW, frostTint } from "../../shared/glass";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { IconButton } from "../../shared/components/IconButton";
 import { NudgePill } from "../now-playing/NudgePill";
@@ -150,9 +151,19 @@ export function FloatingPlayerPill() {
             ? "transparent"
             : pillTint.interpolate({
                 inputRange: [0, 1],
-                outputRange: [activeMatugen().surfaceContainerHigh, activeMatugen().primary],
+                outputRange: [
+                  isBottomDocked()
+                    ? frostTint(activeMatugen().surfaceContainerHigh)
+                    : activeMatugen().surfaceContainerHigh,
+                  activeMatugen().primary,
+                ],
               }),
-          boxShadow: pillGrows() ? "none" : "0 8px 24px rgba(0, 0, 0, 0.45)",
+          backdropFilter: isBottomDocked() && !pillGrows() ? FROST_BLUR : "none",
+          boxShadow: pillGrows()
+            ? "none"
+            : isBottomDocked()
+              ? FROST_SHADOW
+              : "0 8px 24px rgba(0, 0, 0, 0.45)",
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",

@@ -34,3 +34,10 @@ export const glassPane = (radius: number): ViewStyle =>
         borderWidth: 1,
         borderColor: GLASS.hairline,
       };
+
+/** The mobile view's floating bars: `color` over what scrolls under them, out of focus. */
+export const frostTint = (color: string) => `${color}b3`;
+export const FROST_BLUR = "blur(24px)";
+/** Just inside the edge, where it takes no space. */
+export const FROST_EDGE = "inset 0 0 0 1px rgba(255, 255, 255, 0.07)";
+export const FROST_SHADOW = `0 4px 16px rgba(0, 0, 0, 0.28), ${FROST_EDGE}`;
