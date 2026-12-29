@@ -12,6 +12,7 @@ import {
   moreMenuOpen,
   nowPlayingOpen,
   nowPlayingPanel,
+  nudge,
   openPages,
   openSettings,
   profilePopoverOpen,
@@ -55,6 +56,8 @@ export function AppShell() {
   keymap.bind("mod+f", () => showView("search"));
   keymap.bind("mod+b", () => toggleSidebar());
   keymap.bind("mod+,", () => openSettings("audio-lab"));
+  keymap.bind("left", () => nudge(-1), { when: "notEditing", repeat: true });
+  keymap.bind("right", () => nudge(1), { when: "notEditing", repeat: true });
   keymap.bind("mod+left", () => skipPrev());
   keymap.bind("mod+right", () => skipNext());
   keymap.bind("mod+l", () => {

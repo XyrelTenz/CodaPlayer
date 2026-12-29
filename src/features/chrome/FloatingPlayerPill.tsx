@@ -19,6 +19,7 @@ import {
 } from "../../core/state";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { IconButton } from "../../shared/components/IconButton";
+import { NudgePill } from "../now-playing/NudgePill";
 import {
   pillContentOpacity,
   pillMetrics,
@@ -260,6 +261,11 @@ export function FloatingPlayerPill() {
             </View>
         </View>
       </View>
+      <If when={!nowPlayingOpen()}>
+        <View style={{ position: "absolute", top: height(), width: pillMetrics().width }}>
+          <NudgePill x={BAR_INSET + played()} y={-1} height={20} />
+        </View>
+      </If>
     </View>
   );
 }

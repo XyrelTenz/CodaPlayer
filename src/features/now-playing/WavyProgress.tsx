@@ -7,6 +7,7 @@ import {
   computed,
   createAnimatedValue,
   effect,
+  keymap,
   reduceMotion,
   signal,
 } from "nsh";
@@ -18,9 +19,11 @@ import {
   duration,
   isPlaying,
   nowPlayingOpen,
+  nudge,
   seekTo,
 } from "../../core/state";
 import { formatTime } from "../../core/utils/format";
+import { NudgePill } from "./NudgePill";
 
 const WAVELENGTH = 36;
 const WAVE_HEIGHT = 5;
@@ -47,6 +50,18 @@ export function WavyProgress() {
   const handleValue = () => (width() > 0 ? (handleX() / width()) * total() : 0);
   const playedWidth = () => Math.max(0, handleX() - HANDLE_WIDTH / 2 - HANDLE_GAP);
   const restStart = () => handleX() + HANDLE_WIDTH / 2 + HANDLE_GAP;
+
+  // A click leaves the keyboard focus on the slider, whose own arrow keys barely move the song
+  const focused = signal(false);
+  effect(() => {
+    if (!focused()) return;
+    const options = { overFocused: true, repeat: true };
+    const unbind = [
+      keymap.bind("left", () => nudge(-1), options),
+      keymap.bind("right", () => nudge(1), options),
+    ];
+    return () => unbind.forEach((off) => off());
+  });
 
   // Rippling moves the drawn wave along; only settling and rising draw it again
   const amplitude = createAnimatedValue(0);
@@ -88,6 +103,8 @@ export function WavyProgress() {
       <View
         style={{ height: HEIGHT, position: "relative" }}
         onLayout={(e) => width.set(e.bounds.size.width)}
+        onFocusIn={() => focused.set(true)}
+        onFocusOut={() => focused.set(false)}
       >
         <View
           style={{
@@ -188,6 +205,7 @@ export function WavyProgress() {
             backgroundColor: activeMatugen().primary,
           }}
         />
+        <NudgePill x={handleX()} y={HEIGHT / 2} height={26} />
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         {time(shown)}

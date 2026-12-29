@@ -84,3 +84,41 @@ test("a line picked before the song is found is where it starts", async () => {
   await app.waitUntil(() => loads.length > 0);
   expect(loads).toEqual([18]);
 });
+
+test("the arrow keys move the song by 5 seconds, adding up while they go on", async () => {
+  const { app, player } = await openBuffering(undefined, {});
+  expect(app.shows("id:nudge-pill")).toBe(false);
+  // Else each press waits until the keys count as resting
+  await app.clock!.pause();
+
+  for (const sum of ["+5", "+10", "+15", "+20"]) {
+    await app.keyboard.press("right");
+    expect(app.texts()).toContain(sum);
+    await app.clock!.runFor(180);
+  }
+  expect(player.currentTime).toBe(20);
+  expect(app.texts()).toContain("0:20");
+
+  // Turning around counts from nothing again
+  await app.keyboard.press("left");
+  expect(app.texts()).toContain("\u22125");
+  expect(player.currentTime).toBe(15);
+
+  await app.clock!.runFor(1400);
+  expect(app.shows("id:nudge-pill")).toBe(false);
+});
+
+test("the arrow keys stop at the start of the song and never skip past its end", async () => {
+  const { app, player } = await openBuffering(undefined, {});
+  await app.keyboard.press("left");
+  await app.wait(200);
+  expect(app.shows("id:nudge-pill")).toBe(false);
+
+  await app.press("label:Let the speakers carry us back home");
+  for (let i = 0; i < 12; i++) {
+    await app.keyboard.press("right");
+    await app.wait(180);
+  }
+  expect(player.currentTime).toBe(184);
+  expect(app.texts()).toContain("Waste Of Time");
+});

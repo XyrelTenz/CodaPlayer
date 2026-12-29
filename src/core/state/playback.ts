@@ -568,6 +568,36 @@ export function seekTo(seconds: number) {
   }
 }
 
+/** What the arrow keys moved the song by in one go, in seconds; 0 once they rest. */
+export const nudged = signal(0);
+const NUDGE_SECS = 5;
+/** Presses closer together than this add up. */
+const NUDGE_REST_MS = 900;
+/** A held key moves on this often. */
+const NUDGE_REPEAT_MS = 140;
+/** Going forward stops short of the end, so as not to skip the song. */
+const NUDGE_END_SECS = 1;
+let nudgeTimer: number | undefined;
+let nudgedAt = 0;
+
+/** Moves the song a few seconds back or forward. */
+export function nudge(direction: 1 | -1) {
+  const now = Date.now();
+  if (!playerStarted() || now - nudgedAt < NUDGE_REPEAT_MS) return;
+  const from = clockPosition();
+  const to =
+    direction > 0
+      ? Math.max(from, Math.min(duration() - NUDGE_END_SECS, from + NUDGE_SECS))
+      : Math.max(0, from - NUDGE_SECS);
+  nudgedAt = now;
+  clearTimeout(nudgeTimer);
+  nudgeTimer = setTimeout(() => nudged.set(0), NUDGE_REST_MS);
+  if (Math.abs(to - from) < 0.5) return;
+  const goesOn = Math.sign(nudged()) === direction;
+  nudged.set((goesOn ? nudged() : 0) + direction * NUDGE_SECS);
+  seekTo(to);
+}
+
 export function setVolume(next: number) {
   const clamped = Math.max(0, Math.min(1, next));
   volume.set(clamped);
@@ -719,6 +749,7 @@ export function stopBackendPlayback() {
 }
 
 export function cleanupPlaybackTimers() {
+  clearTimeout(nudgeTimer);
   stopSimTimer();
   stopEnginePoll();
   stopLyricClock();
