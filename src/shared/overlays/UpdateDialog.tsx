@@ -3,8 +3,10 @@ import { createPresence } from "../../core/motion";
 import {
   availableUpdate,
   dismissUpdate,
+  downloadInBrowser,
   installUpdate,
   isMobile,
+  isPhoneApp,
   openReleasePage,
   settings,
   skipUpdate,
@@ -38,7 +40,6 @@ function noteLines(notes: string) {
 function SheetButton(props: {
   testID: string;
   label: string;
-  /** 0 to 1. */
   progress?: number;
   disabled?: boolean;
   onPress: () => void;
@@ -201,7 +202,7 @@ export function UpdateDialog() {
               </View>
             </View>
 
-            <If when={!update().canInstall}>
+            <If when={!update().canInstall && !isPhoneApp()}>
               <Text style={{ color: GLASS.textQuiet, fontSize: 13, lineHeight: 19 }}>
                 Your package manager installed CodaPlayer, so update it there, with yay or paru.
               </Text>
@@ -218,6 +219,16 @@ export function UpdateDialog() {
           </If>
 
           <View style={{ gap: 10, paddingTop: 18 }}>
+            <If when={isPhoneApp()}>
+              <SheetButton
+                testID="update-download"
+                label="Download the update"
+                onPress={() => {
+                  downloadInBrowser();
+                  dismissUpdate();
+                }}
+              />
+            </If>
             <If when={update().canInstall}>
               <View testID={isDownloading() ? "update-progress" : undefined}>
                 <SheetButton

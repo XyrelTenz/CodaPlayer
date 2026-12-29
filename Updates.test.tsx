@@ -124,6 +124,21 @@ test("About checks for updates when asked, and offers a skipped version again", 
   expect(app.shows("Version 9.9.9 is ready")).toBe(true);
 });
 
+test("an Android phone gets the new version from the browser", async () => {
+  const app = await open("./App.tsx", {
+    width: 390,
+    height: 844,
+    platform: "android",
+    colorScheme: "dark",
+    modules: { "nsh/updater": { checkForUpdate: () => ({ ...release, canInstall: false }) } },
+  });
+  await app.wait(600);
+  expect(app.shows("id:update-install")).toBe(false);
+  expect(app.texts().some((t) => t.includes("yay"))).toBe(false);
+  await app.press("id:update-download");
+  expect(app.openedUrls()).toEqual([release.url]);
+});
+
 test("on a phone it is a sheet that is pulled down to close it", async () => {
   const app = await open("./App.tsx", {
     width: 390,

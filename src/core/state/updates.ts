@@ -1,4 +1,4 @@
-import { Storage, openUrl, signal } from "nsh";
+import { Storage, openUrl, platform, signal } from "nsh";
 import {
   checkForUpdate,
   downloadUpdate,
@@ -117,6 +117,14 @@ export async function installUpdate() {
   } catch {
     updateStep.set("failed");
   }
+}
+
+/** An app cannot install its own update on Android: the browser gets the new one. */
+export const isPhoneApp = () => platform.os === "android";
+
+export function downloadInBrowser() {
+  const update = availableUpdate();
+  if (update) openUrl(update.url).catch(() => {});
 }
 
 export function openReleasePage() {
