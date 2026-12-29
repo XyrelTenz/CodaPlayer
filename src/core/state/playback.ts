@@ -577,6 +577,19 @@ export function togglePlayPause() {
   }
 }
 
+/** Puts the player away: the music stops, and nothing is up next. */
+export function dismissPlayer() {
+  ++playbackRunId;
+  batch(() => {
+    isPlaying.set(false);
+    audioStatus.set("paused");
+    playerStarted.set(false);
+    queueIds.set([currentTrackId()]);
+  });
+  stopSimTimer();
+  disposePlayer();
+}
+
 export function seekTo(seconds: number) {
   const clamped = Math.max(0, Math.min(duration(), seconds));
   seekGuardUntil = Date.now() + SEEK_GUARD_MS;

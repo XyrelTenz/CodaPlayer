@@ -1,6 +1,6 @@
-import { Animated, View, type AnimatedNode, type JSX } from "nsh";
-import { closePlayerMenus, nowPlayingOpen } from "../../core/state";
-import { dragY, gripBend, letGo, pickUp } from "./playerMorph";
+import { Animated, PanResponder, View, type AnimatedNode, type JSX } from "nsh";
+import { closePlayerMenus, isMobile, nowPlayingOpen } from "../../core/state";
+import { dragY, gripBend, letGo, pickUp, pullTo, release, take } from "./playerMorph";
 
 const HALF_WIDTH = 24;
 const THICKNESS = 5;
@@ -26,12 +26,23 @@ const between = (up: number | string, down: number | string) =>
     extrapolate: "clamp",
   });
 
-/** Dragged down, takes the player with it. */
+const PULL_STARTS_AT = 6;
+
+/** Dragged down, takes the player with it: in the mobile view, into the pill it came out of. */
 export function PullArea(props: { testID: string; active: boolean; children?: JSX.Element }) {
+  const pull = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+      props.active && isMobile() && nowPlayingOpen() && dy > PULL_STARTS_AT && dy > Math.abs(dx),
+    onPanResponderGrant: () => take(),
+    onPanResponderMove: (_, { dy }) => pullTo(dy),
+    onPanResponderRelease: (_, { dy, vy }) => release(dy, vy, false),
+    onPanResponderTerminate: (_, { dy, vy }) => release(dy, vy, true),
+  });
   return (
     <View
+      {...pull.panHandlers}
       testID={props.testID}
-      pan={props.active ? { y: dragY } : undefined}
+      pan={props.active && !isMobile() ? { y: dragY } : undefined}
       onPanStart={() => pickUp()}
       onPanEnd={(e) => letGo(e.translation.y, e.velocity.y, e.cancelled)}
       style={{ flex: 1 }}

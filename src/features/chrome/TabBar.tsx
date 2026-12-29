@@ -1,6 +1,6 @@
 import { View, createAnimatedValue, effect, reduceMotion, windowSize } from "nsh";
 import type { JSX } from "nsh";
-import { SPRING_SNAPPY, createPresence } from "../../core/motion";
+import { SPRING_SNAPPY } from "../../core/motion";
 import {
   MOBILE_FOOT,
   TAB_BAR_HEIGHT,
@@ -14,6 +14,7 @@ import {
   tabBarWidth,
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
+import { openness, pillGrows, restingOpacity } from "../now-playing/playerMorph";
 import { MarkedIcon, type Destination } from "./destinations";
 
 /** Four at most: more would crowd a phone. Folders are found in the library. */
@@ -59,7 +60,8 @@ function Tab(props: {
 
 /** The mobile view's way around: the sidebar's glass, lying at the foot of the window. */
 export function TabBar() {
-  const presence = createPresence(() => !nowPlayingOpen(), { exitDuration: 140 });
+  // It makes way as the player grows, and is back once that is the mini player again
+  const isMounted = () => !nowPlayingOpen() || pillGrows();
   const tabWidth = () => (tabBarWidth() - PAD * 2) / PAGES.length;
   const activeSlot = () => {
     const at = activeView();
@@ -108,7 +110,7 @@ export function TabBar() {
           pointerEvents: "none",
         }}
       >
-        <If when={presence.mounted()}>
+        <If when={isMounted()}>
           <View
             testID="tab-bar"
             style={{
@@ -124,16 +126,16 @@ export function TabBar() {
               // The mini player's, for the two to be one set in the song's colors
               backgroundColor: activeMatugen().surfaceContainerHigh,
               boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
-              opacity: presence.progress,
+              opacity: restingOpacity,
               transform: [
                 {
-                  translateY: presence.progress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [18, 0],
+                  translateY: openness.interpolate({
+                    inputRange: [0, 0.3],
+                    outputRange: [0, 18],
                   }),
                 },
               ],
-              pointerEvents: presence.interactive() ? "auto" : "none",
+              pointerEvents: !nowPlayingOpen() ? "auto" : "none",
             }}
           >
             <View

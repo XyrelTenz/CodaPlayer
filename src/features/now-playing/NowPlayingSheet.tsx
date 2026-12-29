@@ -50,7 +50,6 @@ import {
   FLOWER_SIZE,
   contentY,
   DOCKED_COVER,
-  GROW_SPRING,
   PILL_PADDING,
   coverTravels,
   dragY,
@@ -60,15 +59,18 @@ import {
   flowerScale,
   flowerTurn,
   flowerY,
+  edgesAt,
+  isHeld,
   isPulled,
+  openness,
   playerMounted,
   scrimOpacity,
   sheetOpacity,
   pillCoat,
-  pillGrown,
   pillGrows,
   pillMetrics,
-  reveal,
+  revealed,
+  settleCurve,
   usePlayerMorph,
 } from "./playerMorph";
 
@@ -175,41 +177,38 @@ export function NowPlayingSheet() {
     };
   });
 
+  const between = (atPill: number, atPlayer: number) => atPill + (atPlayer - atPill) * edgesAt();
   /** The part of the player that shows while it grows out of the pill: at first, the pill. */
   const grownClip = () => {
     if (!pillGrows()) return "none";
-    if (pillGrown()) return "inset(0px 0px 0px 0px round 0px)";
     const pill = pillMetrics();
-    const side = (winW() - pill.width) / 2;
-    const below = winH() - pill.top - pill.height;
-    return `inset(${pill.top}px ${side}px ${below}px ${side}px round ${pill.height / 2}px)`;
+    const side = between((winW() - pill.width) / 2, 0);
+    const below = between(winH() - pill.height, 0);
+    return `inset(0px ${side}px ${below}px ${side}px round ${between(pill.height / 2, 0)}px)`;
   };
-  const growsBy = (property: string): ViewStyle => ({
-    transitionProperty: pillGrows() ? property : "none",
-    transitionTimingFunction: GROW_SPRING,
+  // In step with `openness`, which is all that can be moved without a transition
+  const settles = (): ViewStyle => ({
+    transitionProperty: pillGrows() && !isHeld() ? "clip-path" : "none",
+    transitionTimingFunction: settleCurve(),
   });
+  const alongWithPill = (atPill: number, atPlayer: number) =>
+    openness.interpolate({ inputRange: [0, 1], outputRange: [atPill, atPlayer] });
 
   // Square, for the pill's cover to be this one made small; only cut to the large one's shape
   const coverSize = () => Math.max(winW(), stackedArtHeight());
   const travellingCover = (): ViewStyle => {
     const size = coverSize();
-    const cutX = (size - winW()) / 2;
-    const cutY = (size - stackedArtHeight()) / 2;
-    if (pillGrown()) {
-      return {
-        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
-        clipPath: `inset(${cutY}px ${cutX}px ${cutY}px ${cutX}px round 0px)`,
-      };
-    }
+    const cutX = between(0, (size - winW()) / 2);
+    const cutY = between(0, (size - stackedArtHeight()) / 2);
     const pill = pillMetrics();
     const x = (winW() - pill.width) / 2 + PILL_PADDING + DOCKED_COVER / 2;
     return {
       transform: [
-        { translateX: x - winW() / 2 },
-        { translateY: pill.top + pill.height / 2 - stackedArtHeight() / 2 },
-        { scale: DOCKED_COVER / size },
+        { translateX: alongWithPill(x - winW() / 2, 0) },
+        { translateY: alongWithPill(pill.height / 2 - stackedArtHeight() / 2, 0) },
+        { scale: alongWithPill(DOCKED_COVER / size, 1) },
       ],
-      clipPath: `inset(0px 0px 0px 0px round ${size / 2}px)`,
+      clipPath: `inset(${cutY}px ${cutX}px ${cutY}px ${cutX}px round ${between(size / 2, 0)}px)`,
     };
   };
 
@@ -274,9 +273,9 @@ export function NowPlayingSheet() {
             opacity: Animated.add(sheetOpacity, backdropWarmth),
             borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
             borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
-            transform: [{ translateY: pulledDown }],
+            transform: [{ translateY: isMobile() ? alongWithPill(pillMetrics().top, 0) : pulledDown }],
             clipPath: grownClip(),
-            ...growsBy("clip-path"),
+            ...settles(),
           }}
         >
           <If when={settings().ambientBackdrop}>
@@ -376,19 +375,19 @@ export function NowPlayingSheet() {
             />
           </If>
 
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              backgroundColor: activeMatugen().surfaceContainerHigh,
-              opacity: pillCoat,
-              pointerEvents: "none",
-            }}
-          />
           <If when={isMobile()}>
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                backgroundColor: activeMatugen().surfaceContainerHigh,
+                opacity: pillCoat,
+                pointerEvents: "none",
+              }}
+            />
             <View
               testID="np-travelling-cover"
               style={[
@@ -401,7 +400,7 @@ export function NowPlayingSheet() {
                   visibility: coverTravels() ? "visible" : "hidden",
                 },
                 travellingCover(),
-                growsBy("transform, clip-path"),
+                settles(),
               ]}
             >
               <AlbumArt
@@ -420,7 +419,7 @@ export function NowPlayingSheet() {
                 top: stackedArtHeight() / 2,
                 height: stackedArtHeight() / 2,
                 backgroundImage: coverFade(),
-                opacity: reveal,
+                opacity: revealed,
                 visibility: coverTravels() ? "visible" : "hidden",
               }}
             />
@@ -444,19 +443,20 @@ export function NowPlayingSheet() {
             overflow: "hidden",
             pointerEvents: nowPlayingOpen() ? "auto" : "none",
             // Ahead of its backdrop, so its text never ghosts over the screen behind
-            opacity: Animated.multiply(
-              sheetOpacity.interpolate({
-                inputRange: [0.4, 1],
-                outputRange: [0, 1],
-                extrapolate: "clamp",
-              }),
-              reveal,
-            ),
+            opacity: isMobile()
+              ? revealed
+              : sheetOpacity.interpolate({
+                  inputRange: [0.4, 1],
+                  outputRange: [0, 1],
+                  extrapolate: "clamp",
+                }),
             borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
             borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
-            transform: [{ translateY: contentY }, { translateY: pulledDown }],
+            transform: isMobile()
+              ? [{ translateY: alongWithPill(pillMetrics().top, 0) }]
+              : [{ translateY: contentY }, { translateY: pulledDown }],
             clipPath: grownClip(),
-            ...growsBy("clip-path"),
+            ...settles(),
           }}
         >
           <View

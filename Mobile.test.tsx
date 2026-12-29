@@ -125,13 +125,33 @@ test("the mini player grows into the player and goes back into itself", async ()
   expect([pill.x, pill.width]).toEqual([bar.x, bar.width]);
 });
 
+test("the mini player opens pulled up, and stops the music pulled down", async () => {
+  const app = await openPhone();
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(400);
+  await app.drag("id:mini-player-open", { y: -300 });
+  await app.wait(1200);
+  expect(app.shows("id:now-playing-view")).toBe(true);
+  await app.press("id:np-close");
+  await app.wait(1200);
+  expect(app.shows("id:mini-player")).toBe(true);
+
+  await app.drag("id:mini-player-open", { y: 70 });
+  await app.wait(900);
+  expect(app.shows("id:mini-player")).toBe(false);
+  expect(app.shows("id:now-playing-view")).toBe(false);
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(700);
+  expect(app.shows("id:mini-player")).toBe(true);
+});
+
 test("the player closes when its line is pulled down far enough, or pressed", async () => {
   const app = await openPhone();
   await app.press("id:card-recent-waste-of-time");
   await app.press("id:mini-player-open");
   await app.wait(1500);
   const isOpen = () => app.shows("id:now-playing-view");
-  await app.dragAndHold("id:np-close", { y: 70 });
+  await app.dragAndHold("id:np-close", { y: 24 });
   await app.wait(400);
   await app.drop();
   await app.wait(700);

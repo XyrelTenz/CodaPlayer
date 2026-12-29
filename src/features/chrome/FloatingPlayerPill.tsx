@@ -1,4 +1,13 @@
-import { Text, View, computed, createAnimatedValue, effect, reduceMotion } from "nsh";
+import {
+  Animated,
+  PanResponder,
+  Text,
+  View,
+  computed,
+  createAnimatedValue,
+  effect,
+  reduceMotion,
+} from "nsh";
 import { EASE_OUT_EXPO } from "../../core/motion";
 import {
   activeMatugen,
@@ -26,6 +35,14 @@ import {
   coverTravels,
   pillContentOpacity,
   pillGrows,
+  openness,
+  pillPull,
+  pullAway,
+  pullBack,
+  pullTo,
+  release,
+  restingOpacity,
+  take,
   pillMetrics,
   pillOpacity,
   pillScale,
@@ -35,6 +52,7 @@ import {
 } from "../now-playing/playerMorph";
 
 const BAR_INSET = 24;
+const PULL_STARTS_AT = 6;
 
 export function FloatingPlayerPill() {
   const isBottomDocked = () => pillMetrics().docked;
@@ -60,6 +78,34 @@ export function FloatingPlayerPill() {
     return Math.round(Math.max(0, Math.min(1, currentTime() / d)) * barWidth());
   });
 
+  // On top of the tab bar it is pulled up into the player, or down to be put away
+  let pulls: "up" | "down" | "gone" | null = null;
+  const pull = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
+      isBottomDocked() &&
+      !nowPlayingOpen() &&
+      Math.abs(dy) > PULL_STARTS_AT &&
+      Math.abs(dy) > Math.abs(dx),
+    onPanResponderMove: (_, { dy }) => {
+      if (!pulls && dy !== 0) {
+        pulls = dy < 0 ? "up" : "down";
+        if (pulls === "up") take();
+      }
+      if (pulls === "up") pullTo(dy);
+      else if (pulls === "down" && pullAway(dy)) pulls = "gone";
+    },
+    onPanResponderRelease: (_, { dy, vy }) => {
+      if (pulls === "up") release(dy, vy, false);
+      else if (pulls === "down") pullBack();
+      pulls = null;
+    },
+    onPanResponderTerminate: (_, { dy, vy }) => {
+      if (pulls === "up") release(dy, vy, true);
+      else if (pulls === "down") pullBack();
+      pulls = null;
+    },
+  });
+
   return (
     // Full-width strip that keeps the pill centered, so both ends squeeze in evenly
     <View
@@ -75,9 +121,22 @@ export function FloatingPlayerPill() {
         zIndex: 72,
         pointerEvents: "none",
         visibility: pillShown() ? "visible" : "hidden",
+        // Its contents ride on the top edge of the player that grows out of it
+        transform: isBottomDocked()
+          ? [
+              {
+                translateY: openness.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, -pillMetrics().top],
+                }),
+              },
+              { translateY: pillPull },
+            ]
+          : undefined,
       }}
     >
       <View
+        {...pull.panHandlers}
         testID="mini-player"
         style={{
           width: pillSqueezed() ? height() : pillMetrics().width,
@@ -110,7 +169,9 @@ export function FloatingPlayerPill() {
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
-            opacity: pillContentOpacity,
+            opacity: isBottomDocked()
+              ? Animated.multiply(pillContentOpacity, restingOpacity)
+              : pillContentOpacity,
           }}
         >
             <View

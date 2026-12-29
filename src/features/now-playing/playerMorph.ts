@@ -16,6 +16,7 @@ import {
   TAB_BAR_HEIGHT,
   TAB_BAR_MARGIN,
   closePlayerMenus,
+  dismissPlayer,
   isMobile,
   nowPlayingOpen,
   nowPlayingPanelOpen,
@@ -45,11 +46,17 @@ const CLOSE_MS = 180;
 /*
  * In the mobile view the pill itself grows into the player: its edges run out to the window's,
  * its cover travels to the large one's place, and the rest of the player comes into view on it.
- * Closing goes the same way back. Edges and cover move on native transitions, so a change
- * halfway goes on from where they are.
+ * All of it follows one value, how far open the player is, which a spring moves, or the finger
+ * that pulls the player down or the pill up.
  */
-export const GROW_SPRING = "spring(280, 33)";
-const GROWN_AFTER_MS = 520;
+/** Its pace, as an angular speed; a faster finger raises it, up to the other. Never bouncing. */
+const SETTLE_PACE = (2 * Math.PI) / 0.46;
+const MOST_PACE = 42;
+/** Let go at this speed, it goes the way the finger went; slower, past this distance. */
+const RELEASE_FLICK = 300;
+const RELEASE_AT = 36;
+/** The pill pulled down this far is put away, and the music with it. */
+const DISMISS_AT = 48;
 /** What moves is drawn once where it starts, for its transition to start from. */
 const FIRST_FRAME_MS = 20;
 const CONTENT_RISE = 28;
@@ -116,15 +123,27 @@ export const sheetOpacity = createAnimatedValue(0);
  */
 export const contentY = createAnimatedValue(0);
 
-/** Whether the pill is on its way into the player or back, and which end it is going to. */
+/** Whether the pill is on its way into the player or back, or held between the two. */
 export const pillGrows = signal(false);
-export const pillGrown = signal(false);
 /** Whether its cover travels: not while lyrics or the queue are where the large one would be. */
 export const coverTravels = signal(false);
+/** 0: the pill, 1: the player. */
+export const openness = createAnimatedValue(0);
+/** The same for the edges, which only transitions can move: where they are going to. */
+export const edgesAt = signal(0);
+/** Whether a finger has it, which the edges then follow at once. */
+export const isHeld = signal(false);
+const pace = signal(SETTLE_PACE);
+export const settleCurve = () => `spring(${Math.round(pace() ** 2)}, ${(pace() * 2).toFixed(1)})` as const;
+
 /** The player's own content, on the grown pill. */
-export const reveal = createAnimatedValue(1);
+export const revealed = openness.interpolate({ inputRange: [0.25, 0.85], outputRange: [0, 1] });
 /** 1: the grown pill still has the pill's color, 0: the player's backdrop. */
-export const pillCoat = createAnimatedValue(0);
+export const pillCoat = openness.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0] });
+/** The pill's contents and the tab bar, gone before the player's content comes. */
+export const restingOpacity = openness.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0] });
+/** How far the pill is pulled down, away. */
+export const pillPull = createAnimatedValue(0);
 
 /** How far the player is pulled down; the drag itself drives it. */
 export const dragY = createAnimatedValue(0);
@@ -153,10 +172,12 @@ function rest(open: boolean) {
   isPulled.set(false);
   gripBend.set(0);
   pillGrows.set(false);
-  pillGrown.set(open);
   coverTravels.set(false);
-  reveal.set(1);
-  pillCoat.set(0);
+  isHeld.set(false);
+  edgesAt.set(open ? 1 : 0);
+  openness.set(open ? 1 : 0);
+  pace.set(SETTLE_PACE);
+  pillPull.set(0);
 }
 
 export function pickUp() {
@@ -189,75 +210,139 @@ function play(id: number, animation: ReturnType<typeof Animated.parallel>, done:
   });
 }
 
-/** Sets out for one end; from the other one, or from where it is on the way there. */
-function setOut(id: number, toOpen: boolean) {
-  if (!pillGrows()) {
-    pillGrown.set(!toOpen);
+/** Has pill and player drawn as one, at the end it leaves from. */
+function stage(isOpen: boolean) {
+  if (pillGrows()) return;
+  batch(() => {
+    rest(isOpen);
     coverTravels.set(!nowPlayingPanelOpen());
+    pillShown.set(true);
+    pillOpacity.set(1);
+    pillContentOpacity.set(1);
+    playerMounted.set(true);
+    sheetOpacity.set(1);
     pillGrows.set(true);
-  }
+  });
+}
+
+/** Goes on to one end from wherever it is. */
+function travel(id: number, toOpen: boolean) {
+  const isFresh = !pillGrows();
+  stage(!toOpen);
+  if (isFresh && toOpen) gripBend.set(-1);
   setTimeout(() => {
-    if (id === runId) pillGrown.set(toOpen);
+    if (id !== runId) return;
+    batch(() => {
+      isHeld.set(false);
+      edgesAt.set(toOpen ? 1 : 0);
+    });
+    play(
+      id,
+      Animated.parallel([
+        Animated.spring(openness, {
+          toValue: toOpen ? 1 : 0,
+          stiffness: Math.round(pace() ** 2),
+          damping: pace() * 2,
+          mass: 1,
+        }),
+        Animated.spring(dragY, { toValue: 0, ...SPRING_SPATIAL }),
+        Animated.spring(gripBend, { toValue: 0, ...SPRING_POP }),
+      ]),
+      () => rest(toOpen),
+    );
   }, FIRST_FRAME_MS);
 }
 
-function grow(id: number) {
-  if (!pillGrows()) {
-    rest(false);
-    reveal.set(0);
-    pillCoat.set(1);
-    gripBend.set(-1);
-  }
-  batch(() => {
-    pillShown.set(true);
-    playerMounted.set(true);
-    sheetOpacity.set(1);
-    setOut(id, true);
-  });
-  play(
-    id,
-    Animated.parallel([
-      Animated.timing(pillContentOpacity, { toValue: 0, duration: 110, easing: EASE_IN_EXIT }),
-      Animated.timing(pillCoat, { toValue: 0, duration: 240, delay: 40 }),
-      Animated.timing(reveal, { toValue: 1, duration: 260, delay: 130, easing: EASE_EMPHASIZED }),
-      Animated.sequence([
-        Animated.delay(300),
-        Animated.spring(gripBend, { toValue: 0, ...SPRING_POP }),
-      ]),
-      Animated.delay(GROWN_AFTER_MS),
-    ]),
-    () => rest(true),
-  );
+/** Without a move for this long, the finger rests: it is told the speed of its last move still. */
+const RESTS_AFTER_MS = 90;
+
+let grab: { from: number | null; dy: number; movedAt: number } | null = null;
+
+function follow() {
+  if (!grab || grab.from === null) return;
+  const at = Math.min(1, Math.max(0, grab.from - grab.dy / pillMetrics().top));
+  openness.set(at);
+  edgesAt.set(at);
 }
 
-function shrink(id: number) {
-  const velocity = thrown?.velocity ?? 0;
-  thrown = null;
-  batch(() => {
-    if (!pillGrows()) {
-      pillContentOpacity.set(0);
-      pillOpacity.set(1);
-    }
-    pillShown.set(true);
-    setOut(id, false);
+/** A finger takes the player, or the pill, from where it is. */
+export function take() {
+  const isOpen = nowPlayingOpen();
+  const taken = { from: null as number | null, dy: 0, movedAt: Date.now() };
+  grab = taken;
+  runId++;
+  running?.stop();
+  running = null;
+  closePlayerMenus();
+  if (!isOpen) nowPlayingPanelOpen.set(false);
+  stage(isOpen);
+  openness.stop().then(({ value }) => {
+    taken.from = value;
+    if (grab !== taken) return;
+    batch(() => {
+      isHeld.set(true);
+      follow();
+    });
   });
+}
+
+export function pullTo(dy: number) {
+  if (!grab) return;
+  grab.dy = dy;
+  grab.movedAt = Date.now();
+  // The line bends with it; the pill has none
+  if (nowPlayingOpen()) dragY.set(dy);
+  follow();
+}
+
+export function release(dy: number, lastVelocity: number, cancelled: boolean) {
+  if (!grab) return;
+  const velocity = Date.now() - grab.movedAt > RESTS_AFTER_MS ? 0 : lastVelocity;
+  const at = Math.min(1, Math.max(0, (grab.from ?? 1) - dy / pillMetrics().top));
+  grab = null;
+  const wasOpen = nowPlayingOpen();
+  // The way it is taken: down from the player, up from the pill
+  const along = wasOpen ? dy : -dy;
+  const speed = wasOpen ? velocity : -velocity;
+  const isLeaving =
+    !cancelled && (speed > RELEASE_FLICK || (along > RELEASE_AT && speed > -RELEASE_FLICK));
+  const toOpen = isLeaving ? !wasOpen : wasOpen;
+  const left = Math.abs((toOpen ? 1 : 0) - at) * pillMetrics().top;
+  const toward = toOpen ? -velocity : velocity;
+  pace.set(Math.min(MOST_PACE, Math.max(SETTLE_PACE, left > 1 ? toward / left : 0)));
+  if (toOpen !== wasOpen) nowPlayingOpen.set(toOpen);
+  else if (reduceMotion()) rest(toOpen);
+  else travel(++runId, toOpen);
+}
+
+/** The pill follows a pull down with some resistance; far enough, it is gone. */
+export function pullAway(dy: number): boolean {
+  if (dy < DISMISS_AT) {
+    pillPull.set(Math.max(0, dy) * 0.6);
+    return false;
+  }
   play(
-    id,
+    ++runId,
     Animated.parallel([
-      Animated.spring(dragY, { toValue: 0, velocity, ...SPRING_SPATIAL }),
-      Animated.timing(reveal, { toValue: 0, duration: 130, easing: EASE_IN_EXIT }),
-      Animated.timing(pillCoat, { toValue: 1, duration: 220, delay: 120 }),
-      Animated.timing(pillContentOpacity, { toValue: 1, duration: 160, delay: 230 }),
-      Animated.delay(GROWN_AFTER_MS),
+      Animated.timing(pillPull, { toValue: 150, duration: 200, easing: EASE_IN_EXIT }),
+      Animated.timing(pillOpacity, { toValue: 0, duration: 180, easing: EASE_IN_EXIT }),
     ]),
-    () => rest(false),
+    () => {
+      dismissPlayer();
+      rest(false);
+    },
   );
+  return true;
+}
+
+export function pullBack() {
+  Animated.spring(pillPull, { toValue: 0, ...SPRING_SPATIAL }).start();
 }
 
 function open(id: number) {
   const pill = pillMetrics();
   if (pill.docked) {
-    grow(id);
+    travel(id, true);
     return;
   }
   const { width, height } = windowSize();
@@ -321,7 +406,7 @@ function open(id: number) {
 
 function close(id: number) {
   if (pillMetrics().docked) {
-    shrink(id);
+    travel(id, false);
     return;
   }
   pillSqueezed.set(false);
@@ -390,6 +475,7 @@ export function usePlayerMorph() {
   effect(() => {
     const next = nowPlayingOpen();
     const arrives = playerStarted() && !started;
+    if (!playerStarted()) started = false;
     if (next === lastOpen && !arrives) return;
     started ||= arrives;
     const moves = next !== lastOpen;
