@@ -1,0 +1,34 @@
+# Builds the Linux archive of a release; packaging/release.sh starts it, and signs what it makes.
+name: Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # The oldest system releases run on: glibc 2.39 and GTK 4.14, which NSH itself needs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libgtk-4-dev pkg-config
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - env:
+          NSH_VERSION: v0.10.1
+        run: |
+          curl -fsSL https://nsh.dev/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: nsh package --target linux -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/CodaPlayer-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
