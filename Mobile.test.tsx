@@ -58,6 +58,20 @@ test("a page is let go once another has taken its place", async () => {
   expect(drawn()).not.toContain("search-screen");
 });
 
+test("past searches show while the search field is in use", async () => {
+  const app = await openPhone();
+  await app.press("id:tab-search");
+  await app.wait(700);
+  expect(app.shows("label:Remove tonight")).toBe(false);
+  await app.type("id:search-input", "");
+  await app.wait(300);
+  expect(app.shows("label:Remove tonight")).toBe(true);
+  await app.press("tonight");
+  await app.wait(300);
+  expect(app.shows("id:search-input")).toBe(true);
+  expect(app.shows("Moods & moments")).toBe(false);
+});
+
 test("a row that overflows is dragged with the mouse, without playing what is under it", async () => {
   const app = await openPhone();
   const before = app.layout("id:card-recent-waste-of-time")!.x;

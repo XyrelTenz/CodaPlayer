@@ -1,4 +1,4 @@
-import { Text, View, windowSize } from "nsh";
+import { Text, View, cleanup, signal, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
@@ -11,6 +11,7 @@ import {
   searchHistory,
   searchQuery,
   showToast,
+  showView,
   tracks,
 } from "../../core/state";
 import type { MoodCard } from "../../core/types/music";
@@ -25,7 +26,6 @@ import {
 import { GLASS, glassPane } from "../../shared/glass";
 import { SearchResults } from "./SearchResults";
 
-const COVER = 46;
 /** Covers of two songs in this mood, thrown on the card's right side. */
 function MoodCovers(props: { mood: string; from: number }) {
   const picked = () => {
@@ -36,28 +36,32 @@ function MoodCovers(props: { mood: string; from: number }) {
   };
   return (
     <Each of={picked()} key={(track) => track.id}>
-      {(track, index) => (
-        <View
-          accessibilityElementsHidden
-          style={{
-            position: "absolute",
-            right: index() === picked().length - 1 ? 8 : 34,
-            top: index() === picked().length - 1 ? 27 : 13,
-            borderRadius: 13,
-            transform: [{ rotate: index() === picked().length - 1 ? "8deg" : "-14deg" }],
-            boxShadow: "0 6px 16px rgba(0, 0, 0, 0.4)",
-            pointerEvents: "none",
-          }}
-        >
-          <AlbumArt
-            track={track()}
-            width={COVER}
-            height={COVER}
-            borderRadius={13}
-            showWordmark={false}
-          />
-        </View>
-      )}
+      {(track, index) => {
+        const inFront = () => index() === picked().length - 1;
+        const size = () => (inFront() ? 50 : 44);
+        return (
+          <View
+            accessibilityElementsHidden
+            style={{
+              position: "absolute",
+              right: inFront() ? 9 : 46,
+              top: inFront() ? 25 : 14,
+              borderRadius: 11,
+              transform: [{ rotate: inFront() ? "-4deg" : "-17deg" }],
+              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.34)",
+              pointerEvents: "none",
+            }}
+          >
+            <AlbumArt
+              track={track()}
+              width={size()}
+              height={size()}
+              borderRadius={11}
+              showWordmark={false}
+            />
+          </View>
+        );
+      }}
     </Each>
   );
 }
@@ -79,15 +83,17 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean; covers?: numb
         }
       }}
       style={{
-        width: props.fullWidth ? "100%" : "47.8%",
-        height: isMobile() ? 88 : 92,
-        borderRadius: 22,
-        padding: 16,
+        width: props.fullWidth ? "100%" : isMobile() ? "48.6%" : "47.8%",
+        height: isMobile() ? 76 : 92,
+        borderRadius: isMobile() ? 16 : 22,
+        padding: isMobile() ? 14 : 16,
         justifyContent: isMobile() ? "center" : "flex-end",
         position: "relative",
         overflow: "hidden",
         backgroundColor: "#131315",
-        backgroundImage: `radial-gradient(ellipse at 100% 0%, ${props.card.gradientFrom}e6 0%, ${props.card.gradientTo}8c 38%, ${props.card.gradientTo}2e 70%, ${props.card.gradientTo}14 100%)`,
+        backgroundImage: isMobile()
+          ? `linear-gradient(170deg, ${props.card.gradientTo}d9 0%, ${props.card.gradientTo}80 100%)`
+          : `radial-gradient(ellipse at 100% 0%, ${props.card.gradientFrom}e6 0%, ${props.card.gradientTo}8c 38%, ${props.card.gradientTo}2e 70%, ${props.card.gradientTo}14 100%)`,
         borderWidth: active() ? 2 : 1,
         borderColor: active() ? "#ffffff" : GLASS.hairline,
         cursor: "pointer",
@@ -97,21 +103,21 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean; covers?: numb
       hoverStyle={{ borderColor: "rgba(255, 255, 255, 0.34)" }}
       activeStyle={{ scale: 0.97 }}
     >
+      <If when={props.covers !== undefined && isMobile()}>
+        <MoodCovers mood={props.card.matchTag} from={props.covers ?? 0} />
+      </If>
       <Text
         style={{
           color: GLASS.text,
-          fontSize: 16,
+          fontSize: isMobile() ? 15 : 16,
           lineHeight: 22,
-          fontWeight: "700",
+          fontWeight: isMobile() ? "600" : "700",
           letterSpacing: -0.3,
           numberOfLines: 1,
         }}
       >
         {props.card.label}
       </Text>
-      <If when={props.covers !== undefined && isMobile()}>
-        <MoodCovers mood={props.card.matchTag} from={props.covers ?? 0} />
-      </If>
     </View>
   );
 }
@@ -188,7 +194,46 @@ function History() {
   );
 }
 
+/** A section's title; ruled off in the mobile view. */
+function GridTitle(props: { title: string }) {
+  return (
+    <If when={isMobile()} else={<SectionTitle title={props.title} />}>
+      <View
+        style={{
+          paddingBottom: 14,
+          marginBottom: 6,
+          borderBottomWidth: 1,
+          borderBottomColor: GLASS.hairline,
+        }}
+      >
+        <Text
+          style={{
+            color: GLASS.text,
+            fontSize: 21,
+            lineHeight: 26,
+            fontWeight: "700",
+            letterSpacing: -0.9,
+          }}
+        >
+          {props.title}
+        </Text>
+      </View>
+    </If>
+  );
+}
+
+/** Long enough for a press on a past search to land before the list goes. */
+const HISTORY_LINGERS_MS = 250;
+
 export function SearchScreen() {
+  const typing = signal(false);
+  let timer: number | undefined;
+  const setTyping = (on: boolean) => {
+    clearTimeout(timer);
+    if (on) typing.set(true);
+    else timer = setTimeout(() => typing.set(false), HISTORY_LINGERS_MS);
+  };
+  cleanup(() => clearTimeout(timer));
   const winW = () => windowSize().width || 1280;
   const isStacked = () => winW() < 860;
   const hasRoomForHistory = () => winW() >= 1080;
@@ -202,7 +247,7 @@ export function SearchScreen() {
   const hasFilter = () => searchQuery().trim().length > 0 || Boolean(activeSearchFilter());
 
   return (
-    <Page testID="search-screen">
+    <Page testID="search-screen" plain={isMobile()}>
       <View
         style={{
           flexDirection: isStacked() ? "column" : "row",
@@ -219,13 +264,29 @@ export function SearchScreen() {
             gap: 18,
           }}
         >
-          <PageTitle title="Search" />
+          <View
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+          >
+            <PageTitle title="Search" />
+            <If when={isMobile()}>
+              <RoundButton
+                testID="search-profile"
+                icon="user"
+                label="Profile"
+                filled
+                size={36}
+                onPress={() => showView("profile")}
+              />
+            </If>
+          </View>
 
           <View
+            onFocusIn={() => setTyping(true)}
+            onFocusOut={() => setTyping(false)}
             style={[
-              glassPane(25),
+              isMobile() ? { borderRadius: 24, backgroundColor: "#151517" } : glassPane(25),
               {
-                height: 50,
+                height: isMobile() ? 48 : 50,
                 width: "100%",
                 // As wide with results as without, so that typing moves nothing
                 maxWidth: isStacked() ? undefined : 380,
@@ -236,9 +297,13 @@ export function SearchScreen() {
                 gap: 12,
               },
             ]}
-            focusWithinStyle={{ borderColor: "rgba(255, 255, 255, 0.42)" }}
+            focusWithinStyle={
+              isMobile() ? undefined : { borderColor: "rgba(255, 255, 255, 0.42)" }
+            }
           >
-            <Icon name="search" size={18} color={GLASS.icon} />
+            <If when={!isMobile()}>
+              <Icon name="search" size={18} color={GLASS.icon} />
+            </If>
             <Input
               testID="search-input"
               value={searchQuery()}
@@ -252,7 +317,9 @@ export function SearchScreen() {
                 addSearchHistory(q);
                 performOnlineSearch(q);
               }}
-              placeholder="Songs, artists, albums, playlists"
+              placeholder={
+                isMobile() ? "Search for tracks, albums, artists…" : "Songs, artists, albums, playlists"
+              }
               style={{
                 flex: 1,
                 color: "#ffffff",
@@ -328,7 +395,10 @@ export function SearchScreen() {
           </If>
 
           <If when={!hasFilter()} else={<If when={!isYoutubeLink()}>{<SearchResults />}</If>}>
-            <History />
+            {/* A phone has them while the field is in use, and the moods first */}
+            <If when={!isMobile() || typing()}>
+              <History />
+            </If>
           </If>
         </View>
 
@@ -348,13 +418,13 @@ export function SearchScreen() {
         >
           <View style={{ flex: 1, minWidth: 0, width: "100%", gap: 22 }}>
             <View style={{ gap: 12 }}>
-              <SectionTitle title="Moods & moments" />
+              <GridTitle title="Moods & moments" />
               <View
                 style={{
                   flexDirection: "row",
                   flexWrap: "wrap",
                   justifyContent: "space-between",
-                  gap: 12,
+                  gap: isMobile() ? 10 : 12,
                 }}
               >
                 <Each of={MOOD_CARDS} key={(c) => c.id}>
@@ -366,13 +436,13 @@ export function SearchScreen() {
             </View>
 
             <View style={{ gap: 12 }}>
-              <SectionTitle title="Genres" />
+              <GridTitle title="Genres" />
               <View
                 style={{
                   flexDirection: "row",
                   flexWrap: "wrap",
                   justifyContent: "space-between",
-                  gap: 12,
+                  gap: isMobile() ? 10 : 12,
                 }}
               >
                 <Each of={GENRE_CARDS} key={(c) => c.id}>

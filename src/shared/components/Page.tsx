@@ -16,7 +16,7 @@ import { GLASS, glassPane } from "../glass";
 import { AlbumArt } from "./AlbumArt";
 import { Icon, type IconName } from "./Icons";
 
-export function Page(props: { testID: string; children: JSX.Element }) {
+export function Page(props: { testID: string; plain?: boolean; children: JSX.Element }) {
   // Clear of the logo and toggle, where there are any
   const leftPad = () => {
     if (isMobile()) return MOBILE_EDGE;
@@ -33,6 +33,7 @@ export function Page(props: { testID: string; children: JSX.Element }) {
           height: 440,
           backgroundImage: `radial-gradient(ellipse at 32% 0%, ${activeMatugen().primaryDeep}3d 0%, ${activeMatugen().primaryDeep}1f 34%, ${activeMatugen().primaryDeep}00 72%)`,
           pointerEvents: "none",
+          opacity: props.plain ? 0 : 1,
         }}
       />
       <Scroll
