@@ -1,4 +1,8 @@
 import type { ViewStyle } from "nsh";
+import { isMobile } from "../core/state";
+
+/** A card on the mobile view's black. */
+export const CARD = "#161619";
 
 /** The look every page, panel and dialog shares: dark glass on black, white marks, cream accents. */
 export const GLASS = {
@@ -16,10 +20,17 @@ export const GLASS = {
   ink: "#0b0b0d",
 } as const;
 
-export const glassPane = (radius: number): ViewStyle => ({
-  borderRadius: radius,
-  backgroundColor: "rgba(255, 255, 255, 0.025)",
-  backgroundImage: GLASS.sheen,
-  borderWidth: 1,
-  borderColor: GLASS.hairline,
-});
+/**
+ * What a card is made of. Flat in the mobile view: a phone may have so few dark shades that
+ * the glass's faint sheen, and any faint glow, comes out as a few hard bands.
+ */
+export const glassPane = (radius: number): ViewStyle =>
+  isMobile()
+    ? { borderRadius: radius, backgroundColor: CARD }
+    : {
+        borderRadius: radius,
+        backgroundColor: "rgba(255, 255, 255, 0.025)",
+        backgroundImage: GLASS.sheen,
+        borderWidth: 1,
+        borderColor: GLASS.hairline,
+      };

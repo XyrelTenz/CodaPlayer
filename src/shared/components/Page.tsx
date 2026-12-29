@@ -25,17 +25,19 @@ export function Page(props: { testID: string; children: JSX.Element }) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: "#000000" }}>
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 440,
-          backgroundImage: `radial-gradient(ellipse at 32% 0%, ${activeMatugen().primaryDeep}3d 0%, ${activeMatugen().primaryDeep}1f 34%, ${activeMatugen().primaryDeep}00 72%)`,
-          pointerEvents: "none",
-        }}
-      />
+      <If when={!isMobile()}>
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 440,
+            backgroundImage: `radial-gradient(ellipse at 32% 0%, ${activeMatugen().primaryDeep}3d 0%, ${activeMatugen().primaryDeep}1f 34%, ${activeMatugen().primaryDeep}00 72%)`,
+            pointerEvents: "none",
+          }}
+        />
+      </If>
       <Scroll
         testID={props.testID}
         style={{ flex: 1 }}

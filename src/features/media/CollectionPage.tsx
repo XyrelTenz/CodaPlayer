@@ -27,17 +27,19 @@ export function CollectionPage(props: { item: MediaItem }) {
 
   return (
     <View testID="media-page" style={{ flex: 1, backgroundColor: "#000000" }}>
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 480,
-          backgroundImage: `radial-gradient(ellipse at 24% 0%, ${activeMatugen().primaryDeep}4d 0%, ${activeMatugen().primaryDeep}24 36%, ${activeMatugen().primaryDeep}00 74%)`,
-          pointerEvents: "none",
-        }}
-      />
+      <If when={!isMobile()}>
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 480,
+            backgroundImage: `radial-gradient(ellipse at 24% 0%, ${activeMatugen().primaryDeep}4d 0%, ${activeMatugen().primaryDeep}24 36%, ${activeMatugen().primaryDeep}00 74%)`,
+            pointerEvents: "none",
+          }}
+        />
+      </If>
       <Scroll
         style={{ flex: 1 }}
         contentStyle={{

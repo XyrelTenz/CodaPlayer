@@ -105,12 +105,13 @@ function OverviewCard(props: {
 
 function Stat(props: { value: string; label: string }) {
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: 2, flexShrink: 0 }}>
       <Text
         style={{
           color: GLASS.text,
-          fontSize: 46,
+          fontSize: isMobile() ? 40 : 46,
           lineHeight: 50,
+          numberOfLines: 1,
           fontWeight: "700",
           letterSpacing: -1.6,
           fontVariant: ["tabular-nums"],
@@ -237,7 +238,11 @@ export function LibraryScreen() {
             style={[
               glassPane(28),
               {
-                backgroundImage: `radial-gradient(ellipse at 92% 20%, ${activeMatugen().primaryDeep}80 0%, ${activeMatugen().primaryDeep}24 42%, ${activeMatugen().primaryDeep}00 78%), ${GLASS.sheen}`,
+                ...(isMobile()
+                  ? { backgroundColor: activeMatugen().surfaceContainerHigh }
+                  : {
+                      backgroundImage: `radial-gradient(ellipse at 92% 20%, ${activeMatugen().primaryDeep}80 0%, ${activeMatugen().primaryDeep}24 42%, ${activeMatugen().primaryDeep}00 78%), ${GLASS.sheen}`,
+                    }),
                 paddingHorizontal: 28,
                 paddingVertical: 26,
                 flexDirection: isStackedStats() ? "column" : "row",
@@ -252,7 +257,7 @@ export function LibraryScreen() {
               <Text style={{ color: GLASS.cream, fontSize: 13, fontWeight: "600" }}>
                 DECEMBER 2026 so far
               </Text>
-              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 32 }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: isMobile() ? 26 : 32 }}>
                 <Stat value={String(totalPlays())} label="plays" />
                 <Stat value={formattedListenedTime()} label="listened" />
               </View>

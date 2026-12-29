@@ -1,5 +1,6 @@
 import { Text, View, type JSX } from "nsh";
 import type { PresenceController } from "../../core/motion";
+import { isMobile } from "../../core/state";
 import { Morph } from "../components/Morph";
 import { RoundButton } from "../components/Page";
 import { GLASS } from "../glass";
@@ -61,7 +62,7 @@ export function Dialog(props: {
         style={{ width: props.width, maxWidth: "92%" }}
         surface={{
           backgroundColor: GLASS.panel,
-          backgroundImage: GLASS.sheen,
+          backgroundImage: isMobile() ? undefined : GLASS.sheen,
           borderWidth: 1,
           borderColor: GLASS.hairline,
           padding: 22,
