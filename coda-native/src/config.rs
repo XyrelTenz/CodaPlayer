@@ -3,6 +3,10 @@ use std::process::Stdio;
 pub const USER_AGENT: &str = "CodaPlayer/0.1";
 
 pub async fn has_bin(name: &str) -> bool {
+    // An Android app has no such programs, and starting one just to look can hang it
+    if cfg!(target_os = "android") {
+        return false;
+    }
     tokio::process::Command::new("which")
         .arg(name)
         .stdout(Stdio::null())
