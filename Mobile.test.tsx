@@ -26,3 +26,16 @@ test("a phone-sized window has no minimize, maximize and close buttons", async (
   const desktop = await openPhone(1024, 760);
   expect(desktop.shows("id:window-controls")).toBe(true);
 });
+
+test("a phone-sized window has the settings behind the profile", async () => {
+  const app = await openPhone();
+  await app.press("id:tab-profile");
+  await app.waitFor("id:profile-settings");
+  await app.wait(400);
+  await app.press("id:profile-settings");
+  await app.waitFor("id:settings-modal");
+  expect(app.texts()).toContain("Equalizer");
+  await app.press("id:settings-close");
+  await app.waitFor("id:settings-modal", { state: "gone" });
+  expect(app.shows("id:profile-popover")).toBe(false);
+});
