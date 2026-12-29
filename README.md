@@ -86,22 +86,6 @@ Your playlists and settings stay in `~/.local/share/xyrel.codaplayer`.
 
 `Space` Play/Pause · `Mod+K` / `Mod+F` Search · `Mod+B` Sidebar · `Mod+,` Settings · `Left`/`Right` 5 seconds back/forward · `Mod+Left`/`Right` Prev/Next · `Mod+L` Lyrics · `Esc` Close
 
-## Build it yourself
-
-You need the **NSH** CLI (`nsh`) and **Rust**.
-
-```bash
-git clone https://github.com/XyrelTenz/CodaPlayer.git
-cd CodaPlayer
-nsh dev     # run it
-nsh test    # run the tests
-nsh run --target android    # run it on a connected phone or an emulator
-```
-
-Android also needs the Android SDK and NDK, and Rust's Android targets (`rustup target add aarch64-linux-android`).
-
-To make a release, set the new `version` in `nsh.json`, write `packaging/release-notes.md`, then run `packaging/release.sh` and follow what it prints. GitHub builds the Linux archive (`.github/workflows/linux.yml`), so it needs the `gh` command, and the update and Android signing keys in `~/.config/codaplayer-release`.
-
 ## Disclaimer
 
 CodaPlayer is an unofficial personal/educational project with no warranty. It does not host, store, or distribute music — everything is fetched from third-party services when you play or search, and those services can change or stop working at any time. Support the artists you listen to.
