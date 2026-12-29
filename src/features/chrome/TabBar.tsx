@@ -87,11 +87,11 @@ export function TabBar() {
           right: 0,
           bottom: 0,
           height: MOBILE_FOOT,
-          zIndex: 71,
+          // Under the player, which grows out of the bars
+          zIndex: 54,
           backgroundImage:
             "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.36) 30%, rgba(0,0,0,0.78) 64%, rgba(0,0,0,0.94) 100%)",
           pointerEvents: "none",
-          visibility: nowPlayingOpen() ? "hidden" : "visible",
         }}
       />
       <View

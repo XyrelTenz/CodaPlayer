@@ -21,7 +21,11 @@ import { AlbumArt } from "../../shared/components/AlbumArt";
 import { IconButton } from "../../shared/components/IconButton";
 import { NudgePill } from "../now-playing/NudgePill";
 import {
+  DOCKED_COVER,
+  PILL_PADDING,
+  coverTravels,
   pillContentOpacity,
+  pillGrows,
   pillMetrics,
   pillOpacity,
   pillScale,
@@ -30,7 +34,6 @@ import {
   pillTint,
 } from "../now-playing/playerMorph";
 
-const PADDING_LEFT = 6;
 const BAR_INSET = 24;
 
 export function FloatingPlayerPill() {
@@ -83,11 +86,14 @@ export function FloatingPlayerPill() {
           pointerEvents: nowPlayingOpen() ? "none" : "auto",
           transform: [{ scale: pillScale }, { scale: trackPulse }],
           borderRadius: height() / 2,
-          backgroundColor: pillTint.interpolate({
-            inputRange: [0, 1],
-            outputRange: [activeMatugen().surfaceContainerHigh, activeMatugen().primary],
-          }),
-          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+          // Growing, it is drawn by the player's own backdrop, under its contents
+          backgroundColor: pillGrows()
+            ? "transparent"
+            : pillTint.interpolate({
+                inputRange: [0, 1],
+                outputRange: [activeMatugen().surfaceContainerHigh, activeMatugen().primary],
+              }),
+          boxShadow: pillGrows() ? "none" : "0 8px 24px rgba(0, 0, 0, 0.45)",
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
@@ -99,7 +105,7 @@ export function FloatingPlayerPill() {
             width: pillMetrics().width,
             flexShrink: 0,
             height: "100%",
-            paddingLeft: PADDING_LEFT,
+            paddingLeft: PILL_PADDING,
             paddingRight: 12,
             flexDirection: "row",
             alignItems: "center",
@@ -123,13 +129,15 @@ export function FloatingPlayerPill() {
               }}
               activeStyle={{ opacity: 0.78 }}
             >
-              <AlbumArt
-                track={currentTrack()}
-                width={isBottomDocked() ? 44 : 36}
-                height={isBottomDocked() ? 44 : 36}
-                borderRadius={isBottomDocked() ? 22 : 18}
-                showWordmark={false}
-              />
+              <View style={{ opacity: coverTravels() ? 0 : 1 }}>
+                <AlbumArt
+                  track={currentTrack()}
+                  width={isBottomDocked() ? DOCKED_COVER : 36}
+                  height={isBottomDocked() ? DOCKED_COVER : 36}
+                  borderRadius={isBottomDocked() ? DOCKED_COVER / 2 : 18}
+                  showWordmark={false}
+                />
+              </View>
               <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
                 <Text
                   style={{

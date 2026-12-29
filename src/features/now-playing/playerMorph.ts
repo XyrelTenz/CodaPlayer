@@ -2,6 +2,7 @@ import {
   Animated,
   Easing,
   LayoutAnimation,
+  batch,
   createAnimatedValue,
   effect,
   reduceMotion,
@@ -17,6 +18,7 @@ import {
   closePlayerMenus,
   isMobile,
   nowPlayingOpen,
+  nowPlayingPanelOpen,
   playerStarted,
   tabBarWidth,
 } from "../../core/state";
@@ -39,6 +41,17 @@ const BLOOM_MS = 330;
 const REVEAL_DELAY_MS = 430;
 const REVEAL_MS = 170;
 const CLOSE_MS = 180;
+
+/*
+ * In the mobile view the pill itself grows into the player: its edges run out to the window's,
+ * its cover travels to the large one's place, and the rest of the player comes into view on it.
+ * Closing goes the same way back. Edges and cover move on native transitions, so a change
+ * halfway goes on from where they are.
+ */
+export const GROW_SPRING = "spring(280, 33)";
+const GROWN_AFTER_MS = 520;
+/** What moves is drawn once where it starts, for its transition to start from. */
+const FIRST_FRAME_MS = 20;
 const CONTENT_RISE = 28;
 /** Let go farther down than this, or flicked, the player closes; otherwise it goes back up. */
 const CLOSE_AT = 140;
@@ -56,6 +69,10 @@ export const FLOWER_PETAL_RADIUS = FLOWER_SIZE * 0.42;
 
 const FALL_EASE = Easing.bezier(0.3, 0, 0.1, 1);
 const BLOOM_EASE = Easing.bezier(0.45, 0, 0.2, 1);
+
+/** The pill's cover on top of the tab bar, and how far in from its left end. */
+export const DOCKED_COVER = 44;
+export const PILL_PADDING = 6;
 
 /** Where the pill rests, by window width: on top of the tab bar in the mobile view. */
 export function pillMetrics() {
@@ -99,6 +116,16 @@ export const sheetOpacity = createAnimatedValue(0);
  */
 export const contentY = createAnimatedValue(0);
 
+/** Whether the pill is on its way into the player or back, and which end it is going to. */
+export const pillGrows = signal(false);
+export const pillGrown = signal(false);
+/** Whether its cover travels: not while lyrics or the queue are where the large one would be. */
+export const coverTravels = signal(false);
+/** The player's own content, on the grown pill. */
+export const reveal = createAnimatedValue(1);
+/** 1: the grown pill still has the pill's color, 0: the player's backdrop. */
+export const pillCoat = createAnimatedValue(0);
+
 /** How far the player is pulled down; the drag itself drives it. */
 export const dragY = createAnimatedValue(0);
 export const isPulled = signal(false);
@@ -125,6 +152,11 @@ function rest(open: boolean) {
   dragY.set(0);
   isPulled.set(false);
   gripBend.set(0);
+  pillGrows.set(false);
+  pillGrown.set(open);
+  coverTravels.set(false);
+  reveal.set(1);
+  pillCoat.set(0);
 }
 
 export function pickUp() {
@@ -157,8 +189,77 @@ function play(id: number, animation: ReturnType<typeof Animated.parallel>, done:
   });
 }
 
+/** Sets out for one end; from the other one, or from where it is on the way there. */
+function setOut(id: number, toOpen: boolean) {
+  if (!pillGrows()) {
+    pillGrown.set(!toOpen);
+    coverTravels.set(!nowPlayingPanelOpen());
+    pillGrows.set(true);
+  }
+  setTimeout(() => {
+    if (id === runId) pillGrown.set(toOpen);
+  }, FIRST_FRAME_MS);
+}
+
+function grow(id: number) {
+  if (!pillGrows()) {
+    rest(false);
+    reveal.set(0);
+    pillCoat.set(1);
+    gripBend.set(-1);
+  }
+  batch(() => {
+    pillShown.set(true);
+    playerMounted.set(true);
+    sheetOpacity.set(1);
+    setOut(id, true);
+  });
+  play(
+    id,
+    Animated.parallel([
+      Animated.timing(pillContentOpacity, { toValue: 0, duration: 110, easing: EASE_IN_EXIT }),
+      Animated.timing(pillCoat, { toValue: 0, duration: 240, delay: 40 }),
+      Animated.timing(reveal, { toValue: 1, duration: 260, delay: 130, easing: EASE_EMPHASIZED }),
+      Animated.sequence([
+        Animated.delay(300),
+        Animated.spring(gripBend, { toValue: 0, ...SPRING_POP }),
+      ]),
+      Animated.delay(GROWN_AFTER_MS),
+    ]),
+    () => rest(true),
+  );
+}
+
+function shrink(id: number) {
+  const velocity = thrown?.velocity ?? 0;
+  thrown = null;
+  batch(() => {
+    if (!pillGrows()) {
+      pillContentOpacity.set(0);
+      pillOpacity.set(1);
+    }
+    pillShown.set(true);
+    setOut(id, false);
+  });
+  play(
+    id,
+    Animated.parallel([
+      Animated.spring(dragY, { toValue: 0, velocity, ...SPRING_SPATIAL }),
+      Animated.timing(reveal, { toValue: 0, duration: 130, easing: EASE_IN_EXIT }),
+      Animated.timing(pillCoat, { toValue: 1, duration: 220, delay: 120 }),
+      Animated.timing(pillContentOpacity, { toValue: 1, duration: 160, delay: 230 }),
+      Animated.delay(GROWN_AFTER_MS),
+    ]),
+    () => rest(false),
+  );
+}
+
 function open(id: number) {
   const pill = pillMetrics();
+  if (pill.docked) {
+    grow(id);
+    return;
+  }
   const { width, height } = windowSize();
   const bead = pill.height / 2 / FLOWER_DIMPLE_RADIUS;
   // Past all four corners even at the dimples between petals
@@ -219,6 +320,10 @@ function open(id: number) {
 }
 
 function close(id: number) {
+  if (pillMetrics().docked) {
+    shrink(id);
+    return;
+  }
   pillSqueezed.set(false);
   pillShown.set(true);
   pillTint.set(0);
@@ -241,7 +346,7 @@ function close(id: number) {
     : [
         Animated.timing(sheetOpacity, { toValue: 0, duration: CLOSE_MS, easing: EASE_IN_EXIT }),
         Animated.timing(contentY, {
-          toValue: pillMetrics().docked ? CONTENT_RISE : -CONTENT_RISE,
+          toValue: -CONTENT_RISE,
           duration: CLOSE_MS,
           easing: EASE_IN_EXIT,
         }),

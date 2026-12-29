@@ -1,4 +1,13 @@
-import { Animated, View, computed, createAnimatedValue, effect, signal, windowSize } from "nsh";
+import {
+  Animated,
+  View,
+  computed,
+  createAnimatedValue,
+  effect,
+  signal,
+  windowSize,
+  type ViewStyle,
+} from "nsh";
 import { Slider } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
 import { createKeyedEntrance, createPresence } from "../../core/motion";
@@ -40,6 +49,10 @@ import { GrabLine, PullArea } from "./GrabLine";
 import {
   FLOWER_SIZE,
   contentY,
+  DOCKED_COVER,
+  GROW_SPRING,
+  PILL_PADDING,
+  coverTravels,
   dragY,
   flowerDepth,
   flowerOpacity,
@@ -51,6 +64,11 @@ import {
   playerMounted,
   scrimOpacity,
   sheetOpacity,
+  pillCoat,
+  pillGrown,
+  pillGrows,
+  pillMetrics,
+  reveal,
   usePlayerMorph,
 } from "./playerMorph";
 
@@ -135,6 +153,10 @@ export function NowPlayingSheet() {
     return activeMatugen().surfaceTint;
   };
 
+  // Eased, or it shows an edge
+  const coverFade = () =>
+    `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}1b 20%, ${shellTint()}5a 40%, ${shellTint()}a5 60%, ${shellTint()}e5 80%, ${shellTint()}ff 100%)`;
+
   // Downscale the heavily blurred backdrop before blurring so the reveal never stalls a frame
   const ambientBackdropFrame = computed(() => {
     const w = winW();
@@ -152,6 +174,44 @@ export function NowPlayingSheet() {
       blur,
     };
   });
+
+  /** The part of the player that shows while it grows out of the pill: at first, the pill. */
+  const grownClip = () => {
+    if (!pillGrows()) return "none";
+    if (pillGrown()) return "inset(0px 0px 0px 0px round 0px)";
+    const pill = pillMetrics();
+    const side = (winW() - pill.width) / 2;
+    const below = winH() - pill.top - pill.height;
+    return `inset(${pill.top}px ${side}px ${below}px ${side}px round ${pill.height / 2}px)`;
+  };
+  const growsBy = (property: string): ViewStyle => ({
+    transitionProperty: pillGrows() ? property : "none",
+    transitionTimingFunction: GROW_SPRING,
+  });
+
+  // Square, for the pill's cover to be this one made small; only cut to the large one's shape
+  const coverSize = () => Math.max(winW(), stackedArtHeight());
+  const travellingCover = (): ViewStyle => {
+    const size = coverSize();
+    const cutX = (size - winW()) / 2;
+    const cutY = (size - stackedArtHeight()) / 2;
+    if (pillGrown()) {
+      return {
+        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
+        clipPath: `inset(${cutY}px ${cutX}px ${cutY}px ${cutX}px round 0px)`,
+      };
+    }
+    const pill = pillMetrics();
+    const x = (winW() - pill.width) / 2 + PILL_PADDING + DOCKED_COVER / 2;
+    return {
+      transform: [
+        { translateX: x - winW() / 2 },
+        { translateY: pill.top + pill.height / 2 - stackedArtHeight() / 2 },
+        { scale: DOCKED_COVER / size },
+      ],
+      clipPath: `inset(0px 0px 0px 0px round ${size / 2}px)`,
+    };
+  };
 
   return (
     <>
@@ -215,6 +275,8 @@ export function NowPlayingSheet() {
             borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
             borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
             transform: [{ translateY: pulledDown }],
+            clipPath: grownClip(),
+            ...growsBy("clip-path"),
           }}
         >
           <If when={settings().ambientBackdrop}>
@@ -313,6 +375,56 @@ export function NowPlayingSheet() {
               }}
             />
           </If>
+
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: activeMatugen().surfaceContainerHigh,
+              opacity: pillCoat,
+              pointerEvents: "none",
+            }}
+          />
+          <If when={isMobile()}>
+            <View
+              testID="np-travelling-cover"
+              style={[
+                {
+                  position: "absolute",
+                  left: (winW() - coverSize()) / 2,
+                  top: (stackedArtHeight() - coverSize()) / 2,
+                  width: coverSize(),
+                  height: coverSize(),
+                  visibility: coverTravels() ? "visible" : "hidden",
+                },
+                travellingCover(),
+                growsBy("transform, clip-path"),
+              ]}
+            >
+              <AlbumArt
+                track={track()}
+                width={coverSize()}
+                height={coverSize()}
+                borderRadius={0}
+                showWordmark={false}
+              />
+            </View>
+            <View
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: stackedArtHeight() / 2,
+                height: stackedArtHeight() / 2,
+                backgroundImage: coverFade(),
+                opacity: reveal,
+                visibility: coverTravels() ? "visible" : "hidden",
+              }}
+            />
+          </If>
         </View>
       </View>
 
@@ -332,14 +444,19 @@ export function NowPlayingSheet() {
             overflow: "hidden",
             pointerEvents: nowPlayingOpen() ? "auto" : "none",
             // Ahead of its backdrop, so its text never ghosts over the screen behind
-            opacity: sheetOpacity.interpolate({
-              inputRange: [0.4, 1],
-              outputRange: [0, 1],
-              extrapolate: "clamp",
-            }),
+            opacity: Animated.multiply(
+              sheetOpacity.interpolate({
+                inputRange: [0.4, 1],
+                outputRange: [0, 1],
+                extrapolate: "clamp",
+              }),
+              reveal,
+            ),
             borderTopLeftRadius: isPulled() ? PULLED_RADIUS : 0,
             borderTopRightRadius: isPulled() ? PULLED_RADIUS : 0,
             transform: [{ translateY: contentY }, { translateY: pulledDown }],
+            clipPath: grownClip(),
+            ...growsBy("clip-path"),
           }}
         >
           <View
@@ -435,6 +552,8 @@ export function NowPlayingSheet() {
                         height: stackedArtHeight(),
                         width: "100%",
                         overflow: "hidden",
+                        // The one that travels is drawn in its place
+                        opacity: coverTravels() ? 0 : 1,
                         transformOrigin: "center top",
                         transform: [
                           {
@@ -454,8 +573,7 @@ export function NowPlayingSheet() {
                           right: 0,
                           bottom: 0,
                           height: "50%",
-                          // Eased, or it shows an edge
-                          backgroundImage: `linear-gradient(to bottom, ${shellTint()}00 0%, ${shellTint()}1b 20%, ${shellTint()}5a 40%, ${shellTint()}a5 60%, ${shellTint()}e5 80%, ${shellTint()}ff 100%)`,
+                          backgroundImage: coverFade(),
                         }}
                       />
                     </View>

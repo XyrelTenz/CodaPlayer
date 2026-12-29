@@ -89,6 +89,21 @@ test("the library's categories fit in a phone-sized window", async () => {
   expect(last.x + last.width).toBeLessThanOrEqual(390 - 16);
 });
 
+test("the mini player grows into the player and goes back into itself", async () => {
+  const app = await openPhone();
+  await app.press("id:card-recent-waste-of-time");
+  await app.press("id:mini-player-open");
+  await app.wait(900);
+  expect(app.shows("id:now-playing-view")).toBe(true);
+  expect(app.layout("id:np-cover")!.width).toBe(390);
+  await app.press("id:np-close");
+  await app.wait(900);
+  expect(app.shows("id:now-playing-view")).toBe(false);
+  const pill = app.layout("id:mini-player")!;
+  const bar = app.layout("id:tab-bar")!;
+  expect([pill.x, pill.width]).toEqual([bar.x, bar.width]);
+});
+
 test("the player closes when its line is pulled down far enough, or pressed", async () => {
   const app = await openPhone();
   await app.press("id:card-recent-waste-of-time");
