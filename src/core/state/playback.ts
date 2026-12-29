@@ -389,7 +389,8 @@ async function hydrateLyricsInBackground(track: Track, refetch = false) {
   else if (lyricsRuns.get(track.id) === run) patchTrack(track.id, { lyricsLoaded: false });
 }
 
-async function startTrackAudio(track: Track, startAt = 0) {
+/** Finds and plays a song from `currentTime`, which a seek may still move while it connects. */
+async function startTrackAudio(track: Track) {
   const runId = ++playbackRunId;
   stopSimTimer();
   disposePlayer();
@@ -409,17 +410,18 @@ async function startTrackAudio(track: Track, startAt = 0) {
       audioStatus.set("buffering");
       await lastSongPaused;
       if (runId !== playbackRunId || currentTrackId() !== track.id) return true;
+      const startAt = currentTime();
       const loaded = await backendPlayerLoad(url, startAt, muted() ? 0 : volume(), userAgent);
       if (runId !== playbackRunId || currentTrackId() !== track.id) return true;
       if (loaded?.active) {
         usingBackendEngine = true;
-        audioStatus.set("playing");
+        if (currentTime() !== startAt) seekTo(currentTime());
         startEnginePoll(track.id, runId);
         preloadStream(getTrack(nextTrackId() ?? ""));
         return true;
       }
     }
-    attachAudioPlayer(track.id, url, startAt, runId);
+    attachAudioPlayer(track.id, url, currentTime(), runId);
     return true;
   };
 
@@ -490,7 +492,7 @@ export function playTrack(trackId: string, openQueue = false) {
     }
   });
   recordPlay(track.id);
-  startTrackAudio(track, 0).catch(() => startSimClock());
+  startTrackAudio(track).catch(() => startSimClock());
 }
 
 /** Upserts an online track from Audius / iTunes search or trending feed and plays it immediately. */
@@ -548,14 +550,14 @@ export function togglePlayPause() {
       startSimClock();
     }
   } else {
-    startTrackAudio(track, currentTime()).catch(() => startSimClock());
+    startTrackAudio(track).catch(() => startSimClock());
   }
 }
 
 export function seekTo(seconds: number) {
   const clamped = Math.max(0, Math.min(duration(), seconds));
   seekGuardUntil = Date.now() + SEEK_GUARD_MS;
-  setClockAnchor(clamped, isPlaying(), true);
+  setClockAnchor(clamped, clockRunning, true);
   if (usingBackendEngine) {
     backendPlayerSeek(clamped).catch(() => {});
   }
@@ -617,7 +619,7 @@ function nextTrackId(): string | undefined {
 export function handleTrackEnd() {
   if (repeatMode() === "one") {
     seekTo(0);
-    if (isPlaying()) startTrackAudio(currentTrack(), 0);
+    if (isPlaying()) startTrackAudio(currentTrack());
     return;
   }
   const list = queueIds();

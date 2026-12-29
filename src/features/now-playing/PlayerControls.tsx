@@ -1,4 +1,4 @@
-import { Text, View, cleanup, signal } from "nsh";
+import { Text, View } from "nsh";
 import {
   activeMatugen,
   audioStatus,
@@ -24,23 +24,12 @@ import { IconButton } from "../../shared/components/IconButton";
 import { WavyProgress } from "./WavyProgress";
 
 function statusLabel(): string | null {
-  const s = audioStatus();
-  if (s === "resolving") return "Connecting…";
-  if (s === "buffering") return "Buffering…";
-  if (s === "preview-clock") return "Preview";
+  if (audioStatus() === "preview-clock") return "Preview";
   return currentTrack().isLocal ? "Local" : null;
 }
 
-/** A start this quick needs no word about it: the label would only flash. */
-const STATUS_DELAY_MS = 400;
-
-const isWaiting = () => audioStatus() === "resolving" || audioStatus() === "buffering";
-
-function StatusChip(props: { delayed: boolean }) {
+function StatusChip() {
   const palette = () => activeMatugen();
-  const shown = signal(!props.delayed);
-  const timer = props.delayed ? setTimeout(() => shown.set(true), STATUS_DELAY_MS) : undefined;
-  cleanup(() => clearTimeout(timer));
   return (
     <View
       style={{
@@ -49,9 +38,6 @@ function StatusChip(props: { delayed: boolean }) {
         paddingVertical: 3,
         borderRadius: 8,
         backgroundColor: palette().secondaryContainer,
-        opacity: shown() ? 1 : 0,
-        transitionProperty: "opacity",
-        transitionDuration: "160ms",
       }}
     >
       <Text style={{ color: palette().onSecondaryContainer, fontSize: 11, fontWeight: "600" }}>
@@ -92,9 +78,7 @@ function TrackHeading(props: { stacked: boolean }) {
           {currentTrack().artist} · {currentTrack().album}
         </Text>
         <If when={statusLabel() !== null}>
-          <If when={isWaiting()} else={<StatusChip delayed={false} />}>
-            <StatusChip delayed />
-          </If>
+          <StatusChip />
         </If>
       </View>
     </View>

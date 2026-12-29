@@ -276,6 +276,12 @@ impl MpvEngine {
             (inner.state.eq_bands, inner.state.normalize)
         };
         let af = build_af_filter(&bands, normalize);
+        // A seek is refused until the file is open, so the place to start at is set ahead of it
+        let start = if start_at > 0.25 {
+            start_at.to_string()
+        } else {
+            "none".to_string()
+        };
 
         // Pipeline pre-load state and loadfile over a single IPC connection.
         let batch = self
@@ -284,19 +290,17 @@ impl MpvEngine {
                 json!(["set_property", "user-agent", ua]),
                 json!(["set_property", "af", af]),
                 json!(["set_property", "pause", false]),
+                json!(["set_property", "start", start]),
                 json!(["loadfile", url, "replace"]),
             ])
             .await?;
-        let load_res = batch.get(4).and_then(|v| v.as_ref());
+        let load_res = batch.get(5).and_then(|v| v.as_ref());
         if let Some(err) = load_res
             .and_then(|r| r.get("error"))
             .and_then(|v| v.as_str())
             && err != "success"
         {
             return Err(format!("mpv loadfile error: {err}"));
-        }
-        if start_at > 0.25 {
-            let _ = self.send_cmd(json!(["seek", start_at, "absolute"])).await;
         }
         let mut inner = self.inner.lock().await;
         inner.state.active = true;
@@ -337,7 +341,12 @@ impl MpvEngine {
 
     pub async fn seek(&self, seconds: f64) -> Result<PlayerState, String> {
         let clamped = seconds.max(0.0);
-        let _ = self.send_cmd(json!(["seek", clamped, "absolute"])).await?;
+        let res = self.send_cmd(json!(["seek", clamped, "absolute"])).await?;
+        if res.get("error").and_then(|v| v.as_str()) != Some("success") {
+            // Refused as the file is still being opened: have it start there instead
+            let start = json!(["set_property", "start", clamped.to_string()]);
+            let _ = self.send_cmd(start).await;
+        }
         let mut inner = self.inner.lock().await;
         inner.state.current_time = clamped;
         inner.last_seen = Instant::now();
