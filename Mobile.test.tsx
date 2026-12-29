@@ -36,6 +36,14 @@ test("a row that overflows is dragged with the mouse, without playing what is un
   expect(app.shows("id:mini-player")).toBe(false);
 });
 
+test("the library's categories fit in a phone-sized window", async () => {
+  const app = await openPhone();
+  await app.press("id:tab-library");
+  await app.wait(700);
+  const last = app.layout("id:lib-tab-devices")!;
+  expect(last.x + last.width).toBeLessThanOrEqual(390 - 16);
+});
+
 test("the player closes when its line is pulled down far enough, or pressed", async () => {
   const app = await openPhone();
   await app.press("id:card-recent-waste-of-time");

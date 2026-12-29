@@ -39,12 +39,12 @@ import {
 } from "../../shared/components/Page";
 import { GLASS, glassPane } from "../../shared/glass";
 
-const TABS: { id: LibraryTab; label: string }[] = [
+const TABS: { id: LibraryTab; label: string; short?: string }[] = [
   { id: "all", label: "All" },
   { id: "playlists", label: "Playlists" },
   { id: "liked", label: "Liked" },
   { id: "history", label: "History" },
-  { id: "devices", label: "From devices" },
+  { id: "devices", label: "From devices", short: "Devices" },
 ];
 
 function OverviewCard(props: {
@@ -201,7 +201,7 @@ export function LibraryScreen() {
             style={{ flexDirection: "row", padding: 4, gap: 2 }}
             itemStyle={{
               height: 36,
-              paddingHorizontal: 18,
+              paddingHorizontal: isMobile() ? 12 : 18,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -215,7 +215,7 @@ export function LibraryScreen() {
                   fontWeight: "600",
                 }}
               >
-                {tab.label}
+                {isMobile() ? (tab.short ?? tab.label) : tab.label}
               </Text>
             )}
           </Glide>
