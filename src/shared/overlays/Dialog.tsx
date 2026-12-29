@@ -1,7 +1,32 @@
 import { Text, View, type JSX } from "nsh";
 import type { PresenceController } from "../../core/motion";
+import { Morph } from "../components/Morph";
 import { RoundButton } from "../components/Page";
 import { GLASS } from "../glass";
+
+/** What dims and blurs the app behind a dialog. */
+export function Backdrop(props: {
+  presence: PresenceController;
+  testID?: string;
+  onPress: () => void;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      onPress={props.onPress}
+      style={{
+        position: "absolute",
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        backgroundColor: "rgba(0, 0, 0, 0.62)",
+        backdropFilter: "blur(6px)",
+        opacity: props.presence.progress,
+      }}
+    />
+  );
+}
 
 export function Dialog(props: {
   presence: PresenceController;
@@ -14,7 +39,6 @@ export function Dialog(props: {
 }) {
   return (
     <View
-      onPress={() => props.onClose?.()}
       style={{
         position: "absolute",
         top: 0,
@@ -22,37 +46,26 @@ export function Dialog(props: {
         bottom: 0,
         left: 0,
         zIndex: props.zIndex,
-        backgroundColor: "rgba(0, 0, 0, 0.62)",
-        backdropFilter: "blur(6px)",
         alignItems: "center",
         justifyContent: "center",
         padding: 20,
         pointerEvents: props.presence.interactive() ? "auto" : "none",
-        opacity: props.presence.progress,
       }}
     >
-      <View
-        onPress={() => {}}
-        style={{
-          width: props.width,
-          maxWidth: "92%",
-          borderRadius: 28,
+      <Backdrop presence={props.presence} onPress={() => props.onClose?.()} />
+      <Morph
+        presence={props.presence}
+        radius={28}
+        scale={0.8}
+        shadow="0 28px 64px rgba(0, 0, 0, 0.7)"
+        style={{ width: props.width, maxWidth: "92%" }}
+        surface={{
           backgroundColor: GLASS.panel,
           backgroundImage: GLASS.sheen,
           borderWidth: 1,
           borderColor: GLASS.hairline,
-          boxShadow: "0 28px 64px rgba(0, 0, 0, 0.7)",
           padding: 22,
           gap: 16,
-          transform: [
-            // Moves only: scaling draws the whole dialog again every frame
-            {
-              translateY: props.presence.progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [20, 0],
-              }),
-            },
-          ],
         }}
       >
         <View
@@ -87,7 +100,7 @@ export function Dialog(props: {
           </If>
         </View>
         {props.children}
-      </View>
+      </Morph>
     </View>
   );
 }

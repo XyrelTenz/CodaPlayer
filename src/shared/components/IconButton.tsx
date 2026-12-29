@@ -1,5 +1,6 @@
-import { Text, View } from "nsh";
+import { Text, View, createAnimatedValue, effect, reduceMotion } from "nsh";
 import { Tooltip } from "nsh/base";
+import { SPRING_POP, notePress } from "../../core/motion";
 import { activeMatugen } from "../../core/state";
 import { Icon, type IconName } from "./Icons";
 
@@ -43,6 +44,18 @@ export function IconButton(props: {
     return props.tone === "tonal" ? palette().onSurface : palette().onSurfaceVariant;
   };
 
+  // The icon lands with a little bounce as its button turns on or off
+  const pop = createAnimatedValue(1);
+  let was = Boolean(props.selected);
+  effect(() => {
+    const is = Boolean(props.selected);
+    if (is === was) return;
+    was = is;
+    if (reduceMotion()) return;
+    pop.set(is ? 0.86 : 1.16);
+    pop.spring(1, SPRING_POP);
+  });
+
   return (
     <View
       testID={props.testID}
@@ -62,7 +75,17 @@ export function IconButton(props: {
           </Text>
         </Tooltip>
       }
-      onPress={props.onPress}
+      onPress={(e) => {
+        notePress(e, {
+          width: props.width ?? height(),
+          height: height(),
+          radius: height() / 2,
+          icon: props.icon,
+          iconSize: props.iconSize ?? 20,
+          iconColor: ink(),
+        });
+        props.onPress();
+      }}
       style={{
         width: props.width ?? height(),
         height: height(),
@@ -79,7 +102,9 @@ export function IconButton(props: {
       hoverStyle={{ backgroundColor: hoverFill() }}
       activeStyle={{ borderRadius: height() * 0.24, scale: 0.95 }}
     >
-      <Icon name={props.icon} size={props.iconSize ?? 20} color={ink()} />
+      <View style={{ transform: [{ scale: pop }] }}>
+        <Icon name={props.icon} size={props.iconSize ?? 20} color={ink()} />
+      </View>
     </View>
   );
 }

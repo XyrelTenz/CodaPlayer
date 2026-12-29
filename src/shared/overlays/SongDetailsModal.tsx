@@ -1,7 +1,8 @@
 import { Text, View } from "nsh";
-import { SPRING_EXPRESSIVE, createPresence } from "../../core/motion";
+import { createPresence } from "../../core/motion";
 import { getTrack, songDetailsTrackId } from "../../core/state";
 import { formatTime } from "../../core/utils/format";
+import { MORPH_CLOSE_MS } from "../components/Morph";
 import { Dialog } from "./Dialog";
 
 function DetailRow(props: { label: string; value: string }) {
@@ -38,9 +39,7 @@ export function SongDetailsModal() {
     return id ? getTrack(id) : undefined;
   };
   const presence = createPresence(() => Boolean(track()), {
-    useSpring: true,
-    spring: SPRING_EXPRESSIVE,
-    exitDuration: 160,
+    exitDuration: MORPH_CLOSE_MS,
   });
 
   return (

@@ -6,6 +6,7 @@ import {
   isPlaying,
   sidebarExpanded,
 } from "../../core/state";
+import { notePress } from "../../core/motion";
 import type { Track } from "../../core/types/music";
 import { formatTime } from "../../core/utils/format";
 import { GLASS, glassPane } from "../glass";
@@ -104,12 +105,19 @@ export function PillButton(props: {
   onMouseEnter?: () => void;
 }) {
   const ink = () => (props.primary ? GLASS.ink : GLASS.text);
+  let width = 0;
   return (
     <View
       testID={props.testID}
       role="button"
       accessibilityLabel={props.name ?? props.label}
-      onPress={props.onPress}
+      onLayout={(e) => {
+        width = e.bounds.size.width;
+      }}
+      onPress={(e) => {
+        notePress(e, { width, height: 38, radius: 19, fill: props.primary ? "#ffffff" : undefined });
+        props.onPress();
+      }}
       onMouseEnter={props.onMouseEnter}
       style={{
         height: 38,

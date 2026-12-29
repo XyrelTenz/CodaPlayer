@@ -2,7 +2,7 @@ import { Scroll, Text, View, reduceMotion, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { OUTPUT_DEVICES } from "../../core/data/catalog";
 import { ACCENT_THEMES } from "../../core/data/themes";
-import { SPRING_EXPRESSIVE, createKeyedEntrance, createPresence } from "../../core/motion";
+import { createKeyedEntrance, createPresence } from "../../core/motion";
 import {
   formattedListenedTime,
   removeSearchHistory,
@@ -21,6 +21,8 @@ import type { AccentThemeId, SettingsSectionId } from "../../core/types/settings
 import { Glide } from "../../shared/components/Glide";
 import { Icon, type IconName } from "../../shared/components/Icons";
 import { RoundButton } from "../../shared/components/Page";
+import { MORPH_CLOSE_MS, Morph } from "../../shared/components/Morph";
+import { Backdrop } from "../../shared/overlays/Dialog";
 import { GLASS } from "../../shared/glass";
 import { AboutPane } from "./AboutPane";
 import { AudioLabPane } from "./AudioLabPane";
@@ -565,9 +567,7 @@ function SectionBody() {
 export function SettingsSheet() {
   const isStacked = () => (windowSize().width || 1280) < 680;
   const modalPresence = createPresence(settingsOpen, {
-    useSpring: true,
-    spring: SPRING_EXPRESSIVE,
-    exitDuration: 180,
+    exitDuration: MORPH_CLOSE_MS,
   });
 
   const paneAnim = createKeyedEntrance(() => `${settingsSection()}:${settingsSubView()}`, 220);
@@ -583,8 +583,6 @@ export function SettingsSheet() {
   return (
     <If when={modalPresence.mounted()}>
       <View
-        testID="settings-backdrop"
-        onPress={() => settingsOpen.set(false)}
         style={{
           position: "absolute",
           top: 0,
@@ -592,41 +590,34 @@ export function SettingsSheet() {
           bottom: 0,
           left: 0,
           zIndex: 80,
-          backgroundColor: "rgba(0,0,0,0.62)",
-          backdropFilter: "blur(6px)",
           alignItems: "center",
           justifyContent: "center",
           padding: 20,
           pointerEvents: modalPresence.interactive() ? "auto" : "none",
-          opacity: modalPresence.progress,
         }}
       >
-        <View
+        <Backdrop
+          testID="settings-backdrop"
+          presence={modalPresence}
+          onPress={() => settingsOpen.set(false)}
+        />
+        <Morph
+          presence={modalPresence}
           testID="settings-modal"
-          onPress={() => {}}
+          radius={32}
+          shadow="0 28px 68px rgba(0,0,0,0.75)"
           style={{
             width: isStacked() ? "96%" : 780,
             maxWidth: "96%",
             height: isStacked() ? "90%" : 600,
             maxHeight: "90%",
-            borderRadius: 32,
-            overflow: "hidden",
+          }}
+          surface={{
             flexDirection: isStacked() ? "column" : "row",
             backgroundColor: GLASS.panel,
             backgroundImage: GLASS.sheen,
             borderWidth: 1,
             borderColor: GLASS.hairline,
-            boxShadow: "0 28px 68px rgba(0,0,0,0.75)",
-            opacity: modalPresence.progress,
-            transform: [
-              // Moves only: scaling a surface this large draws all of it again every frame
-              {
-                translateY: modalPresence.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [32, 0],
-                }),
-              },
-            ],
           }}
         >
           <View
@@ -776,7 +767,7 @@ export function SettingsSheet() {
               </View>
             </Scroll>
           </View>
-        </View>
+        </Morph>
       </View>
     </If>
   );

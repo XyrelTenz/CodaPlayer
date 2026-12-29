@@ -1,5 +1,5 @@
 import { Scroll, Text, View, appInfo } from "nsh";
-import { SPRING_EXPRESSIVE, createPresence } from "../../core/motion";
+import { createPresence } from "../../core/motion";
 import {
   availableUpdate,
   dismissUpdate,
@@ -12,6 +12,7 @@ import {
 } from "../../core/state";
 import { PillButton } from "../components/Page";
 import { GLASS } from "../glass";
+import { MORPH_CLOSE_MS } from "../components/Morph";
 import { Dialog } from "./Dialog";
 
 /** Release notes as plain lines: headings and bullets lose their Markdown marks. */
@@ -28,9 +29,7 @@ function noteLines(notes: string) {
 
 export function UpdateDialog() {
   const presence = createPresence(updateDialogOpen, {
-    useSpring: true,
-    spring: SPRING_EXPRESSIVE,
-    exitDuration: 160,
+    exitDuration: MORPH_CLOSE_MS,
   });
   const downloading = () => updateStep() === "downloading";
   const percent = () => Math.round(updateProgress() * 100);

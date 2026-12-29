@@ -1,7 +1,7 @@
 import { Animated, View, computed, createAnimatedValue, effect, signal, windowSize } from "nsh";
 import { Slider } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
-import { SPRING_SNAPPY, createKeyedEntrance, createPresence } from "../../core/motion";
+import { createKeyedEntrance, createPresence } from "../../core/motion";
 import {
   activeMatugen,
   currentTrack,
@@ -18,6 +18,7 @@ import {
 } from "../../core/state";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { IconButton } from "../../shared/components/IconButton";
+import { MORPH_CLOSE_MS, Morph } from "../../shared/components/Morph";
 import { LyricsPane } from "./LyricsPane";
 import { MoreActionsMenu } from "./MoreActionsMenu";
 import { PlayerControls, PlayerToolbar } from "./PlayerControls";
@@ -65,14 +66,10 @@ export function NowPlayingSheet() {
 
   const panelAnim = createKeyedEntrance(nowPlayingPanel, 200);
   const morePresence = createPresence(() => nowPlayingOpen() && moreMenuOpen(), {
-    useSpring: true,
-    spring: SPRING_SNAPPY,
-    exitDuration: 140,
+    exitDuration: MORPH_CLOSE_MS,
   });
   const volumePresence = createPresence(() => nowPlayingOpen() && volumePopoverOpen(), {
-    useSpring: true,
-    spring: SPRING_SNAPPY,
-    exitDuration: 130,
+    exitDuration: MORPH_CLOSE_MS,
   });
 
   const ambientBg = () => {
@@ -437,75 +434,58 @@ export function NowPlayingSheet() {
             </If>
 
             <If when={volumePresence.mounted()}>
-              <View
-                onPress={() => {}}
+              <Morph
+                presence={volumePresence}
+                radius={28}
+                scale={0.7}
+                melts
+                shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
                 style={{
                   position: "absolute",
                   right: isStacked() ? 16 : 84,
                   bottom: isStacked() ? 80 : 168,
                   width: 232,
-                  borderRadius: 28,
+                  zIndex: 76,
+                }}
+                surface={{
                   backgroundColor: activeMatugen().surfaceContainerHigh,
-                  boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
                   paddingLeft: 6,
                   paddingRight: 20,
                   paddingVertical: 6,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  zIndex: 76,
-                  pointerEvents: volumePresence.interactive() ? "auto" : "none",
-                  opacity: volumePresence.progress,
-                  transform: [
-                    {
-                      translateY: volumePresence.progress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [8, 0],
-                      }),
-                    },
-                    {
-                      scale: volumePresence.progress.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.94, 1],
-                      }),
-                    },
-                  ],
                 }}
               >
-                <IconButton
-                  icon={muted() || volume() === 0 ? "volume-muted" : "volume"}
-                  label={muted() ? "Unmute" : "Mute"}
-                  onPress={() => toggleMute()}
-                />
-                <View style={{ flex: 1 }}>
-                  <Slider
-                    value={muted() ? 0 : volume()}
-                    min={0}
-                    max={1}
-                    step={0.02}
-                    accessibilityLabel="Volume level"
-                    onChange={(e) => {
-                      const val = Array.isArray(e.value) ? e.value[0] : e.value;
-                      setVolume(val);
-                    }}
-                    trackClass="h-10 justify-center cursor-pointer"
-                    indicatorClass="h-3 rounded-full"
-                    indicatorStyle={{ backgroundColor: activeMatugen().secondaryContainer }}
-                    rangeClass="rounded-full"
-                    rangeStyle={{ backgroundColor: activeMatugen().primary }}
-                    thumbClass="w-1 h-7 rounded-full"
-                    thumbStyle={{ backgroundColor: activeMatugen().primary }}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <IconButton
+                    icon={muted() || volume() === 0 ? "volume-muted" : "volume"}
+                    label={muted() ? "Unmute" : "Mute"}
+                    onPress={() => toggleMute()}
                   />
+                  <View style={{ flex: 1 }}>
+                    <Slider
+                      value={muted() ? 0 : volume()}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      accessibilityLabel="Volume level"
+                      onChange={(e) => {
+                        const val = Array.isArray(e.value) ? e.value[0] : e.value;
+                        setVolume(val);
+                      }}
+                      trackClass="h-10 justify-center cursor-pointer"
+                      indicatorClass="h-3 rounded-full"
+                      indicatorStyle={{ backgroundColor: activeMatugen().secondaryContainer }}
+                      rangeClass="rounded-full"
+                      rangeStyle={{ backgroundColor: activeMatugen().primary }}
+                      thumbClass="w-1 h-7 rounded-full"
+                      thumbStyle={{ backgroundColor: activeMatugen().primary }}
+                    />
+                  </View>
                 </View>
-              </View>
+              </Morph>
             </If>
 
             <If when={morePresence.mounted()}>
-              <MoreActionsMenu
-                stacked={isStacked()}
-                progress={morePresence.progress}
-                interactive={morePresence.interactive()}
-              />
+              <MoreActionsMenu stacked={isStacked()} presence={morePresence} />
             </If>
           </View>
         </View>

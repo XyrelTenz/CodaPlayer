@@ -13,6 +13,9 @@ export const SPRING_SPATIAL = { stiffness: 380, damping: 34, mass: 1 } as const;
 
 export const SPRING_SNAPPY = { stiffness: 360, damping: 32, mass: 0.9 } as const;
 
+/** Small things landing: over once, then still. */
+export const SPRING_POP = { stiffness: 420, damping: 19, mass: 1 } as const;
+
 export function animateLayoutChange() {
   if (reduceMotion()) return;
   LayoutAnimation.configureNext({

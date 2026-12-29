@@ -1,18 +1,17 @@
 import { View, signal } from "nsh";
 import { Input } from "nsh/base";
-import { SPRING_EXPRESSIVE, createPresence } from "../../core/motion";
+import { createPresence } from "../../core/motion";
 import { createPlaylist, createPlaylistOpen } from "../../core/state";
 import { PillButton } from "../components/Page";
 import { GLASS } from "../glass";
+import { MORPH_CLOSE_MS } from "../components/Morph";
 import { Dialog } from "./Dialog";
 
 export function CreatePlaylistModal() {
   const name = signal("");
   const desc = signal("");
   const presence = createPresence(createPlaylistOpen, {
-    useSpring: true,
-    spring: SPRING_EXPRESSIVE,
-    exitDuration: 160,
+    exitDuration: MORPH_CLOSE_MS,
   });
 
   const submit = () => {

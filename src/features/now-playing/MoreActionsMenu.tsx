@@ -22,9 +22,11 @@ import {
   toggleDownload,
   updateSettings,
 } from "../../core/state";
+import { notePress, type PresenceController } from "../../core/motion";
 import type { CoverQuality } from "../../core/types/settings";
 import { formatTime } from "../../core/utils/format";
 import { Icon, type IconName } from "../../shared/components/Icons";
+import { Morph } from "../../shared/components/Morph";
 
 function MenuRow(props: {
   icon: IconName;
@@ -33,14 +35,22 @@ function MenuRow(props: {
   right?: any;
   testID?: string;
 }) {
+  // Short windows get tighter rows, to keep the menu clear of the window controls
+  const height = () => (windowSize().height < 620 ? 30 : 36);
+  let width = 0;
   return (
     <View
       testID={props.testID}
       role="button"
-      onPress={props.onPress}
+      onLayout={(e) => {
+        width = e.bounds.size.width;
+      }}
+      onPress={(e) => {
+        notePress(e, { width, height: height(), radius: 12, leaves: true });
+        props.onPress();
+      }}
       style={{
-        // Short windows get tighter rows, to keep the menu clear of the window controls
-        height: windowSize().height < 620 ? 30 : 36,
+        height: height(),
         borderRadius: 12,
         paddingHorizontal: 10,
         flexDirection: "row",
@@ -63,7 +73,7 @@ function MenuRow(props: {
   );
 }
 
-export function MoreActionsMenu(props: { stacked: boolean; progress: any; interactive: boolean }) {
+export function MoreActionsMenu(props: { stacked: boolean; presence: PresenceController }) {
   const track = () => currentTrack();
   const isDownloaded = () => downloadedIds().includes(track().id);
 
@@ -84,36 +94,24 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
   };
 
   return (
-    <View
+    <Morph
+      presence={props.presence}
       testID="more-popup-menu"
-      onPress={() => {}}
+      radius={24}
+      scale={0.6}
+      melts
+      shadow="0 12px 32px rgba(0, 0, 0, 0.5)"
       style={{
         position: "absolute",
         right: props.stacked ? 16 : 84,
         bottom: props.stacked ? 76 : 20,
         width: 264,
-        borderRadius: 24,
+        zIndex: 75,
+      }}
+      surface={{
         backgroundColor: activeMatugen().surfaceContainerHigh,
-        boxShadow: "0 12px 32px rgba(0, 0, 0, 0.5)",
         padding: 10,
         gap: 8,
-        zIndex: 75,
-        pointerEvents: props.interactive ? "auto" : "none",
-        opacity: props.progress,
-        transform: [
-          {
-            translateY: props.progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [12, 0],
-            }),
-          },
-          {
-            scale: props.progress.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.94, 1],
-            }),
-          },
-        ],
       }}
     >
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -308,6 +306,6 @@ export function MoreActionsMenu(props: { stacked: boolean; progress: any; intera
           onPress={() => openSettings("device-integration")}
         />
       </View>
-    </View>
+    </Morph>
   );
 }

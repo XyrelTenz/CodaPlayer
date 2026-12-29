@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { SPRING_EXPRESSIVE, createPresence } from "../../core/motion";
+import { createPresence } from "../../core/motion";
 import {
   addToPlaylistTrackId,
   addTrackToPlaylist,
@@ -9,6 +9,7 @@ import {
 } from "../../core/state";
 import { PillButton } from "../components/Page";
 import { GLASS } from "../glass";
+import { MORPH_CLOSE_MS } from "../components/Morph";
 import { Dialog } from "./Dialog";
 
 export function AddToPlaylistModal() {
@@ -17,9 +18,7 @@ export function AddToPlaylistModal() {
     return id ? getTrack(id) : undefined;
   };
   const presence = createPresence(() => Boolean(track()), {
-    useSpring: true,
-    spring: SPRING_EXPRESSIVE,
-    exitDuration: 160,
+    exitDuration: MORPH_CLOSE_MS,
   });
 
   return (

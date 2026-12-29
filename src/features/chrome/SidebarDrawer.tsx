@@ -10,7 +10,7 @@ import {
 } from "nsh";
 import type { AnimatedNode, JSX } from "nsh";
 import { Tooltip } from "nsh/base";
-import { SPRING_SNAPPY, createPresence } from "../../core/motion";
+import { SPRING_SNAPPY, createPresence, notePress } from "../../core/motion";
 import {
   SIDEBAR_MARGIN,
   SIDEBAR_WIDTH,
@@ -28,6 +28,7 @@ import {
 } from "../../core/state";
 import type { ViewId } from "../../core/types/music";
 import { Icon, type IconName } from "../../shared/components/Icons";
+import { MORPH_CLOSE_MS, Morph } from "../../shared/components/Morph";
 import { GLASS } from "../../shared/glass";
 
 interface Destination {
@@ -88,6 +89,9 @@ function DockButton(props: {
   fill?: string;
   hoverFill?: string;
   outline?: string;
+  /** What a surface it opens starts as: its icon, melting away. */
+  icon?: IconName;
+  iconColor?: string;
   onPress: () => void;
   children: JSX.Element;
 }) {
@@ -98,7 +102,18 @@ function DockButton(props: {
       accessibilityLabel={props.label}
       accessibilityState={{ selected: Boolean(props.selected) }}
       tooltip={<Hint>{props.label}</Hint>}
-      onPress={props.onPress}
+      onPress={(e) => {
+        notePress(e, {
+          width: props.size,
+          height: props.size,
+          radius: props.size / 2,
+          fill: props.fill,
+          icon: props.icon,
+          iconSize: 18,
+          iconColor: props.iconColor ?? GLASS.icon,
+        });
+        props.onPress();
+      }}
       style={{
         width: props.size,
         height: props.size,
@@ -171,10 +186,17 @@ function MarkedIcon(props: { item: Destination; slot: number; marker: AnimatedNo
 }
 
 function PopoverRow(props: { icon: IconName; label: string; onPress: () => void }) {
+  let width = 0;
   return (
     <View
       role="button"
-      onPress={props.onPress}
+      onLayout={(e) => {
+        width = e.bounds.size.width;
+      }}
+      onPress={(e) => {
+        notePress(e, { width, height: 40, radius: 12, leaves: true });
+        props.onPress();
+      }}
       style={{
         height: 40,
         borderRadius: 12,
@@ -219,7 +241,7 @@ export function SidebarDrawer() {
   });
   const popover = createPresence(
     () => profilePopoverOpen() && sidebarExpanded() && !nowPlayingOpen(),
-    { useSpring: true, spring: SPRING_SNAPPY, exitDuration: 140 },
+    { exitDuration: MORPH_CLOSE_MS },
   );
 
   const margin = () => (isCompactHeight() ? 8 : SIDEBAR_MARGIN);
@@ -393,6 +415,7 @@ export function SidebarDrawer() {
               <DockButton
                 testID="nav-new-playlist"
                 label="Create playlist"
+                icon="plus"
                 size={size()}
                 onPress={() => {
                   profilePopoverOpen.set(false);
@@ -408,6 +431,7 @@ export function SidebarDrawer() {
             <DockButton
               testID="nav-settings"
               label="Settings"
+              icon="settings"
               size={size()}
               onPress={() => openSettings("audio-lab")}
             >
@@ -416,6 +440,8 @@ export function SidebarDrawer() {
             <DockButton
               testID="nav-profile"
               label="Profile"
+              icon="user"
+              iconColor="#18181b"
               size={size()}
               fill={GLASS.cream}
               hoverFill="#ffffff"
@@ -493,32 +519,26 @@ export function SidebarDrawer() {
       </If>
 
       <If when={popover.mounted()}>
-        <View
+        <Morph
+          presence={popover}
           testID="profile-popover"
+          radius={22}
+          scale={0.6}
+          melts
+          shadow="0 18px 42px rgba(0, 0, 0, 0.6)"
           style={{
             position: "absolute",
             left: margin() + SIDEBAR_WIDTH + 10,
             bottom: margin(),
             width: 240,
-            borderRadius: 22,
+          }}
+          surface={{
             backgroundColor: GLASS.panel,
             backgroundImage:
               "linear-gradient(to bottom, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 50%)",
             borderWidth: 1,
             borderColor: GLASS.hairline,
-            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.6)",
             padding: 8,
-            opacity: popover.progress,
-            transformOrigin: "left bottom",
-            transform: [
-              {
-                scale: popover.progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.94, 1],
-                }),
-              },
-            ],
-            pointerEvents: popover.interactive() ? "auto" : "none",
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10 }}>
@@ -554,7 +574,7 @@ export function SidebarDrawer() {
             onPress={() => openSettings("profiles")}
           />
           <PopoverRow icon="sliders" label="Audio Lab" onPress={() => openSettings("audio-lab")} />
-        </View>
+        </Morph>
       </If>
     </View>
   );
