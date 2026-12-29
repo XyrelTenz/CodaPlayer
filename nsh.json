@@ -4,7 +4,18 @@
   "version": "1.0.2",
   "build": 1,
   "appearance": "dark",
-  "icon": "packaging/icon.svg",
+  "icon": {
+    "linux": "packaging/icon.svg",
+    "macos": "packaging/icon.svg",
+    "windows": "packaging/icon.svg",
+    "web": "packaging/icon.svg",
+    "ios": "packaging/icon.svg",
+    "android": {
+      "foreground": "packaging/android/foreground.png",
+      "background": "packaging/android/background.png",
+      "monochrome": "packaging/android/monochrome.png"
+    }
+  },
   "singleInstance": true,
   "updater": {
     "github": "XyrelTenz/CodaPlayer",
