@@ -2,6 +2,7 @@ import { Text, View, type JSX } from "nsh";
 import {
   activeSearchFilter,
   addSearchHistory,
+  isMobile,
   openPage,
   performOnlineSearch,
   playStreamTrack,
@@ -21,7 +22,7 @@ import { Glide } from "../../shared/components/Glide";
 import { Icon } from "../../shared/components/Icons";
 import { MediaArtSource } from "../../shared/components/MediaArt";
 import { MediaRow } from "../../shared/components/MediaRow";
-import { SectionTitle, TrackLength, TrackRow } from "../../shared/components/Page";
+import { SectionTitle, Shelf, TrackLength, TrackRow } from "../../shared/components/Page";
 import { GLASS, glassPane } from "../../shared/glass";
 
 const KINDS: Array<{ id: SearchKind; label: string }> = [
@@ -40,8 +41,8 @@ const remember = () => addSearchHistory(searchQuery() || activeSearchFilter() ||
 const few = <T,>(list: T[]) => (searchKind() === "all" ? list.slice(0, FIRST_FEW) : list);
 
 function KindFilter() {
-  return (
-    <View style={[glassPane(20), { overflow: "hidden", alignSelf: "flex-start", maxWidth: "100%" }]}>
+  const bar = () => (
+    <View style={[glassPane(20), { overflow: "hidden", alignSelf: "flex-start", maxWidth: isMobile() ? undefined : "100%" }]}>
       <Glide
         items={KINDS}
         value={searchKind()}
@@ -49,7 +50,7 @@ function KindFilter() {
         radius={15}
         testID={(kind) => `search-kind-${kind.id}`}
         label={(kind) => `Show ${kind.label.toLowerCase()}`}
-        style={{ flexDirection: "row", flexWrap: "wrap", padding: 4, gap: 2 }}
+        style={{ flexDirection: "row", flexWrap: isMobile() ? "nowrap" : "wrap", padding: 4, gap: 2 }}
         itemStyle={{
           height: 32,
           paddingHorizontal: 14,
@@ -71,6 +72,11 @@ function KindFilter() {
         )}
       </Glide>
     </View>
+  );
+  return (
+    <If when={isMobile()} else={bar()}>
+      <Shelf>{bar()}</Shelf>
+    </If>
   );
 }
 
@@ -247,9 +253,36 @@ export function SearchResults() {
     );
   };
 
+  const ownedSection = () => (
+    <If when={owned().length > 0}>
+      <View style={{ gap: 6 }}>
+        <SectionTitle title="In your library" />
+        <View style={{ gap: 2 }}>
+          <Each of={few(owned())} key={(track) => track.id}>
+            {(track) => (
+              <TrackRow
+                track={track()}
+                subtitle={`${track().artist} · ${track().album}`}
+                onMouseEnter={() => preloadOnHover(track())}
+                onPress={() => {
+                  remember();
+                  playTrack(track().id);
+                }}
+                trailing={<TrackLength track={track()} />}
+              />
+            )}
+          </Each>
+        </View>
+      </View>
+    </If>
+  );
+
   return (
     <View testID="search-results" style={{ gap: 22 }}>
       <KindFilter />
+
+      {/* At hand at once, so that nothing about to be pressed moves when the rest comes */}
+      <If when={isMobile()}>{ownedSection()}</If>
 
       <If when={isEmpty() || searchError()}>
         <Text style={{ color: GLASS.textQuiet, fontSize: 14, lineHeight: 20 }}>
@@ -310,27 +343,7 @@ export function SearchResults() {
         <Items list={few(found()?.playlists ?? [])} place="playlists" />
       </Section>
 
-      <If when={owned().length > 0}>
-        <View style={{ gap: 6 }}>
-          <SectionTitle title="In your library" />
-          <View style={{ gap: 2 }}>
-            <Each of={few(owned())} key={(track) => track.id}>
-              {(track) => (
-                <TrackRow
-                  track={track()}
-                  subtitle={`${track().artist} · ${track().album}`}
-                  onMouseEnter={() => preloadOnHover(track())}
-                  onPress={() => {
-                    remember();
-                    playTrack(track().id);
-                  }}
-                  trailing={<TrackLength track={track()} />}
-                />
-              )}
-            </Each>
-          </View>
-        </View>
-      </If>
+      <If when={!isMobile()}>{ownedSection()}</If>
     </View>
   );
 }

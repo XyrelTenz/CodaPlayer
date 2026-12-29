@@ -9,6 +9,7 @@ import {
   activeView,
   libraryTab,
   nowPlayingOpen,
+  searchOpen,
   showView,
   tabBarWidth,
 } from "../../core/state";
@@ -74,6 +75,8 @@ export function TabBar() {
 
   const goTo = (id: ViewId) => {
     if (id === "library" && activeView() !== "library") libraryTab.set("all");
+    // Pressed again, it is to look for something
+    if (id === "search" && activeView() === "search") searchOpen.set(true);
     showView(id);
   };
 

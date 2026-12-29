@@ -41,6 +41,8 @@ export const volumePopoverOpen = signal(false);
 
 export const settingsOpen = signal(false);
 export const settingsSection = signal<SettingsSectionId>("audio-lab");
+/** Whether the mobile view's search field is in use, over the moods. */
+export const searchOpen = signal(false);
 export const settingsListOpen = signal(false);
 /** Whether a section was come to by that list, to go back to it. */
 export const settingsFromList = signal(false);

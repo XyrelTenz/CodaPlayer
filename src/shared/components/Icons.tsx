@@ -30,6 +30,8 @@ export type IconName =
   | "shrink"
   | "chevron-right"
   | "chevron-left"
+  | "arrow-left"
+  | "arrow-up-left"
   | "clock"
   | "download"
   | "play-next"
@@ -247,6 +249,8 @@ const ICONS: Record<IconName, IconDef> = {
     strokeWidth: 2,
   },
   "chevron-right": { paths: ["M9.5 6 l6 6 l-6 6"], strokeWidth: 2 },
+  "arrow-left": { paths: ["M19 12 H5.5", "M11.5 5.8 L5.3 12 l6.2 6.2"], strokeWidth: 2 },
+  "arrow-up-left": { paths: ["M17.5 17.5 L7 7", "M15.5 6.8 H6.8 V15.5"], strokeWidth: 2 },
   "chevron-left": { paths: ["M14.5 6 l-6 6 l6 6"], strokeWidth: 2 },
   clock: { paths: ["M12 4 a8 8 0 1 0 0 16 a8 8 0 0 0 0 -16 z", "M12 7.5 v4.8 l3.2 1.8"] },
   download: { paths: ["M12 4.5 v11", "M7.8 11.2 L12 15.5 l4.2 -4.3", "M5 19.5 h14"] },

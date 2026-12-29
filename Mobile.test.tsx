@@ -58,18 +58,39 @@ test("a page is let go once another has taken its place", async () => {
   expect(drawn()).not.toContain("search-screen");
 });
 
-test("past searches show while the search field is in use", async () => {
+test("the search field in use takes the title's place, over what was looked for", async () => {
   const app = await openPhone();
   await app.press("id:tab-search");
   await app.wait(700);
-  expect(app.shows("label:Remove tonight")).toBe(false);
-  await app.type("id:search-input", "");
+  expect(app.shows("id:search-suggestions")).toBe(false);
+
+  // The tab pressed again opens the field, as a press on it does
+  await app.press("id:tab-search");
+  await app.wait(700);
+  expect(app.shows("id:search-suggestions")).toBe(true);
+  expect(app.shows("id:search-back")).toBe(true);
+  expect(app.texts()).toContain("Search history");
+
+  await app.press("label:Edit tonight");
   await app.wait(300);
-  expect(app.shows("label:Remove tonight")).toBe(true);
-  await app.press("tonight");
+  expect(app.shows("id:search-suggestions")).toBe(false);
+  expect(app.shows("id:search-results")).toBe(true);
+  await app.press("id:search-clear");
   await app.wait(300);
-  expect(app.shows("id:search-input")).toBe(true);
-  expect(app.shows("Moods & moments")).toBe(false);
+  expect(app.shows("id:search-suggestions")).toBe(true);
+
+  await app.press("id:search-back");
+  await app.wait(700);
+  expect(app.shows("id:search-suggestions")).toBe(false);
+  expect(app.shows("id:search-back")).toBe(false);
+
+  // A mood shows its songs there too
+  await app.press("label:Filter by Chill");
+  await app.wait(700);
+  expect(app.shows("id:search-results")).toBe(true);
+  await app.press("id:search-back");
+  await app.wait(700);
+  expect(app.shows("id:search-results")).toBe(false);
 });
 
 test("a row that overflows is dragged with the mouse, without playing what is under it", async () => {
