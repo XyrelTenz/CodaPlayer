@@ -46,6 +46,18 @@ test("the profile is a screen, and the settings another behind it", async () => 
   expect(app.shows("id:profile-screen")).toBe(true);
 });
 
+test("a page is let go once another has taken its place", async () => {
+  const app = await openPhone();
+  await app.press("id:tab-search");
+  await app.wait(700);
+  const drawn = () => JSON.stringify(app.layoutTree());
+  expect(drawn()).toContain("search-screen");
+  await app.press("id:tab-library");
+  await app.wait(900);
+  expect(drawn()).toContain("library-screen");
+  expect(drawn()).not.toContain("search-screen");
+});
+
 test("a row that overflows is dragged with the mouse, without playing what is under it", async () => {
   const app = await openPhone();
   const before = app.layout("id:card-recent-waste-of-time")!.x;
