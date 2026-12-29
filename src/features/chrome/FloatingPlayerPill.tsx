@@ -1,4 +1,4 @@
-import { Text, View, createAnimatedValue, effect, reduceMotion } from "nsh";
+import { Text, View, computed, createAnimatedValue, effect, reduceMotion } from "nsh";
 import { EASE_OUT_EXPO } from "../../core/motion";
 import {
   activeMatugen,
@@ -30,6 +30,7 @@ import {
 } from "../now-playing/playerMorph";
 
 const PADDING_LEFT = 6;
+const BAR_INSET = 24;
 
 export function FloatingPlayerPill() {
   const isBottomDocked = () => pillMetrics().docked;
@@ -49,11 +50,13 @@ export function FloatingPlayerPill() {
     trackPulse.timing(1, { duration: 200, easing: EASE_OUT_EXPO });
   });
 
-  const progressRatio = () => {
+  const barWidth = () => pillMetrics().width - BAR_INSET * 2;
+  /** In whole points of the bar: less cannot be seen, and would be drawn all the same. */
+  const played = computed(() => {
     const d = duration();
     if (!Number.isFinite(d) || d <= 0) return 0;
-    return Math.max(0, Math.min(1, currentTime() / d));
-  };
+    return Math.round(Math.max(0, Math.min(1, currentTime() / d)) * barWidth());
+  });
 
   return (
     // Full-width strip that keeps the pill centered, so both ends squeeze in evenly
@@ -235,8 +238,8 @@ export function FloatingPlayerPill() {
             <View
               style={{
                 position: "absolute",
-                left: 24,
-                right: 24,
+                left: BAR_INSET,
+                right: BAR_INSET,
                 bottom: 0,
                 height: 2,
                 borderRadius: 1,
@@ -251,7 +254,7 @@ export function FloatingPlayerPill() {
                   width: "100%",
                   backgroundColor: activeMatugen().primary,
                   transformOrigin: "left center",
-                  transform: [{ scaleX: progressRatio() }],
+                  transform: [{ scaleX: played() / barWidth() }],
                 }}
               />
             </View>

@@ -40,7 +40,11 @@ export function WavyProgress() {
   const scrub = signal<number | null>(null);
   const total = () => Math.max(1, duration());
   const shown = () => scrub() ?? currentTime();
-  const handleX = () => Math.max(0, Math.min(1, shown() / total())) * width();
+  // In whole points: playing moves it far less between two ticks, and each move is a layout
+  const handleX = computed(() =>
+    Math.round(Math.max(0, Math.min(1, shown() / total())) * width()),
+  );
+  const handleValue = () => (width() > 0 ? (handleX() / width()) * total() : 0);
   const playedWidth = () => Math.max(0, handleX() - HANDLE_WIDTH / 2 - HANDLE_GAP);
   const restStart = () => handleX() + HANDLE_WIDTH / 2 + HANDLE_GAP;
 
@@ -63,18 +67,21 @@ export function WavyProgress() {
     return () => ripple.stop();
   });
 
-  const time = (seconds: () => number) => (
-    <Text
-      style={{
-        color: activeMatugen().onSurfaceVariant,
-        fontSize: 12,
-        fontWeight: "500",
-        fontVariant: ["tabular-nums"],
-      }}
-    >
-      {formatTime(seconds())}
-    </Text>
-  );
+  const time = (seconds: () => number) => {
+    const text = computed(() => formatTime(seconds()));
+    return (
+      <Text
+        style={{
+          color: activeMatugen().onSurfaceVariant,
+          fontSize: 12,
+          fontWeight: "500",
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        {text()}
+      </Text>
+    );
+  };
 
   return (
     <View>
@@ -159,7 +166,7 @@ export function WavyProgress() {
         </View>
         <Slider
           testID="np-progress"
-          value={shown()}
+          value={scrub() ?? handleValue()}
           min={0}
           max={total()}
           step={0.5}
