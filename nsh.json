@@ -16,6 +16,9 @@
       "monochrome": "packaging/android/monochrome.png"
     }
   },
+  "android": {
+    "screenOrientation": "portrait"
+  },
   "singleInstance": true,
   "updater": {
     "github": "XyrelTenz/CodaPlayer",
