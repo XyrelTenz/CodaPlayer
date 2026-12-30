@@ -33,9 +33,11 @@ An OLED-dark music player with synced lyrics for Linux and Android, built with *
 
 ### Android
 
-Download `CodaPlayer-…-android.apk` from the [latest release](https://github.com/XyrelTenz/CodaPlayer/releases/latest) and open it. Android asks you to allow installing apps from your browser the first time.
+Download `CodaPlayer-…-android-aarch64.apk` from the [latest release](https://github.com/XyrelTenz/CodaPlayer/releases/latest) and open it. Android asks you to allow installing apps from your browser the first time.
 
-Not on Android yet: the equalizer, and controls in the notifications. Android may stop the music when the app has been in the background for long.
+Music plays on when you leave or close the app, with controls in the notifications, on the lock screen and on headsets. New versions install from within the app: Android asks once whether CodaPlayer may do that.
+
+Not on Android yet: the equalizer.
 
 ### Linux
 

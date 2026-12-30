@@ -124,19 +124,62 @@ test("About checks for updates when asked, and offers a skipped version again", 
   expect(app.shows("Version 9.9.9 is ready")).toBe(true);
 });
 
-test("an Android phone gets the new version from the browser", async () => {
-  const app = await open("./App.tsx", {
+const openPhone = (updater: Updater) =>
+  open("./App.tsx", {
     width: 390,
     height: 844,
     platform: "android",
     colorScheme: "dark",
-    modules: { "nsh/updater": { checkForUpdate: () => ({ ...release, canInstall: false }) } },
+    modules: { "nsh/updater": updater },
   });
+
+test("an Android phone installs the new version from within the app", async () => {
+  let allowed = false;
+  let downloads = 0;
+  let installs = 0;
+  const app = await openPhone({
+    checkForUpdate: () => release,
+    downloadUpdate: () => void ++downloads,
+    installAndRestart: () => {
+      if (allowed) return void ++installs;
+      throw new Error("ERR_NSH_UPDATE_PERMISSION_REQUIRED"); // a stand-in's `code` is lost
+    },
+  });
+  await app.wait(600);
+  expect(app.shows("id:update-download")).toBe(false);
+  await app.press("id:update-install");
+  await app.wait(300);
+  expect(app.texts().join(" ")).toContain("Android has to allow CodaPlayer");
+
+  allowed = true;
+  await app.press("Try again");
+  await app.wait(300);
+  expect([downloads, installs]).toEqual([2, 1]);
+  // Android asks now, and the user may say no
+  expect(app.shows("Install now")).toBe(true);
+  expect(app.openedUrls()).toEqual([]);
+});
+
+test("the browser is there for a phone that cannot install the update itself", async () => {
+  const app = await openPhone({ checkForUpdate: () => ({ ...release, canInstall: false }) });
   await app.wait(600);
   expect(app.shows("id:update-install")).toBe(false);
   expect(app.texts().some((t) => t.includes("yay"))).toBe(false);
   await app.press("id:update-download");
   expect(app.openedUrls()).toEqual([release.url]);
+
+  const failing = await openPhone({
+    checkForUpdate: () => release,
+    downloadUpdate: () => {
+      throw new Error("offline");
+    },
+  });
+  await failing.wait(600);
+  await failing.press("id:update-install");
+  await failing.wait(300);
+  expect(failing.shows("id:update-install")).toBe(true);
+  await failing.press("id:update-download");
+  expect(failing.openedUrls()).toEqual([release.url]);
 });
 
 test("on a phone it is a sheet that is pulled down to close it", async () => {

@@ -18,7 +18,8 @@ REPO=XyrelTenz/CodaPlayer
 version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' nsh.json)
 [ -n "$version" ] || { echo "No version in nsh.json" >&2; exit 1; }
 archive=CodaPlayer-$version-linux-x86_64.tar.gz
-apk=CodaPlayer-$version-android.apk
+# As NSH names it: from the name, the manifest knows which phones it is for
+apk=CodaPlayer-$version-android-aarch64.apk
 downloads=https://github.com/$REPO/releases/download/v$version
 
 rm -rf dist
@@ -41,14 +42,15 @@ fi
 # An APK does not depend on this system's libraries, so it is built here meanwhile
 NSH_KEYSTORE_PASSWORD=$(cat "$KEYSTORE_PASSWORD_FILE") nsh package --target android --abi arm64-v8a \
   --keystore "$KEYSTORE" --key-alias codaplayer -o dist/android
-mv dist/android/*.apk "dist/$apk"
+mv "dist/android/$apk" "dist/$apk"
 
 gh run watch "$run" --repo "$REPO" --exit-status --interval 20 >/dev/null
 gh run download "$run" --repo "$REPO" --name linux --dir dist
 [ -f "dist/$archive" ] || { echo "The Linux build is not of version $version" >&2; exit 1; }
 
+# Phones install the APK from within the app. Up to 1.2.2 they cannot: those get the link
 nsh update-manifest --key "$KEY" --notes "$NOTES" -o dist \
-  --base-url "$downloads" --link "android=$downloads/$apk" "dist/$archive"
+  --base-url "$downloads" --link "android=$downloads/$apk" "dist/$archive" "dist/$apk"
 (cd dist && sha256sum "$archive" "$apk" >SHA256SUMS)
 
 sum=$(cut -d' ' -f1 dist/SHA256SUMS | head -n 1)

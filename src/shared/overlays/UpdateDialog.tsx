@@ -209,44 +209,48 @@ export function UpdateDialog() {
             </If>
           </Scroll>
 
-          <If when={updateStep() === "failed"}>
+          <If when={updateStep() === "failed" || updateStep() === "blocked"}>
             <Text
               testID="update-error"
               style={{ color: "#fca5a5", fontSize: 13, lineHeight: 19, paddingTop: 12 }}
             >
-              The update could not be installed. Check your connection and try again.
+              {updateStep() === "blocked"
+                ? "Android has to allow CodaPlayer to install apps first. Try again and turn it on."
+                : "The update could not be installed. Check your connection and try again."}
             </Text>
           </If>
 
           <View style={{ gap: 10, paddingTop: 18 }}>
-            <If when={isPhoneApp()}>
-              <SheetButton
-                testID="update-download"
-                label="Download the update"
-                onPress={() => {
-                  downloadInBrowser();
-                  dismissUpdate();
-                }}
-              />
-            </If>
             <If when={update().canInstall}>
               <View testID={isDownloading() ? "update-progress" : undefined}>
                 <SheetButton
                   testID="update-install"
                   label={
                     !isDownloading()
-                      ? updateStep() === "failed"
-                        ? "Try again"
-                        : "Install now"
+                      ? updateStep() === "offered"
+                        ? "Install now"
+                        : "Try again"
                       : percent() < 100
                         ? `Downloading… ${percent()}%`
-                        : "Installing… CodaPlayer restarts by itself"
+                        : isPhoneApp()
+                          ? "Installing…"
+                          : "Installing… CodaPlayer restarts by itself"
                   }
                   progress={isDownloading() ? updateProgress() : undefined}
                   disabled={isDownloading()}
                   onPress={installUpdate}
                 />
               </View>
+            </If>
+            <If when={isPhoneApp() && (!update().canInstall || updateStep() === "failed")}>
+              <SheetButton
+                testID="update-download"
+                label="Download in the browser"
+                onPress={() => {
+                  downloadInBrowser();
+                  dismissUpdate();
+                }}
+              />
             </If>
             <SheetButton
               testID="update-web"

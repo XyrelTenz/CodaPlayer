@@ -12,7 +12,8 @@ const STORAGE_SNOOZED_KEY = "codaplayer.snoozed-update.v1";
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-export type UpdateStep = "offered" | "downloading" | "failed";
+/** "blocked": the phone does not let the app install anything yet. */
+export type UpdateStep = "offered" | "downloading" | "failed" | "blocked";
 
 export const availableUpdate = signal<AppUpdate | null>(null);
 export const updateDialogOpen = signal(false);
@@ -112,14 +113,17 @@ export async function installUpdate() {
     await downloadUpdate(({ received, total }) => {
       if (total) updateProgress.set(Math.min(1, received / total));
     });
-    stopBackendPlayback();
+    if (!isPhoneApp()) stopBackendPlayback();
     await installAndRestart();
-  } catch {
-    updateStep.set("failed");
+    // A phone asks the user now, who may still say no
+    if (isPhoneApp()) updateStep.set("offered");
+  } catch (err) {
+    const { code, message } = err as { code?: string; message?: string };
+    const isBlocked = `${code} ${message}`.includes("ERR_NSH_UPDATE_PERMISSION_REQUIRED");
+    updateStep.set(isBlocked ? "blocked" : "failed");
   }
 }
 
-/** An app cannot install its own update on Android: the browser gets the new one. */
 export const isPhoneApp = () => platform.os === "android";
 
 export function downloadInBrowser() {
