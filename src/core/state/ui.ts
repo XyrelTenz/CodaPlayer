@@ -1,4 +1,4 @@
-import { safeArea, signal, windowSize } from "nsh";
+import { platform, safeArea, signal, windowSize } from "nsh";
 import { animateLayoutChange } from "../motion";
 import type { LibraryTab, NowPlayingPanel, ViewId } from "../types/music";
 import type { SettingsSectionId } from "../types/settings";
@@ -12,9 +12,10 @@ export const SIDEBAR_MARGIN = 12;
 /** Where a screen's content starts while the sidebar is open. */
 export const SIDEBAR_INSET = SIDEBAR_MARGIN + SIDEBAR_WIDTH + 24;
 
-/** Narrower than this the app is laid out as on a phone. */
-const MOBILE_MAX_WIDTH = 720;
-export const isMobile = () => (windowSize().width || 1280) < MOBILE_MAX_WIDTH;
+/** Whether this is the app for phones. A desktop window keeps the desktop's layout, however narrow. */
+export const isMobile = () => platform.os === "android" || platform.os === "ios";
+/** A desktop window too narrow for the mini player between the logo and the window's buttons. */
+export const isSlimWindow = () => !isMobile() && (windowSize().width || 1280) < 560;
 /** What everything lines up with on the left and right in the mobile view. */
 export const MOBILE_EDGE = 16;
 /** What the status bar and the home handle of a phone cover; the rest of the app goes under them. */
@@ -27,6 +28,11 @@ export const MINI_PLAYER_GAP = 8;
 export const tabBarBottom = () => Math.max(12, safeBottom() + 4);
 /** Down to the mini player and a little more: what a page leaves free at its foot. */
 export const mobileFoot = () => tabBarBottom() + 152;
+/** The same for any window, where a desktop's page would leave `desktop` free. */
+export const pageFoot = (desktop = 52) => {
+  if (isMobile()) return mobileFoot();
+  return isSlimWindow() ? 86 : desktop;
+};
 export const tabBarWidth = () => Math.min(420, (windowSize().width || 1280) - MOBILE_EDGE * 2);
 
 export const nowPlayingOpen = signal(false);

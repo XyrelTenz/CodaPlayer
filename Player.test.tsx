@@ -93,7 +93,8 @@ test("a narrow window shows the cover, the lyrics or the queue, one at a time", 
   const { app, frame } = await openPlayer(680, 1071);
   const edge = frame("np-title").x;
   const title = frame("np-title").y;
-  expect(frame("np-close").x + frame("np-close").width / 2).toBe(340);
+  // The line to pull is for phones
+  expect(frame("np-close").x).toBe(16);
   expect(frame("lyrics-list").x).toBe(edge);
   expect(frame("lyrics-list").height).toBeGreaterThan(700);
   expect(app.shows("id:np-toolbar")).toBe(false);

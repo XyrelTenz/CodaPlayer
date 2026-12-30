@@ -21,7 +21,7 @@ An OLED-dark music player with synced lyrics for Linux and Android, built with *
 - Finds songs, videos, albums, artists and playlists, and plays them in full
 - Shows synced lyrics that light up word by word where the source has the timing
 - Takes its colors from the cover of the song that plays
-- Fits phones and narrow windows with a layout of its own: a floating tab bar, and a player you open and close with a swipe
+- Has a layout of its own for phones: a floating tab bar, and a player you open and close with a swipe
 - Keeps playing in the tray on Linux, with a 10-band equalizer
 
 ## Install

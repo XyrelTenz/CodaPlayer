@@ -1,9 +1,10 @@
 import { expect, open, test } from "nsh/test";
 
-const openPhone = (width = 390, height = 844) =>
-  open("./App.tsx", { width, height, platform: "linux", colorScheme: "dark" });
+const openOn = (platform: "android" | "linux", width: number, height: number) =>
+  open("./App.tsx", { width, height, platform, colorScheme: "dark" });
+const openPhone = (width = 390, height = 844) => openOn("android", width, height);
 
-test("a phone-sized window has a tab bar of four in place of the sidebar", async () => {
+test("a phone has a tab bar of four in place of the sidebar", async () => {
   const app = await openPhone();
   expect(app.shows("id:sidebar-toggle")).toBe(false);
   for (const tab of ["home", "search", "library", "profile"]) {
@@ -20,11 +21,19 @@ test("a phone-sized window has a tab bar of four in place of the sidebar", async
   expect(app.shows("id:library-screen")).toBe(true);
 });
 
-test("a phone-sized window has no minimize, maximize and close buttons", async () => {
-  const phone = await openPhone();
-  expect(phone.shows("id:window-controls")).toBe(false);
-  const desktop = await openPhone(1024, 760);
-  expect(desktop.shows("id:window-controls")).toBe(true);
+test("a phone keeps its layout however wide, and a desktop its own however narrow", async () => {
+  for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
+    const phone = await openPhone(width, height);
+    expect(phone.shows("id:tab-bar")).toBe(true);
+    expect(phone.shows("id:sidebar-toggle")).toBe(false);
+    expect(phone.shows("id:window-controls")).toBe(false);
+  }
+  for (const width of [420, 560, 719, 1280]) {
+    const desktop = await openOn("linux", width, 640);
+    expect(desktop.shows("id:tab-bar")).toBe(false);
+    expect(desktop.shows("id:sidebar-toggle")).toBe(true);
+    expect(desktop.shows("id:window-controls")).toBe(true);
+  }
 });
 
 test("the profile is a screen, and the settings another behind it", async () => {
@@ -101,7 +110,7 @@ test("a row that overflows is dragged with the mouse, without playing what is un
   expect(app.shows("id:mini-player")).toBe(false);
 });
 
-test("the library's categories fit in a phone-sized window", async () => {
+test("the library's categories fit on a phone", async () => {
   const app = await openPhone();
   await app.press("id:tab-library");
   await app.wait(700);

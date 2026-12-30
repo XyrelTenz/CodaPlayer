@@ -135,10 +135,22 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
   await compact.press("id:card-recent-far-away");
   const cMini = compact.layout("id:mini-player");
   expect(cMini!.y).toBeGreaterThan(600);
-  expect(cMini!.y + cMini!.height).toBeLessThan(compact.layout("id:tab-bar")!.y);
-  expect(cMini!.x + cMini!.width).toBeLessThanOrEqual(480);
+  expect(cMini!.y + cMini!.height).toBeLessThan(800);
+  // Beside the open sidebar, not under it
+  await compact.press("id:sidebar-toggle");
+  await compact.wait(700);
+  const rail = compact.layout("id:sidebar-rail")!;
+  expect(cMini!.x).toBeGreaterThanOrEqual(rail.x + rail.width);
 
-  await compact.press("id:tab-library");
+  await compact.press("label:Settings");
+  await compact.wait(600);
+  const nav = compact.layout("id:settings-nav-playback")!;
+  expect(nav.y).toBe(compact.layout("id:settings-nav-audio-lab")!.y);
+  await compact.press("id:settings-close");
+  await compact.waitFor("id:settings-modal", { state: "gone" });
+
+  await compact.press("label:Library");
+  await compact.wait(700);
   expect(compact.layout("id:library-stats-card")!.width).toBeLessThanOrEqual(480);
 
   await compact.press("id:mini-player-open");

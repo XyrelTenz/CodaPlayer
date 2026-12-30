@@ -58,6 +58,7 @@ const PULL_STARTS_AT = 6;
 export function FloatingPlayerPill() {
   const isBottomDocked = () => pillMetrics().docked;
   const isMediumTop = () => pillMetrics().medium;
+  const isCompact = () => pillMetrics().compact;
   const height = () => pillMetrics().height;
 
   const trackPulse = createAnimatedValue(1);
@@ -234,14 +235,16 @@ export function FloatingPlayerPill() {
             </View>
 
             <View style={{ flexDirection: "row", alignItems: "center", gap: 2, flexShrink: 0 }}>
-              <IconButton
-                testID="mini-prev"
-                icon="skip-back"
-                label="Previous track"
-                height={34}
-                iconSize={16}
-                onPress={() => skipPrev()}
-              />
+              <If when={!isCompact()}>
+                <IconButton
+                  testID="mini-prev"
+                  icon="skip-back"
+                  label="Previous track"
+                  height={34}
+                  iconSize={16}
+                  onPress={() => skipPrev()}
+                />
+              </If>
               <IconButton
                 testID="mini-play-pause"
                 icon={isPlaying() ? "pause" : "play"}
@@ -263,7 +266,7 @@ export function FloatingPlayerPill() {
               />
             </View>
 
-            <If when={!isBottomDocked()}>
+            <If when={!isBottomDocked() && !isCompact()}>
               <View
                 style={{
                   width: 1,

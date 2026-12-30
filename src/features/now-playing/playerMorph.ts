@@ -13,10 +13,12 @@ import {
 import { EASE_EMPHASIZED, EASE_IN_EXIT, SPRING_POP, SPRING_SPATIAL } from "../../core/motion";
 import {
   MINI_PLAYER_GAP,
+  SIDEBAR_INSET,
   TAB_BAR_HEIGHT,
   closePlayerMenus,
   dismissPlayer,
   isMobile,
+  isSlimWindow,
   nowPlayingOpen,
   nowPlayingPanelOpen,
   playerStarted,
@@ -76,16 +78,26 @@ const BLOOM_EASE = Easing.bezier(0.45, 0, 0.2, 1);
 export const DOCKED_COVER = 44;
 export const PILL_PADDING = 6;
 
-/** Where the pill rests, by window width: on top of the tab bar in the mobile view. */
+/**
+ * Where the pill rests: on top of the tab bar in the mobile view, else at the top of the window,
+ * or at the bottom of one too slim to have it beside the logo and the window's buttons.
+ */
 export function pillMetrics() {
   const w = windowSize().width || 1280;
   const h = windowSize().height || 760;
   const docked = isMobile();
-  const medium = !docked && w < 900;
-  const width = docked ? tabBarWidth() : medium ? 380 : 468;
+  const compact = !docked && w < 720;
+  const medium = !docked && !compact && w < 900;
   const height = docked ? 56 : 48;
-  const top = docked ? h - tabBarBottom() - TAB_BAR_HEIGHT - MINI_PLAYER_GAP - height : 10;
-  return { docked, medium, width, height, top };
+  if (docked) {
+    const top = h - tabBarBottom() - TAB_BAR_HEIGHT - MINI_PLAYER_GAP - height;
+    return { docked, compact, medium, width: tabBarWidth(), height, top };
+  }
+  const slim = isSlimWindow();
+  // Clear of what is on either side: the open sidebar at the bottom, the window's buttons at the top
+  const besides = slim ? SIDEBAR_INSET * 2 - 24 : 250;
+  const width = compact ? Math.min(320, w - besides) : medium ? 380 : 468;
+  return { docked, compact, medium, width, height, top: slim ? h - height - 14 : 10 };
 }
 
 /** Whether the pill is squeezed to a bead, which LayoutAnimation animates. */

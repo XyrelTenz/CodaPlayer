@@ -168,7 +168,7 @@ export function LibraryScreen() {
 
   const peekTrack = () => getTrack("waste-of-time") ?? tracks()[0];
 
-  const cardWidth = () => (isTwoByTwo() ? "47.8%" : "23.4%");
+  const cardWidth = () => (isTwoByTwo() ? "47%" : "23.4%");
   const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
 
   return (

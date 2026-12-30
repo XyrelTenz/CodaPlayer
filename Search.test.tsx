@@ -49,12 +49,12 @@ const pages: Record<string, object> = {
   },
 };
 
-const openSearch = async (width = 1280) => {
+const openSearch = async (phone = false) => {
   const calls: string[] = [];
   const app = await open("./App.tsx", {
-    width,
+    width: phone ? 390 : 1280,
     height: 760,
-    platform: "linux",
+    platform: phone ? "android" : "linux",
     colorScheme: "dark",
     modules: {
       "coda-native": {
@@ -76,7 +76,7 @@ const openSearch = async (width = 1280) => {
       },
     },
   });
-  if (width < 720) await app.press("id:tab-search");
+  if (phone) await app.press("id:tab-search");
   else {
     await app.press("id:sidebar-toggle");
     await app.press("id:nav-search");
@@ -122,8 +122,8 @@ test("an album opens its page and plays only when asked to", async () => {
   expect(app.shows("id:search-top")).toBe(true);
 });
 
-test("an album page in a phone-sized window has the edges of everything else", async () => {
-  const { app } = await openSearch(390);
+test("an album page on a phone has the edges of everything else", async () => {
+  const { app } = await openSearch(true);
   await app.press(`id:media-albums/${album.id}`);
   await app.waitFor("id:page-play");
   await app.wait(500);

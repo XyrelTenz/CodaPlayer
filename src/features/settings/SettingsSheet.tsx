@@ -27,7 +27,7 @@ import type { AccentThemeId, SettingsSectionId } from "../../core/types/settings
 import { Glide } from "../../shared/components/Glide";
 import { CardRow } from "../../shared/components/CardRow";
 import { Icon, type IconName } from "../../shared/components/Icons";
-import { PageTitle, RoundButton } from "../../shared/components/Page";
+import { PageTitle, RoundButton, Shelf } from "../../shared/components/Page";
 import { MORPH_CLOSE_MS, Morph } from "../../shared/components/Morph";
 import { Backdrop } from "../../shared/overlays/Dialog";
 import { GLASS } from "../../shared/glass";
@@ -609,6 +609,8 @@ function BackTo(props: { testID: string; label: string; onPress: () => void }) {
 
 export function SettingsSheet() {
   const isStacked = isMobile;
+  /** A desktop window with no room for the sections beside what they hold: they go above it. */
+  const isNarrow = () => !isMobile() && (windowSize().width || 1280) < 720;
   const showsList = () => isStacked() && settingsListOpen();
   const modalPresence = createPresence(settingsOpen, {
     exitDuration: MORPH_CLOSE_MS,
@@ -624,19 +626,60 @@ export function SettingsSheet() {
     );
   };
 
+  const sections = () => (
+    <Glide
+      items={filtered()}
+      value={settingsSection()}
+      onChange={(id) => {
+        settingsSection.set(id);
+        settingsSubView.set("root");
+      }}
+      radius={18}
+      testID={(item) => `settings-nav-${item.id}`}
+      label={(item) => item.label}
+      startsGroup={(item) => !isNarrow() && item.id === FIRST_OF_SECOND_GROUP}
+      style={{ flexDirection: isNarrow() ? "row" : "column", gap: 2 }}
+      itemStyle={{
+        height: 36,
+        paddingHorizontal: 13,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      {(item, marked) => (
+        <>
+          <Icon name={item.icon} size={15} color={marked ? GLASS.ink : GLASS.icon} />
+          <Text
+            style={{
+              color: marked ? GLASS.ink : GLASS.text,
+              fontSize: 13,
+              lineHeight: 18,
+              fontWeight: "600",
+            }}
+          >
+            {item.label}
+          </Text>
+        </>
+      )}
+    </Glide>
+  );
+
   const content = () => (
     <>
       <If when={!isStacked() || showsList()}>
         <View
           style={{
-            width: isStacked() ? "100%" : 236,
+            width: isStacked() || isNarrow() ? "100%" : 236,
             flex: isStacked() ? 1 : undefined,
             backgroundColor: isStacked() ? undefined : "rgba(0,0,0,0.30)",
-            borderRightWidth: isStacked() ? 0 : 1,
+            borderRightWidth: isStacked() || isNarrow() ? 0 : 1,
             borderRightColor: GLASS.hairline,
-            paddingTop: isStacked() ? mobileTop() : 24,
+            borderBottomWidth: isNarrow() ? 1 : 0,
+            borderBottomColor: GLASS.hairline,
+            paddingTop: isStacked() ? mobileTop() : isNarrow() ? 18 : 24,
             paddingHorizontal: isStacked() ? MOBILE_EDGE : 14,
-            paddingBottom: isStacked() ? 0 : 14,
+            paddingBottom: isStacked() ? 0 : isNarrow() ? 10 : 14,
             gap: 12,
             flexShrink: isStacked() ? 1 : 0,
           }}
@@ -652,7 +695,7 @@ export function SettingsSheet() {
             <Text
               style={{
                 color: "#ffffff",
-                fontSize: 28,
+                fontSize: isNarrow() ? 22 : 28,
                 fontWeight: "700",
                 letterSpacing: -0.5,
                 paddingHorizontal: 6,
@@ -688,46 +731,21 @@ export function SettingsSheet() {
             />
           </View>
 
-          <If when={isStacked()} else={
-          <Scroll scrollbar={false} style={{ flex: 1 }}>
-            <Glide
-              items={filtered()}
-              value={settingsSection()}
-              onChange={(id) => {
-                settingsSection.set(id);
-                settingsSubView.set("root");
-              }}
-              radius={18}
-              testID={(item) => `settings-nav-${item.id}`}
-              label={(item) => item.label}
-              startsGroup={(item) => item.id === FIRST_OF_SECOND_GROUP}
-              style={{ flexDirection: "column", gap: 2 }}
-              itemStyle={{
-                height: 36,
-                paddingHorizontal: 13,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-              }}
-            >
-              {(item, marked) => (
-                <>
-                  <Icon name={item.icon} size={15} color={marked ? GLASS.ink : GLASS.icon} />
-                  <Text
-                    style={{
-                      color: marked ? GLASS.ink : GLASS.text,
-                      fontSize: 13,
-                      lineHeight: 18,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {item.label}
-                  </Text>
-                </>
-              )}
-            </Glide>
-          </Scroll>
-          }>
+          <If
+            when={isStacked()}
+            else={
+              <If
+                when={isNarrow()}
+                else={
+                  <Scroll scrollbar={false} style={{ flex: 1 }}>
+                    {sections()}
+                  </Scroll>
+                }
+              >
+                <Shelf>{sections()}</Shelf>
+              </If>
+            }
+          >
             <SectionList items={filtered()} />
           </If>
         </View>
@@ -736,8 +754,8 @@ export function SettingsSheet() {
         <View
           style={{
             flex: 1,
-            paddingTop: isStacked() ? mobileTop() : 26,
-            paddingHorizontal: isStacked() ? MOBILE_EDGE : 26,
+            paddingTop: isStacked() ? mobileTop() : isNarrow() ? 18 : 26,
+            paddingHorizontal: isStacked() ? MOBILE_EDGE : isNarrow() ? 20 : 26,
             paddingBottom: isStacked() ? 0 : 20,
             gap: isStacked() ? 14 : 18,
             position: "relative",
@@ -819,7 +837,7 @@ export function SettingsSheet() {
               shadow="0 28px 68px rgba(0,0,0,0.75)"
               style={{ width: 780, maxWidth: "96%", height: 600, maxHeight: "90%" }}
               surface={{
-                flexDirection: "row",
+                flexDirection: isNarrow() ? "column" : "row",
                 backgroundColor: GLASS.panel,
                 backgroundImage: GLASS.sheen,
                 borderWidth: 1,
