@@ -1,9 +1,10 @@
 import { backendPlayerEq, probeBackendServer } from "../services/audioBackend";
 import { clearSearchTimer, hydrateLibrary, loadTrendingFeed, recentTracks } from "./library";
 import { cleanupPlaybackTimers } from "./playback";
+import { startPhoneSession } from "./phoneSession";
 import { hydrateSettings, settings } from "./settings";
 import { clearHoverTimer, preloadGuess } from "./streams";
-import { clearToastTimer } from "./ui";
+import { clearToastTimer, isMobile } from "./ui";
 import { startUpdateChecks, stopUpdateChecks } from "./updates";
 
 export * from "./ui";
@@ -30,6 +31,7 @@ export async function hydrateAll() {
   if (hydrated) return;
   hydrated = true;
   await Promise.all([hydrateSettings(), hydrateLibrary()]);
+  if (isMobile()) startPhoneSession().catch(() => {});
   startUpdateChecks();
   probeBackendServer()
     .then((online) => {

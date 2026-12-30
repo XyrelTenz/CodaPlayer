@@ -219,3 +219,136 @@ test("on a phone a stream that does not play gets one other try", async () => {
   expect(bad.lookups).toEqual([false, true]);
   expect(bad.app.texts().join(" ")).toContain("Couldn't play “Waste Of Time”");
 });
+
+/** The app on a phone that plays by itself, as Android does: also with the app closed. */
+const openPlayingPhone = async (running: {} | null = null) => {
+  const state = {
+    active: true,
+    paused: false,
+    currentTime: 42,
+    duration: 185,
+    buffering: false,
+    ended: false,
+    volume: 0.82,
+    error: null as string | null,
+  };
+  const sessions: any[] = [];
+  const asked: string[] = [];
+  let obey: (command: string) => void = () => {};
+  const answer = () => JSON.stringify(state);
+  const app = await open("./App.tsx", {
+    storage: PLAYED,
+    width: 390,
+    height: 844,
+    platform: "android",
+    colorScheme: "dark",
+    modules: {
+      "coda-native": {
+        "AudioEngine.health": () => JSON.stringify({ ok: true, engine: "builtin", audio: true }),
+        "AudioEngine.attach": () => running && JSON.stringify({ ...running, state }),
+        "AudioEngine.nextRemote": () => new Promise((resolve) => (obey = resolve)),
+        "AudioEngine.setSession": (session: string) => void sessions.push(JSON.parse(session)),
+        "AudioEngine.state": answer,
+        "AudioEngine.setEq": answer,
+        "AudioEngine.stop": () => (asked.push("stop"), answer()),
+        "AudioEngine.setPaused": (paused: boolean) => {
+          asked.push(paused ? "pause" : "resume");
+          state.paused = paused;
+          return answer();
+        },
+        "AudioEngine.seek": (seconds: number) => {
+          asked.push(`seek ${seconds}`);
+          state.currentTime = seconds;
+          return answer();
+        },
+        "AudioEngine.load": () => {
+          asked.push("load");
+          Object.assign(state, { paused: false, ended: false, error: null, currentTime: 0 });
+          return answer();
+        },
+        "MusicCatalog.lyrics": () => null,
+        "MusicCatalog.trending": () => "[]",
+        "MusicCatalog.resting": () => true,
+        "MusicCatalog.resolve": () =>
+          JSON.stringify({ audioUrl: URL, directUrl: URL, sourceLabel: "Full" }),
+      },
+    },
+  });
+  const press = async (command: string) => {
+    obey(command);
+    await app.wait(400);
+  };
+  return { app, state, sessions, asked, press };
+};
+
+test("a phone is told what plays, and its controls work the player", async () => {
+  const { app, sessions, asked, press } = await openPlayingPhone();
+  expect(sessions).toEqual([]);
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(500);
+  expect(asked).toEqual(["load"]);
+  const first = sessions[0];
+  expect(first.queue[first.index].title).toBe("Waste Of Time");
+  expect(first.queue[first.index].lyrics).toBe(undefined);
+  expect(sessions.at(-1).playing).toBe(true);
+
+  await press("pause");
+  expect(asked.at(-1)).toBe("pause");
+  expect(sessions.at(-1).playing).toBe(false);
+  expect(app.shows("label:Play")).toBe(true);
+  await press("play");
+  expect(asked.at(-1)).toBe("resume");
+  await press("seek:60");
+  expect(asked.at(-1)).toBe("seek 60");
+  await press("next");
+  expect(asked.at(-1)).toBe("load");
+  expect(sessions.at(-1).index).toBe(1);
+});
+
+test("a song that the phone's player gives up on gets one other try", async () => {
+  const { app, state, asked } = await openPlayingPhone();
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(300);
+  state.error = "Player error 1";
+  await app.wait(500);
+  expect(asked.filter((a) => a === "load").length).toBe(2);
+  state.error = "Player error 1";
+  await app.wait(500);
+  expect(asked.filter((a) => a === "load").length).toBe(2);
+  expect(app.texts().join(" ")).toContain("Couldn't play “Waste Of Time”");
+});
+
+test("opened again, the app goes on with what played on without it", async () => {
+  const song = (id: string, title: string) => ({
+    id,
+    title,
+    artist: "Someone",
+    album: "Something",
+    duration: 185,
+    genre: "Pop",
+    moods: [],
+    plays: 0,
+    artVariant: "highway",
+    accentColors: ["#e88b35", "#354961", "#5a4b41"],
+    source: "youtube",
+    sourceId: id,
+  });
+  const { app, asked, sessions } = await openPlayingPhone({
+    queue: [song("one", "First Song"), song("two", "Second Song")],
+    index: 1,
+    playing: true,
+    shuffle: false,
+    repeat: "off",
+    autoplay: true,
+    sleepAt: 0,
+    started: ["two"],
+  });
+  await app.waitFor("id:mini-player");
+  await app.wait(500);
+  expect(app.texts()).toContain("Second Song");
+  expect(app.shows("id:card-recent-two")).toBe(true);
+  expect(app.shows("label:Pause")).toBe(true);
+  // It plays already: nothing starts, stops or jumps
+  expect(asked).toEqual([]);
+  expect(sessions.at(-1).playing).toBe(true);
+});

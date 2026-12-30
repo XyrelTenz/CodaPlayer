@@ -1,7 +1,7 @@
 import { signal } from "nsh";
 import { AudioEngine, MusicCatalog } from "coda-native";
 import type { MediaPage, SearchKind, SearchResults } from "../types/media";
-import type { Track } from "../types/music";
+import type { RepeatMode, Track } from "../types/music";
 
 export interface BackendHealth {
   ok: boolean;
@@ -193,6 +193,56 @@ export async function backendPlayerEq(
 export async function backendPlayerState(): Promise<BackendPlayerState | null> {
   try {
     return parseJson<BackendPlayerState>(await AudioEngine.state());
+  } catch {
+    return null;
+  }
+}
+
+/** What a phone needs to know to show what plays, and to play on once the app is closed. */
+export interface PhoneSession {
+  /** Left out while it is the same as last time. */
+  queue?: Track[];
+  index: number;
+  playing: boolean;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  autoplay: boolean;
+  /** When the sleep timer ends, in milliseconds since 1970; 0 without one. */
+  sleepAt: number;
+}
+
+/** What went on while there was no app to see it. */
+export interface RunningSession extends PhoneSession {
+  queue: Track[];
+  /** The songs that started meanwhile. */
+  started: string[];
+  state: BackendPlayerState;
+}
+
+let lastSession: Promise<unknown> = Promise.resolve();
+
+export function backendSetSession(session: PhoneSession) {
+  // One after the other: overtaking, an old one would undo a new one
+  lastSession = lastSession
+    .then(() => AudioEngine.setSession(JSON.stringify(session)))
+    .catch(() => {});
+}
+
+/** Settles once the phone knows of everything it was told. */
+export const backendSessionKnown = () => lastSession;
+
+export async function backendAttach(): Promise<RunningSession | null> {
+  try {
+    return parseJson<RunningSession>(await AudioEngine.attach());
+  } catch {
+    return null;
+  }
+}
+
+/** The next thing asked for outside the app, once it is; `null` when there will be nothing. */
+export async function backendNextRemote(): Promise<string | null> {
+  try {
+    return await AudioEngine.nextRemote();
   } catch {
     return null;
   }

@@ -340,7 +340,7 @@ export function AudioLabPane() {
           }}
         >
           <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 11.5 }}>
-            {backendServerOnline() && backendHealth()?.audio
+            {backendServerOnline() && backendHealth()?.engine === "native"
               ? "Enhanced audio active · live 10-band EQ"
               : "Built-in audio engine"}
           </Text>
@@ -350,7 +350,7 @@ export function AudioLabPane() {
               height: 7,
               borderRadius: 3.5,
               backgroundColor:
-                backendServerOnline() && backendHealth()?.audio
+                backendServerOnline() && backendHealth()?.engine === "native"
                   ? "#34d399"
                   : "rgba(255,255,255,0.3)",
             }}

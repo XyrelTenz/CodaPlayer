@@ -10,13 +10,13 @@ use nsh_core::prelude::*;
 use reqwest::Client;
 use tokio::sync::OnceCell;
 
-use crate::audio::MpvEngine;
+use crate::audio::Engine;
 use crate::models::HealthResponse;
 use crate::providers::{InnerTube, MusicProviders};
 
 struct NativeState {
     providers: MusicProviders,
-    mpv: MpvEngine,
+    engine: Engine,
     has_ffmpeg: bool,
     has_ffprobe: bool,
     has_ytdlp: bool,
@@ -27,7 +27,6 @@ static STATE: OnceCell<NativeState> = OnceCell::const_new();
 async fn get_state() -> &'static NativeState {
     STATE
         .get_or_init(|| async {
-            let has_mpv = config::has_bin("mpv").await;
             let has_ffmpeg = config::has_bin("ffmpeg").await;
             let has_ffprobe = config::has_bin("ffprobe").await;
             let has_ytdlp = config::has_bin("yt-dlp").await;
@@ -41,17 +40,35 @@ async fn get_state() -> &'static NativeState {
             let innertube = InnerTube::new(http.clone());
             innertube.warm_up();
             let providers = MusicProviders::new(http, innertube, has_ytdlp, has_ffprobe);
-            let mpv = MpvEngine::new(has_mpv);
+            #[cfg(target_os = "android")]
+            let engine = Engine::new();
+            #[cfg(not(target_os = "android"))]
+            let engine = Engine::new(config::has_bin("mpv").await);
 
             NativeState {
                 providers,
-                mpv,
+                engine,
                 has_ffmpeg,
                 has_ffprobe,
                 has_ytdlp,
             }
         })
         .await
+}
+
+/// Where a song streams from, as JSON.
+async fn find_stream(
+    source: Option<&str>,
+    source_id: Option<&str>,
+    title: &str,
+    artist: &str,
+    failed: bool,
+) -> Option<String> {
+    let providers = &get_state().await.providers;
+    let stream = providers
+        .resolve(source, source_id, title, artist, failed)
+        .await?;
+    serde_json::to_string(&stream).ok()
 }
 
 #[native_module("coda-native")]
@@ -70,12 +87,13 @@ impl AudioEngine {
         let s = get_state().await;
         let info = HealthResponse {
             ok: true,
-            engine: if s.mpv.available {
+            // Only mpv has the equalizer; a phone plays with what Android has
+            engine: if s.engine.available && cfg!(not(target_os = "android")) {
                 "native".to_string()
             } else {
                 "builtin".to_string()
             },
-            audio: s.mpv.available,
+            audio: s.engine.available,
             tiles_windows: config::tiles_windows(),
             ffmpeg: s.has_ffmpeg,
             ffprobe: s.has_ffprobe,
@@ -88,7 +106,7 @@ impl AudioEngine {
     /// Current playback state as JSON.
     pub async fn state() -> String {
         let s = get_state().await;
-        let st = s.mpv.snapshot().await;
+        let st = s.engine.snapshot().await;
         serde_json::to_string(&st).unwrap_or_else(|_| "{}".to_string())
     }
 
@@ -101,7 +119,7 @@ impl AudioEngine {
     ) -> Result<String, String> {
         let s = get_state().await;
         let st = s
-            .mpv
+            .engine
             .load(&url, start_at, volume, user_agent.as_deref())
             .await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
@@ -110,28 +128,28 @@ impl AudioEngine {
     /// Pauses or resumes playback.
     pub async fn set_paused(paused: bool) -> Result<String, String> {
         let s = get_state().await;
-        let st = s.mpv.set_paused(paused).await?;
+        let st = s.engine.set_paused(paused).await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
     /// Stops playback and resets position.
     pub async fn stop() -> Result<String, String> {
         let s = get_state().await;
-        let st = s.mpv.stop().await?;
+        let st = s.engine.stop().await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
     /// Seeks to a position in seconds.
     pub async fn seek(seconds: f64) -> Result<String, String> {
         let s = get_state().await;
-        let st = s.mpv.seek(seconds).await?;
+        let st = s.engine.seek(seconds).await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
     /// Sets playback volume in the `[0, 1]` range.
     pub async fn set_volume(volume: f64) -> Result<String, String> {
         let s = get_state().await;
-        let st = s.mpv.set_volume(volume).await?;
+        let st = s.engine.set_volume(volume).await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
     }
 
@@ -139,14 +157,41 @@ impl AudioEngine {
     pub async fn set_eq(bands_json: String, normalize: bool) -> Result<String, String> {
         let bands: Vec<f64> = serde_json::from_str(&bands_json).unwrap_or_default();
         let s = get_state().await;
-        let st = s.mpv.set_eq(&bands, Some(normalize)).await?;
+        let st = s.engine.set_eq(&bands, Some(normalize)).await?;
         serde_json::to_string(&st).map_err(|e| e.to_string())
+    }
+
+    /// Tells the phone what plays and what is up next, as JSON: for the controls that Android shows,
+    /// and to play on once the app is closed. Desktops have no use for it.
+    pub async fn set_session(session: String) {
+        #[cfg(target_os = "android")]
+        get_state().await.engine.set_session(session).await;
+        #[cfg(not(target_os = "android"))]
+        let _ = session;
+    }
+
+    /// For an app that just opened: the session that plays already, as JSON.
+    pub async fn attach() -> Option<String> {
+        #[cfg(target_os = "android")]
+        return get_state().await.engine.attach().await;
+        #[cfg(not(target_os = "android"))]
+        None
+    }
+
+    /// What is asked for next outside the app (in the notification, on the lock screen, on a
+    /// headset): "play", "pause", "next", "previous" or "seek:" with the seconds. Waits for it.
+    /// `None` when there will be nothing.
+    pub async fn next_remote() -> Option<String> {
+        #[cfg(target_os = "android")]
+        return get_state().await.engine.next_remote().await;
+        #[cfg(not(target_os = "android"))]
+        None
     }
 
     /// Terminates the audio engine process.
     pub async fn shutdown() {
         if let Some(s) = STATE.get() {
-            s.mpv.shutdown().await;
+            s.engine.shutdown().await;
         }
     }
 }
@@ -187,18 +232,7 @@ impl MusicCatalog {
         artist: String,
         failed: bool,
     ) -> Option<String> {
-        let s = get_state().await;
-        let res = s
-            .providers
-            .resolve(
-                source.as_deref(),
-                source_id.as_deref(),
-                &title,
-                &artist,
-                failed,
-            )
-            .await?;
-        serde_json::to_string(&res).ok()
+        find_stream(source.as_deref(), source_id.as_deref(), &title, &artist, failed).await
     }
 
     /// Whether lookups nobody asked for yet should wait: a music source turned some down.

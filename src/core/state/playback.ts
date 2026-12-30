@@ -10,8 +10,10 @@ import {
   backendPlayerStop,
   backendPlayerVolume,
   backendServerOnline,
+  backendSessionKnown,
   probeBackendServer,
   type BackendPlayerState,
+  type RunningSession,
 } from "../services/audioBackend";
 import type { LyricsFetchResult } from "../services/lyrics";
 import type { RepeatMode, Track } from "../types/music";
@@ -23,6 +25,7 @@ import {
   queuedTracks,
   recentTracks,
   recordPlay,
+  restoreSongs,
   totalListenedSeconds,
   trackMap,
   tracks,
@@ -30,7 +33,7 @@ import {
 } from "./library";
 import { settings } from "./settings";
 import { preloadStream, resolveStream } from "./streams";
-import { nowPlayingOpen, showPanel, showToast } from "./ui";
+import { isMobile, nowPlayingOpen, showPanel, showToast } from "./ui";
 
 export type AudioStatus =
   | "idle"
@@ -57,6 +60,8 @@ export const shuffle = signal(false);
 export const repeatMode = signal<RepeatMode>("off");
 export const sleepTimerMinutes = signal<SleepTimerMinutes>(0);
 export const sleepRemainingSeconds = signal(0);
+/** When the sleep timer ends, in milliseconds since 1970; 0 without one. */
+export const sleepAt = signal(0);
 
 export const currentTrack = computed<Track>(() => {
   return trackMap().get(currentTrackId()) ?? tracks()[0];
@@ -213,7 +218,7 @@ function followEngine(st: BackendPlayerState, askedAt: number): boolean {
   return true;
 }
 
-function startEnginePoll(trackId: string, runId: number) {
+function startEnginePoll(trackId: string, runId: number, onFail: (reason: string) => void) {
   stopEnginePoll();
   const pollOnce = async () => {
     if (runId !== playbackRunId || currentTrackId() !== trackId || !usingBackendEngine) {
@@ -233,6 +238,11 @@ function startEnginePoll(trackId: string, runId: number) {
         duration.set(st.duration);
         patchTrack(trackId, { duration: st.duration });
       }
+    }
+    if (st.error) {
+      stopEnginePoll();
+      onFail(st.error);
+      return;
     }
     if (st.ended) {
       stopEnginePoll();
@@ -321,6 +331,14 @@ function giveUp(track: Track, reason: string) {
   });
   showToast(`Couldn't play “${track.title}” right now. Try again in a bit.`);
 }
+
+/** What to do once a song stops playing by itself. `again`: this was its second try. */
+const songFailed = (track: Track, again: boolean) => (reason: string) => {
+  // Paused, it is looked up again once it plays on
+  if (!isPlaying()) disposePlayer();
+  else if (again || track.isLocal) giveUp(track, reason);
+  else startTrackAudio(track, true).catch(() => giveUp(track, reason));
+};
 
 /** `onFail` is called once, and not after another song took over. */
 function attachAudioPlayer(
@@ -444,10 +462,11 @@ async function startTrackAudio(track: Track, again = false) {
 
   hydrateLyricsInBackground(track).catch(() => {});
 
+  const onFail = songFailed(track, again);
   const tryLoadUrl = async (url: string, userAgent?: string) => {
     if (backendServerOnline() && backendHealth()?.audio) {
       audioStatus.set("buffering");
-      await lastSongPaused;
+      await Promise.all([lastSongPaused, backendSessionKnown()]);
       if (runId !== playbackRunId || currentTrackId() !== track.id) return true;
       const startAt = currentTime();
       const loaded = await backendPlayerLoad(url, startAt, muted() ? 0 : volume(), userAgent);
@@ -455,17 +474,12 @@ async function startTrackAudio(track: Track, again = false) {
       if (loaded?.active) {
         usingBackendEngine = true;
         if (currentTime() !== startAt) seekTo(currentTime());
-        startEnginePoll(track.id, runId);
+        startEnginePoll(track.id, runId, onFail);
         preloadStream(getTrack(nextTrackId() ?? ""));
         return true;
       }
     }
-    attachAudioPlayer(track.id, url, currentTime(), (reason) => {
-      // Paused, it is looked up again once it plays on
-      if (!isPlaying()) disposePlayer();
-      else if (again || track.isLocal) giveUp(track, reason);
-      else startTrackAudio(track, true).catch(() => giveUp(track, reason));
-    });
+    attachAudioPlayer(track.id, url, currentTime(), onFail);
     return true;
   };
 
@@ -587,7 +601,7 @@ export function togglePlayPause() {
   if (usingBackendEngine) {
     audioStatus.set("playing");
     backendPlayerPause(false).catch(() => {});
-    startEnginePoll(track.id, ++playbackRunId);
+    startEnginePoll(track.id, ++playbackRunId, songFailed(track, false));
     return;
   }
   if (activeAudioPlayer && track.audioUrl) {
@@ -601,6 +615,30 @@ export function togglePlayPause() {
   } else {
     startTrackAudio(track).catch(() => startSimClock());
   }
+}
+
+/** Takes over what the phone kept playing while the app was closed. */
+export function adoptSession(session: RunningSession) {
+  const { queue, state } = session;
+  const track = queue[session.index];
+  if (!track) return;
+  batch(() => {
+    restoreSongs(queue);
+    for (const id of session.started) recordPlay(id);
+    queueIds.set(queue.map((t) => t.id));
+    currentTrackId.set(track.id);
+    shuffle.set(session.shuffle);
+    repeatMode.set(session.repeat);
+    playerStarted.set(true);
+    duration.set(state.duration || track.duration || UNKNOWN_LENGTH_SECS);
+    isPlaying.set(!state.paused);
+    audioStatus.set(state.paused ? "paused" : "buffering");
+    setClockAnchor(state.currentTime, false, true);
+  });
+  usingBackendEngine = true;
+  if (session.sleepAt > Date.now()) startSleepTimer(session.sleepAt);
+  if (!state.paused) startEnginePoll(track.id, ++playbackRunId, songFailed(track, false));
+  hydrateLyricsInBackground(track).catch(() => {});
 }
 
 /** Puts the player away: the music stops, and nothing is up next. */
@@ -759,36 +797,41 @@ export function addToQueue(trackId: string) {
   showToast("Added to queue");
 }
 
+function stopSleepTimer() {
+  clearInterval(sleepHandle);
+  sleepHandle = undefined;
+  batch(() => {
+    sleepAt.set(0);
+    sleepRemainingSeconds.set(0);
+    sleepTimerMinutes.set(0);
+  });
+}
+
+function startSleepTimer(endsAt: number) {
+  clearInterval(sleepHandle);
+  const remaining = () => Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+  sleepAt.set(endsAt);
+  sleepRemainingSeconds.set(remaining());
+  sleepHandle = setInterval(() => {
+    sleepRemainingSeconds.set(remaining());
+    if (remaining() > 0) return;
+    stopSleepTimer();
+    if (isPlaying()) togglePlayPause();
+    showToast("Sleep timer paused playback");
+  }, 1000);
+}
+
 export function cycleSleepTimer() {
   const order: SleepTimerMinutes[] = [0, 15, 30, 60];
   const next = order[(order.indexOf(sleepTimerMinutes()) + 1) % order.length];
-  sleepTimerMinutes.set(next);
-  if (sleepHandle !== undefined) {
-    clearInterval(sleepHandle);
-    sleepHandle = undefined;
-  }
   if (next === 0) {
-    sleepRemainingSeconds.set(0);
+    stopSleepTimer();
     showToast("Sleep timer off");
     return;
   }
-  sleepRemainingSeconds.set(next * 60);
+  sleepTimerMinutes.set(next);
+  startSleepTimer(Date.now() + next * 60_000);
   showToast(`Sleep timer set for ${next}m`);
-  sleepHandle = setInterval(() => {
-    const rem = sleepRemainingSeconds() - 1;
-    if (rem <= 0) {
-      sleepRemainingSeconds.set(0);
-      sleepTimerMinutes.set(0);
-      if (sleepHandle !== undefined) {
-        clearInterval(sleepHandle);
-        sleepHandle = undefined;
-      }
-      if (isPlaying()) togglePlayPause();
-      showToast("Sleep timer paused playback");
-    } else {
-      sleepRemainingSeconds.set(rem);
-    }
-  }, 1000);
 }
 
 export async function shareTrack(track: Track) {
@@ -812,9 +855,8 @@ export function cleanupPlaybackTimers() {
   stopSimTimer();
   stopEnginePoll();
   stopLyricClock();
-  usingBackendEngine = false;
-  backendPlayerStop().catch(() => {});
-  backendPlayerShutdown().catch(() => {});
+  // A phone plays on without the app
+  if (!isMobile()) stopBackendPlayback();
   if (activeAudioPlayer) {
     try {
       activeAudioPlayer.pause();

@@ -12,3 +12,19 @@ reqwest = { version = "0.12.28", default-features = false, features = ["json", "
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "process", "io-util", "sync", "time", "fs"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+ndk-context = "0.1.1"
+
+# The phone's player, which plays on without the app's screen: see android/build.sh
+[package.metadata.nsh.android]
+libraries = ["android/playback.jar"]
+permissions = [
+  "android.permission.FOREGROUND_SERVICE",
+  "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+  "android.permission.WAKE_LOCK",
+]
+application = [
+  '<service android:name="xyrel.codaplayer.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />',
+]
