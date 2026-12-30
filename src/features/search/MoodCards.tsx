@@ -1,6 +1,7 @@
 import { Text, View, windowSize } from "nsh";
 import { GENRE_CARDS, MOOD_CARDS } from "../../core/data/catalog";
 import {
+  MOBILE_EDGE,
   activeSearchFilter,
   isMobile,
   performOnlineSearch,
@@ -12,6 +13,13 @@ import type { MoodCard } from "../../core/types/music";
 import { AlbumArt } from "../../shared/components/AlbumArt";
 import { SectionTitle } from "../../shared/components/Page";
 import { GLASS } from "../../shared/glass";
+
+const gridGap = () => (isMobile() ? 10 : 12);
+/** In points on a phone: two shares of its width and the gap can add up to more than a row. */
+const phoneCardWidth = () =>
+  Math.floor((windowSize().width - MOBILE_EDGE * 2 - gridGap()) / 2);
+/** Whether covers of the usual size would be on the longer names. */
+const isTight = () => phoneCardWidth() < 176;
 
 /** Covers of two songs in this mood, thrown on the card's right side. */
 function MoodCovers(props: { mood: string; from: number }) {
@@ -25,13 +33,13 @@ function MoodCovers(props: { mood: string; from: number }) {
     <Each of={picked()} key={(track) => track.id}>
       {(track, index) => {
         const inFront = () => index() === picked().length - 1;
-        const size = () => (inFront() ? 50 : 44);
+        const size = () => (isTight() ? (inFront() ? 44 : 38) : inFront() ? 50 : 44);
         return (
           <View
             accessibilityElementsHidden
             style={{
               position: "absolute",
-              right: inFront() ? 9 : 46,
+              right: inFront() ? 9 : isTight() ? 37 : 46,
               top: inFront() ? 25 : 14,
               borderRadius: 11,
               transform: [{ rotate: inFront() ? "-4deg" : "-17deg" }],
@@ -53,7 +61,7 @@ function MoodCovers(props: { mood: string; from: number }) {
   );
 }
 
-function CategoryCard(props: { card: MoodCard; fullWidth: boolean; covers?: number }) {
+function CategoryCard(props: { card: MoodCard; covers?: number }) {
   const active = () => activeSearchFilter() === props.card.matchTag;
   return (
     <View
@@ -70,7 +78,7 @@ function CategoryCard(props: { card: MoodCard; fullWidth: boolean; covers?: numb
         }
       }}
       style={{
-        width: props.fullWidth ? "100%" : isMobile() ? "48.6%" : "47.8%",
+        width: isMobile() ? phoneCardWidth() : "47.8%",
         height: isMobile() ? 76 : 92,
         borderRadius: isMobile() ? 16 : 22,
         padding: isMobile() ? 14 : 16,
@@ -146,12 +154,12 @@ export function MoodCards() {
             flexDirection: "row",
             flexWrap: "wrap",
             justifyContent: "space-between",
-            gap: isMobile() ? 10 : 12,
+            gap: gridGap(),
           }}
         >
           <Each of={MOOD_CARDS} key={(c) => c.id}>
             {(card, index) => (
-              <CategoryCard card={card()} fullWidth={windowSize().width < 360} covers={index()} />
+              <CategoryCard card={card()} covers={index()} />
             )}
           </Each>
         </View>
@@ -164,11 +172,11 @@ export function MoodCards() {
             flexDirection: "row",
             flexWrap: "wrap",
             justifyContent: "space-between",
-            gap: isMobile() ? 10 : 12,
+            gap: gridGap(),
           }}
         >
           <Each of={GENRE_CARDS} key={(c) => c.id}>
-            {(card) => <CategoryCard card={card()} fullWidth={windowSize().width < 360} />}
+            {(card) => <CategoryCard card={card()} />}
           </Each>
         </View>
       </View>

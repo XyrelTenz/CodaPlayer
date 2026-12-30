@@ -36,6 +36,18 @@ test("a phone keeps its layout however wide, and a desktop its own however narro
   }
 });
 
+test("moods are two in a row on every phone", async () => {
+  for (const width of [320, 360, 393, 430]) {
+    const app = await openPhone(width);
+    await app.press("id:tab-search");
+    await app.wait(700);
+    const card = (mood: string) => app.layout(`label:Filter by ${mood}`)!;
+    expect(card("Commute").y).toBe(card("Chill").y);
+    expect(card("Commute").x + card("Commute").width).toBeLessThanOrEqual(width - 16);
+    expect(card("Energize").y).toBeGreaterThan(card("Chill").y);
+  }
+});
+
 test("the profile is a screen, and the settings another behind it", async () => {
   const app = await openPhone();
   await app.press("id:tab-profile");
