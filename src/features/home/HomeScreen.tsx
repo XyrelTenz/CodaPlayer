@@ -17,6 +17,7 @@ import {
   recentTracks,
   settings,
   sidebarExpanded,
+  songsToTry,
   togglePlayPause,
   tracks,
   trendingTracks,
@@ -99,7 +100,7 @@ function TrackCard(props: {
           }}
         >
           {props.showPlays
-            ? `${props.track.artist} · ${props.track.plays} plays`
+            ? `${props.track.artist} · ${props.track.plays} ${props.track.plays === 1 ? "play" : "plays"}`
             : props.track.artist}
         </Text>
       </View>
@@ -141,8 +142,11 @@ export function HomeScreen() {
     return 140;
   };
 
+  const hasHistory = () => recentTracks().length > 0;
   const heroTracks = () =>
-    HERO_TRACK_IDS.map((id) => getTrack(id)).filter((t): t is Track => Boolean(t));
+    hasHistory()
+      ? recentTracks().slice(0, HERO_TRACK_IDS.length)
+      : HERO_TRACK_IDS.map((id) => getTrack(id)).filter((t): t is Track => Boolean(t));
 
   const heroTrack = () => {
     const list = heroTracks();
@@ -153,8 +157,6 @@ export function HomeScreen() {
   const heroMotion = createKeyedEntrance(heroIndex, 420);
 
   const isHeroPlaying = () => currentTrackId() === heroTrack().id && isPlaying();
-
-  const jumpBackIn = () => [...tracks()].reverse().slice(0, 8);
 
   return (
     <Scroll
@@ -265,7 +267,7 @@ export function HomeScreen() {
                 numberOfLines: 1,
               }}
             >
-              Continue {heroTrack().title}
+              {hasHistory() ? "Continue" : "Start with"} {heroTrack().title}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}>
               <PillButton
@@ -277,7 +279,11 @@ export function HomeScreen() {
                 onMouseEnter={() => preloadOnHover(heroTrack())}
                 onPress={() => {
                   if (currentTrackId() === heroTrack().id) togglePlayPause();
-                  else playTrack(heroTrack().id);
+                  else {
+                    playTrack(heroTrack().id);
+                    // It is the last played song now, and those come first
+                    heroIndex.set(0);
+                  }
                 }}
               />
             </View>
@@ -325,23 +331,27 @@ export function HomeScreen() {
           gap: 30,
         }}
       >
-        <View style={{ gap: 14 }}>
-          <SectionTitle title="Recently played" />
-          <Shelf>
-            <Each of={recentTracks()} key={(t) => `recent-${t.id}`}>
-              {(track) => <TrackCard track={track()} shelfKey="recent" size={cardSize()} />}
-            </Each>
-          </Shelf>
-        </View>
+        <If when={recentTracks().length > 0}>
+          <View style={{ gap: 14 }}>
+            <SectionTitle title="Recently played" />
+            <Shelf>
+              <Each of={recentTracks()} key={(t) => `recent-${t.id}`}>
+                {(track) => <TrackCard track={track()} shelfKey="recent" size={cardSize()} />}
+              </Each>
+            </Shelf>
+          </View>
+        </If>
 
-        <View style={{ gap: 14 }}>
-          <SectionTitle title="Most played" />
-          <Shelf>
-            <Each of={mostPlayedTracks()} key={(t) => `most-${t.id}`}>
-              {(track) => <TrackCard track={track()} shelfKey="most" size={cardSize()} showPlays />}
-            </Each>
-          </Shelf>
-        </View>
+        <If when={mostPlayedTracks().length > 0}>
+          <View style={{ gap: 14 }}>
+            <SectionTitle title="Most played" />
+            <Shelf>
+              <Each of={mostPlayedTracks()} key={(t) => `most-${t.id}`}>
+                {(track) => <TrackCard track={track()} shelfKey="most" size={cardSize()} showPlays />}
+              </Each>
+            </Shelf>
+          </View>
+        </If>
 
         <If when={trendingTracks().length > 0}>
           <View style={{ gap: 14 }}>
@@ -361,14 +371,16 @@ export function HomeScreen() {
           </View>
         </If>
 
-        <View style={{ gap: 14 }}>
-          <SectionTitle title="Jump back in" />
-          <Shelf>
-            <Each of={jumpBackIn()} key={(t) => `jump-${t.id}`}>
-              {(track) => <TrackCard track={track()} shelfKey="jump" size={cardSize()} />}
-            </Each>
-          </Shelf>
-        </View>
+        <If when={songsToTry().length > 0}>
+          <View style={{ gap: 14 }}>
+            <SectionTitle title="Songs to try" />
+            <Shelf>
+              <Each of={songsToTry()} key={(t) => `try-${t.id}`}>
+                {(track) => <TrackCard track={track()} shelfKey="try" size={cardSize()} />}
+              </Each>
+            </Shelf>
+          </View>
+        </If>
       </View>
     </Scroll>
   );

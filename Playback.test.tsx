@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { PLAYED } from "./src/testing/history";
 
 const LINE = "Every streetlight painting amber on the hood";
 const URL = "https://stream.test/song";
@@ -19,6 +20,7 @@ const openBuffering = async (found: () => boolean = () => true, clock?: {}) => {
   };
   const loads: number[] = [];
   const app = await open("./App.tsx", {
+    storage: PLAYED,
     width: 1280,
     height: 760,
     platform: "linux",
@@ -146,6 +148,7 @@ test("lyrics neither run ahead nor jump back while a seek waits for its sound", 
 const openPhone = async (resolve: (failed: boolean) => string | null) => {
   const lookups: boolean[] = [];
   const app = await open("./App.tsx", {
+    storage: PLAYED,
     width: 390,
     height: 844,
     platform: "android",

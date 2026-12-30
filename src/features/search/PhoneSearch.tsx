@@ -27,6 +27,7 @@ import {
   searchOpen,
   searchQuery,
   showView,
+  songsToTry,
 } from "../../core/state";
 import { Icon, type IconName } from "../../shared/components/Icons";
 import { PageTitle, RoundButton, TrackLength, TrackRow } from "../../shared/components/Page";
@@ -103,6 +104,7 @@ function PastSearch(props: { term: string; onUse: (term: string) => void }) {
 
 /** Before a word is typed: what was looked for, and what is heard the most. */
 function Suggestions(props: { onUse: (term: string) => void }) {
+  const hasPlayed = () => mostPlayedTracks().length > 0;
   return (
     <View testID="search-suggestions" style={{ gap: 28 }}>
       <If when={searchHistory().length > 0}>
@@ -114,8 +116,8 @@ function Suggestions(props: { onUse: (term: string) => void }) {
         </View>
       </If>
       <View>
-        <GridTitle title="Played the most" />
-        <Each of={mostPlayedTracks()} key={(track) => track.id}>
+        <GridTitle title={hasPlayed() ? "Played the most" : "Songs to try"} />
+        <Each of={hasPlayed() ? mostPlayedTracks() : songsToTry()} key={(track) => track.id}>
           {(track) => (
             <TrackRow
               track={track()}

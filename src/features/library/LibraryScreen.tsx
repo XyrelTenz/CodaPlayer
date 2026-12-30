@@ -1,17 +1,16 @@
 import { Text, View, windowSize, type JSX } from "nsh";
-import { STATS_FAN_TRACK_IDS } from "../../core/data/catalog";
 import { createKeyedEntrance } from "../../core/motion";
 import {
   activeMatugen,
   createPlaylistOpen,
   formattedListenedTime,
-  getTrack,
   importLocalAudioFiles,
   isLiked,
   isMobile,
   libraryTab,
   likedTracks,
   localTracks,
+  mostPlayedTracks,
   playTrack,
   preloadOnHover,
   playlists,
@@ -19,7 +18,6 @@ import {
   showView,
   toggleLike,
   totalPlays,
-  tracks,
 } from "../../core/state";
 import type { LibraryTab, Track } from "../../core/types/music";
 import { formatTime } from "../../core/utils/format";
@@ -155,6 +153,23 @@ function SongList(props: { tracks: Track[] }) {
   );
 }
 
+function PlayedLately() {
+  return (
+    <If
+      when={recentTracks().length > 0}
+      else={
+        <EmptyState
+          icon="clock"
+          title="Nothing played yet"
+          text="Songs you play show up here, the last one first."
+        />
+      }
+    >
+      <SongList tracks={recentTracks()} />
+    </If>
+  );
+}
+
 export function LibraryScreen() {
   const winW = () => windowSize().width || 1280;
   const isTwoByTwo = () => winW() < 920;
@@ -163,10 +178,9 @@ export function LibraryScreen() {
 
   const tabMotion = createKeyedEntrance(libraryTab, 240);
 
-  const fanTracks = () =>
-    STATS_FAN_TRACK_IDS.map((id) => getTrack(id)).filter((t): t is Track => Boolean(t));
-
-  const peekTrack = () => getTrack("waste-of-time") ?? tracks()[0];
+  const fanTracks = () => mostPlayedTracks().slice(0, 4);
+  const topArtists = () =>
+    [...new Set(mostPlayedTracks().map((t) => t.artist))].slice(0, 3).join(" · ");
 
   const cardWidth = () => (isTwoByTwo() ? "47%" : "23.4%");
   const songs = (n: number) => `${n} ${n === 1 ? "song" : "songs"}`;
@@ -255,14 +269,14 @@ export function LibraryScreen() {
           >
             <View style={{ gap: 16, flex: isStackedStats() ? undefined : 1, minWidth: 0 }}>
               <Text style={{ color: GLASS.cream, fontSize: 13, fontWeight: "600" }}>
-                DECEMBER 2026 so far
+                YOUR LISTENING so far
               </Text>
               <View style={{ flexDirection: "row", alignItems: "flex-end", gap: isMobile() ? 26 : 32 }}>
                 <Stat value={String(totalPlays())} label="plays" />
                 <Stat value={formattedListenedTime()} label="listened" />
               </View>
               <Text style={{ color: GLASS.textQuiet, fontSize: 13, numberOfLines: 1 }}>
-                Most played: FM Static · Alan Walker · Au/Ra
+                {topArtists() ? `Most played: ${topArtists()}` : "Songs you play are counted here."}
               </Text>
             </View>
 
@@ -318,29 +332,33 @@ export function LibraryScreen() {
             <OverviewCard
               icon="clock"
               title="Played lately"
-              count={songs(tracks().length + 36)}
+              count={recentTracks().length === 0 ? "No songs yet" : songs(recentTracks().length)}
               width={cardWidth()}
               onPress={() => libraryTab.set("history")}
             >
-              <View
-                style={{
-                  position: "absolute",
-                  right: -10,
-                  top: -10,
-                  transform: [{ rotate: "9deg" }],
-                  borderRadius: 16,
-                  boxShadow: "0 10px 24px rgba(0, 0, 0, 0.45)",
-                  pointerEvents: "none",
-                }}
-              >
-                <AlbumArt track={peekTrack()} width={84} height={84} borderRadius={16} />
-              </View>
+              <Each of={recentTracks().slice(0, 1)} key={(t) => t.id}>
+                {(track) => (
+                  <View
+                    style={{
+                      position: "absolute",
+                      right: -10,
+                      top: -10,
+                      transform: [{ rotate: "9deg" }],
+                      borderRadius: 16,
+                      boxShadow: "0 10px 24px rgba(0, 0, 0, 0.45)",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <AlbumArt track={track()} width={84} height={84} borderRadius={16} />
+                  </View>
+                )}
+              </Each>
             </OverviewCard>
             <OverviewCard
               icon="folder"
               title="From devices"
               count={
-                localTracks().length === 0 ? "0 playlists" : `${localTracks().length} local tracks`
+                localTracks().length === 0 ? "No files yet" : songs(localTracks().length)
               }
               width={cardWidth()}
               onPress={() => libraryTab.set("devices")}
@@ -349,7 +367,7 @@ export function LibraryScreen() {
 
           <View style={{ gap: 10 }}>
             <SectionTitle title="Played lately" />
-            <SongList tracks={recentTracks()} />
+            <PlayedLately />
           </View>
         </If>
 
@@ -443,7 +461,7 @@ export function LibraryScreen() {
         <If when={libraryTab() === "history"}>
           <View style={{ gap: 12 }}>
             <SectionTitle title="History" />
-            <SongList tracks={recentTracks()} />
+            <PlayedLately />
           </View>
         </If>
 

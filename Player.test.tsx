@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { PLAYED } from "./src/testing/history";
 
 const FIRST = "Late night static humming down the wire";
 const LINE = "Every streetlight painting amber on the hood";
@@ -30,6 +31,7 @@ const openPlayer = async (width: number, height: number, songFound = true) => {
   // The lyrics are the same lines as the song already has
   const online = { song: songFound, lyrics: false };
   const app = await open("./App.tsx", {
+    storage: PLAYED,
     network: {
       "*": (request) => {
         if (!online.lyrics || !request.url.includes("lrclib.net")) return { status: 404 };

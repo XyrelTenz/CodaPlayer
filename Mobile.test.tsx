@@ -1,7 +1,8 @@
 import { expect, open, test } from "nsh/test";
+import { PLAYED } from "./src/testing/history";
 
 const openOn = (platform: "android" | "linux", width: number, height: number) =>
-  open("./App.tsx", { width, height, platform, colorScheme: "dark" });
+  open("./App.tsx", { width, height, platform, colorScheme: "dark", storage: PLAYED });
 const openPhone = (width = 390, height = 844) => openOn("android", width, height);
 
 test("a phone has a tab bar of four in place of the sidebar", async () => {
@@ -148,6 +149,7 @@ test("the mini player grows into the player and goes back into itself", async ()
 test("nothing to read or press is under the status bar or the home handle", async () => {
   const area = { top: 52, bottom: 24 };
   const app = await open("./App.tsx", {
+    storage: PLAYED,
     width: 390,
     height: 844,
     platform: "android",

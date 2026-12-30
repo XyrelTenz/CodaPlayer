@@ -1,25 +1,27 @@
 import { Storage, batch, computed, signal } from "nsh";
-import { INITIAL_SEARCH_HISTORY, INITIAL_TRACKS, RECENT_PLAYED_IDS } from "../data/catalog";
+import { INITIAL_TRACKS } from "../data/catalog";
 import { backendResting } from "../services/audioBackend";
 import { pickSongs } from "../services/localFiles";
 import { fetchAudiusTrending, searchCatalog } from "../services/musicApi";
 import type { SearchKind, SearchResults } from "../types/media";
 import type { ArtVariant, Playlist, Track } from "../types/music";
 import { formatHoursMinutes } from "../utils/format";
+import { withoutPresets, type SavedLibrary } from "./savedLibrary";
 import { showToast } from "./ui";
 
+const MAX_RECENTS = 50;
 const STORAGE_LIBRARY_KEY = "codaplayer.library.v1";
 
 export const tracks = signal<Track[]>(INITIAL_TRACKS);
 /** What was queued from a page; a song joins `tracks` once it plays. */
 export const queuedTracks = signal<Track[]>([]);
-export const recentPlayedIds = signal<string[]>(RECENT_PLAYED_IDS);
+export const recentPlayedIds = signal<string[]>([]);
 export const likedIds = signal<string[]>([]);
 export const playlists = signal<Playlist[]>([]);
 export const downloadedIds = signal<string[]>([]);
 
 export const searchQuery = signal("");
-export const searchHistory = signal<string[]>(INITIAL_SEARCH_HISTORY);
+export const searchHistory = signal<string[]>([]);
 export const activeSearchFilter = signal<string | null>(null);
 export const searchLoading = signal(false);
 export const searchError = signal<string | null>(null);
@@ -28,8 +30,8 @@ export const searchResults = signal<SearchResults | null>(null);
 export const trendingTracks = signal<Track[]>([]);
 export const trendingLoading = signal(false);
 
-export const totalPlays = signal(64);
-export const totalListenedSeconds = signal(3 * 3600 + 33 * 60);
+export const totalPlays = signal(0);
+export const totalListenedSeconds = signal(0);
 
 let searchRunId = 0;
 let searchDebounceTimer: number | undefined;
@@ -45,12 +47,13 @@ export function clearSearchTimer() {
 export function upsertTrack(track: Track) {
   tracks.update((list) => {
     const idx = list.findIndex((t) => t.id === track.id);
-    if (idx === -1) return [track, ...list];
+    // `plays` counts the user's own; what a source says is how often everyone played it
+    if (idx === -1) return [{ ...track, plays: 0 }, ...list];
     const existing = list[idx];
     const merged: Track = {
       ...existing,
       ...track,
-      plays: Math.max(existing.plays, track.plays),
+      plays: existing.plays,
       lyrics: track.lyrics?.length ? track.lyrics : existing.lyrics,
       lyricsLoaded: track.lyricsLoaded || existing.lyricsLoaded,
       lyricsSync: track.lyricsSync ?? existing.lyricsSync,
@@ -164,7 +167,19 @@ export const recentTracks = computed<Track[]>(() => {
 });
 
 export const mostPlayedTracks = computed<Track[]>(() => {
-  return [...tracks()].sort((a, b) => b.plays - a.plays).slice(0, 8);
+  return tracks()
+    .filter((t) => t.plays > 0)
+    .sort((a, b) => b.plays - a.plays)
+    .slice(0, 8);
+});
+
+/** For someone who has not played much yet. */
+export const songsToTry = computed<Track[]>(() => {
+  const map = trackMap();
+  return INITIAL_TRACKS.map((t) => map.get(t.id) ?? t)
+    .filter((t) => t.plays === 0)
+    .reverse()
+    .slice(0, 8);
 });
 
 export const likedTracks = computed<Track[]>(() => {
@@ -198,7 +213,7 @@ export function toggleDownload(trackId: string) {
 
 export function recordPlay(trackId: string) {
   batch(() => {
-    recentPlayedIds.update((ids) => [trackId, ...ids.filter((id) => id !== trackId)]);
+    recentPlayedIds.update((ids) => [trackId, ...ids.filter((id) => id !== trackId)].slice(0, MAX_RECENTS));
     tracks.update((list) => list.map((t) => (t.id === trackId ? { ...t, plays: t.plays + 1 } : t)));
     totalPlays.update((n) => n + 1);
   });
@@ -250,6 +265,7 @@ export function removeSearchHistory(term: string) {
 export function resetLocalStats() {
   totalPlays.set(0);
   totalListenedSeconds.set(0);
+  tracks.update((list) => list.map((t) => (t.plays > 0 ? { ...t, plays: 0 } : t)));
   showToast("Local listening stats cleared");
   persistLibrary();
 }
@@ -313,33 +329,64 @@ export async function importLocalAudioFiles(mode: "files" | "folder") {
   }
 }
 
+/** What is worth keeping of a song: its stream expires, and its lyrics are looked up again. */
+export function songToKeep(track: Track): Track {
+  const {
+    audioUrl: _url,
+    userAgent: _agent,
+    streamResolved: _resolved,
+    lyrics: _lyrics,
+    lyricsLoaded: _loaded,
+    lyricsSync: _sync,
+    lyricsSource: _source,
+    ...song
+  } = track;
+  return song;
+}
+
 export function persistLibrary() {
-  const payload = {
+  const listed = new Set([
+    ...recentPlayedIds(),
+    ...likedIds(),
+    ...downloadedIds(),
+    ...playlists().flatMap((p) => p.trackIds),
+  ]);
+  const payload: SavedLibrary = {
+    version: 2,
     likedIds: likedIds(),
     playlists: playlists(),
     downloadedIds: downloadedIds(),
     searchHistory: searchHistory(),
     totalPlays: totalPlays(),
     totalListenedSeconds: Math.floor(totalListenedSeconds()),
-    recentPlayedIds: recentPlayedIds().slice(0, 20),
+    recentPlayedIds: recentPlayedIds(),
+    // The app may read the files the user picked only until it is closed
+    songs: [...trackMap().values()]
+      .filter((t) => !t.isLocal && (t.plays > 0 || listed.has(t.id)))
+      .map(songToKeep),
   };
   Storage.setItem(STORAGE_LIBRARY_KEY, JSON.stringify(payload)).catch(() => {});
+}
+
+/** Puts songs back that were kept, without losing what the app knows of them by now. */
+export function restoreSongs(songs: Track[]) {
+  tracks.update((list) => {
+    const known = new Map(list.map((t) => [t.id, t]));
+    const kept = new Map(songs.map((t) => [t.id, t]));
+    return [
+      ...songs.filter((t) => !known.has(t.id)),
+      ...list.map((t) => ({ ...t, ...kept.get(t.id) })),
+    ];
+  });
 }
 
 export async function hydrateLibrary() {
   try {
     const raw = await Storage.getItem(STORAGE_LIBRARY_KEY);
     if (!raw) return;
-    const saved = JSON.parse(raw) as Partial<{
-      likedIds: string[];
-      playlists: Playlist[];
-      downloadedIds: string[];
-      searchHistory: string[];
-      totalPlays: number;
-      totalListenedSeconds: number;
-      recentPlayedIds: string[];
-    }>;
+    const saved = withoutPresets(JSON.parse(raw) as Partial<SavedLibrary>);
     batch(() => {
+      if (Array.isArray(saved.songs)) restoreSongs(saved.songs);
       if (Array.isArray(saved.likedIds)) likedIds.set(saved.likedIds);
       if (Array.isArray(saved.playlists)) playlists.set(saved.playlists);
       if (Array.isArray(saved.downloadedIds)) downloadedIds.set(saved.downloadedIds);
@@ -348,9 +395,7 @@ export async function hydrateLibrary() {
       if (typeof saved.totalListenedSeconds === "number") {
         totalListenedSeconds.set(saved.totalListenedSeconds);
       }
-      if (Array.isArray(saved.recentPlayedIds) && saved.recentPlayedIds.length > 0) {
-        recentPlayedIds.set(saved.recentPlayedIds);
-      }
+      if (Array.isArray(saved.recentPlayedIds)) recentPlayedIds.set(saved.recentPlayedIds);
     });
   } catch {}
 }

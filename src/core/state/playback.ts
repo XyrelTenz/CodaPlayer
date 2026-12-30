@@ -1,5 +1,4 @@
 import { AudioPlayer, Clipboard, batch, computed, signal } from "nsh";
-import { QUEUE_DEFAULT_IDS } from "../data/catalog";
 import { fetchLyricsForTrack } from "../services/musicApi";
 import {
   backendHealth,
@@ -22,6 +21,7 @@ import {
   getTrack,
   patchTrack,
   queuedTracks,
+  recentTracks,
   recordPlay,
   totalListenedSeconds,
   trackMap,
@@ -41,10 +41,10 @@ export type AudioStatus =
   | "preview-clock"
   | "error";
 
-export const currentTrackId = signal<string>("far-away");
+export const currentTrackId = signal<string>("");
 /** Whether anything was played since the app opened: until then there is no player to show. */
 export const playerStarted = signal(false);
-export const queueIds = signal<string[]>(QUEUE_DEFAULT_IDS);
+export const queueIds = signal<string[]>([]);
 export const isPlaying = signal(false);
 export const audioStatus = signal<AudioStatus>("idle");
 export const audioError = signal<string | null>(null);
@@ -526,7 +526,11 @@ export function playTrack(trackId: string, openQueue = false) {
     isPlaying.set(true);
     audioStatus.set(track.streamResolved && track.audioUrl ? "buffering" : "resolving");
     audioError.set(null);
-    if (!queueIds().includes(track.id)) queueIds.update((q) => [track.id, ...q]);
+    if (!queueIds().includes(track.id)) {
+      // Something has to follow it: the other songs there are
+      const next = queueIds().length > 0 ? queueIds() : tracks().filter((t) => !t.isLocal).map((t) => t.id);
+      queueIds.set([track.id, ...next.filter((id) => id !== track.id)]);
+    }
     if (openQueue) {
       nowPlayingOpen.set(true);
       showPanel("queue");
@@ -555,6 +559,10 @@ export function playAll(list: Track[], start: number | "inOrder" | "shuffled") {
 }
 
 export function togglePlayPause() {
+  if (!currentTrackId()) {
+    playTrack((recentTracks()[0] ?? tracks()[0]).id);
+    return;
+  }
   const track = currentTrack();
   if (isPlaying()) {
     ++playbackRunId;
