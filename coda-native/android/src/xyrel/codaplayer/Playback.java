@@ -42,6 +42,11 @@ public final class Playback {
     private static final int MAX_COVER_BYTES = 8 * 1024 * 1024;
     /** Songs in a row that cannot be played before it stops trying, with nobody there to see. */
     private static final int MAX_FAILURES = 3;
+    /**
+     * A stream that has not started by now is likely refused: Android asks for it again for half a
+     * minute before it says so. Another one is found sooner.
+     */
+    private static final long START_WITHIN_MS = 7000;
     /** Paused this long without a screen, it is over. */
     private static final long FORGET_AFTER_MS = 10 * 60 * 1000;
     /** Further into a song than this, "previous" goes to its start. */
@@ -99,6 +104,8 @@ public final class Playback {
     private int seekWhenReady;
     private float volume = 1;
     private String error;
+    /** The song whose stream did not start in time. Its next one gets all the time it needs. */
+    private String tooSlow;
     private boolean hasFocus;
     private boolean resumesWithFocus;
     private boolean hearsUnplugging;
@@ -230,7 +237,17 @@ public final class Playback {
         } catch (Exception e) {
             main.post(() -> failed(asked, String.valueOf(e.getMessage())));
         }
+        if (!playingId().equals(tooSlow)) {
+            main.postDelayed(() -> giveUpWaiting(asked), START_WITHIN_MS);
+        }
         playingChanged();
+    }
+
+    private synchronized void giveUpWaiting(int asked) {
+        if (asked != run || prepared || error != null) return;
+        String song = playingId();
+        failed(asked, "Not started in time");
+        tooSlow = song;
     }
 
     private void ready(int asked) {
@@ -239,6 +256,7 @@ public final class Playback {
             prepared = true;
             buffering = false;
             triedAgain = false;
+            tooSlow = null;
             failures = 0;
             if (seekWhenReady > 0) player.seekTo(seekWhenReady, MediaPlayer.SEEK_CLOSEST);
             if (wantsPlay) player.start();
@@ -258,6 +276,7 @@ public final class Playback {
         Log.w(TAG, reason);
         int at = position();
         error = reason;
+        tooSlow = null;
         // A screen asks for the state, and tries another stream itself
         if (hasScreen) return;
         if (!triedAgain) {

@@ -232,7 +232,14 @@ impl MusicCatalog {
         artist: String,
         failed: bool,
     ) -> Option<String> {
-        find_stream(source.as_deref(), source_id.as_deref(), &title, &artist, failed).await
+        find_stream(
+            source.as_deref(),
+            source_id.as_deref(),
+            &title,
+            &artist,
+            failed,
+        )
+        .await
     }
 
     /// Whether lookups nobody asked for yet should wait: a music source turned some down.

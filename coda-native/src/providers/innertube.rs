@@ -16,9 +16,11 @@ const REST_AFTER_REFUSAL_SECS: i64 = 15 * 60;
 /// the one request was turned down, so songs must not stay silent for long because of it.
 const BLOCK_AFTER_REFUSAL_SECS: i64 = 60;
 const REST_AFTER_TIMEOUT_SECS: i64 = 2 * 60;
-/// How long a song waits for the check that its stream is whole. A refusal comes at once; the end
-/// of a good one that YouTube has to fetch first can take seconds.
+/// How long a song waits for the check that its stream is whole, over an open connection. A refusal
+/// comes at once; the end of a good one that YouTube has to fetch first can take seconds.
 const WHOLE_CHECK_TIMEOUT: Duration = Duration::from_millis(500);
+/// How long it waits for the start of its stream, which the player needs in any case.
+const START_CHECK_TIMEOUT: Duration = Duration::from_secs(3);
 /// How long the visitor ID is kept after another one did not help either: it is the song then.
 const KEEP_VISITOR_SECS: i64 = 5 * 60;
 
@@ -525,21 +527,32 @@ impl InnerTube {
     /// Whether a stream is refused, or stops before the song does. No answer in time is no reason
     /// to leave it.
     async fn is_cut_short(&self, url: &str, ua: &str, size: Option<u64>) -> bool {
-        let byte = size
+        let later = size
             .map(|s| (s * 4 / 5).max(1_048_576).min(s.saturating_sub(1)))
             .unwrap_or(1_572_864);
-        let res = self
-            .http
-            .get(url)
-            .header("User-Agent", ua)
-            .header("Range", format!("bytes={byte}-{byte}"))
-            .timeout(WHOLE_CHECK_TIMEOUT)
-            .send()
-            .await;
-        match res {
-            Ok(r) => !r.status().is_success() && (size.is_some() || r.status().as_u16() != 416),
-            Err(_) => false,
+        // The start first: a phone may take longer to connect than a refusal is waited for
+        for (byte, timeout) in [(0, START_CHECK_TIMEOUT), (later, WHOLE_CHECK_TIMEOUT)] {
+            let answer = self
+                .http
+                .get(url)
+                .header("User-Agent", ua)
+                .header("Range", format!("bytes={byte}-{byte}"))
+                .timeout(timeout)
+                .send()
+                .await;
+            let Ok(answer) = answer else {
+                return false;
+            };
+            let status = answer.status();
+            if !status.is_success() {
+                return size.is_some() || status.as_u16() != 416;
+            }
+            // Read to its end, the connection is there for the next one
+            if byte == 0 && answer.content_length().is_some_and(|n| n < 1024) {
+                let _ = answer.bytes().await;
+            }
         }
+        false
     }
 }
 
@@ -728,6 +741,32 @@ mod tests {
         let found = innertube.ask_for_stream(&spec, "song").await.unwrap();
         assert!(found.url.ends_with("/whole"));
         assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v1");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_refusal_is_not_missed_while_the_phone_connects() {
+        let next = visitors();
+        let asked = AtomicUsize::new(0);
+        let spec = fake_youtube(move |path, visitor, _| {
+            if path.contains("visitor_id") {
+                return (200, next());
+            }
+            if path.contains("player") {
+                return (200, song(if visitor == "v0" { "/cut" } else { "/whole" }));
+            }
+            // The first answer takes as long as connecting does; the start is there in any case
+            if path == "/cut" && asked.fetch_add(1, Ordering::Relaxed) > 0 {
+                return (403, String::new());
+            }
+            if path == "/cut" {
+                std::thread::sleep(WHOLE_CHECK_TIMEOUT * 2);
+            }
+            (206, "x".into())
+        })
+        .await;
+        let innertube = InnerTube::new(Client::new());
+        let found = innertube.ask_for_stream(&spec, "song").await.unwrap();
+        assert!(found.url.ends_with("/whole"));
     }
 
     #[tokio::test]
