@@ -23,6 +23,9 @@ const WHOLE_CHECK_TIMEOUT: Duration = Duration::from_millis(500);
 const START_CHECK_TIMEOUT: Duration = Duration::from_secs(3);
 /// How long the visitor ID is kept after another one did not help either: it is the song then.
 const KEEP_VISITOR_SECS: i64 = 5 * 60;
+/// How many visitor IDs a song is asked for with while its stream is cut short. About one in four
+/// new ones gets such streams, and nothing but another one helps.
+const VISITORS_PER_SONG: usize = 4;
 
 #[derive(Clone)]
 pub struct InnerTube {
@@ -43,8 +46,10 @@ pub struct InnerTube {
 /// What came of asking for a song's stream.
 enum Answer {
     Stream(PickedAudio),
-    /// Turned down, or cut short: another visitor ID may well get it.
+    /// Turned down: another visitor ID may get it.
     Refused,
+    /// Only the first part of the stream is there: the visitor ID is a bad one.
+    CutShort,
     Nothing,
 }
 
@@ -444,25 +449,38 @@ impl InnerTube {
     }
 
     /// Asks as one client. YouTube serves some visitor IDs badly for as long as they are used, so
-    /// a refusal is tried once more with a new one, where the client has its own. That goes over a new
-    /// connection, since at times it is the connection that is refused.
+    /// where the client has its own, a refusal is tried once more with a new one, and a stream that
+    /// is cut short with a few. That goes over a new connection, since at times it is the connection
+    /// that is refused.
     async fn ask_for_stream(&self, spec: &ClientSpec, video_id: &str) -> Option<PickedAudio> {
         if self.is_blocked(spec).await {
             return None;
         }
-        let tries =
-            spec.own_visitor_id && now_unix() >= self.keep_visitor_until.load(Ordering::Relaxed);
-        for again in [false, true] {
+        let keeps =
+            !spec.own_visitor_id || now_unix() < self.keep_visitor_until.load(Ordering::Relaxed);
+        let mut refused = false;
+        for asked in 1..=VISITORS_PER_SONG {
             let visitor = self.visitor_for(spec).await;
-            let last = again || !tries;
-            let http = if again { &self.http_anew } else { &self.http };
+            let last = refused || keeps;
+            let http = if asked > 1 {
+                &self.http_anew
+            } else {
+                &self.http
+            };
             match self
                 .ask_once(http, spec, video_id, visitor.as_deref(), last)
                 .await
             {
                 Answer::Stream(picked) => return Some(picked),
-                Answer::Refused if !last => self.forget_visitor(spec, visitor.as_deref()).await,
-                Answer::Refused if again => {
+                // Kept, it would leave the songs after this one silent too
+                Answer::CutShort if spec.own_visitor_id => {
+                    self.forget_visitor(spec, visitor.as_deref()).await;
+                }
+                Answer::Refused if !last => {
+                    refused = true;
+                    self.forget_visitor(spec, visitor.as_deref()).await;
+                }
+                Answer::Refused if refused => {
                     self.keep_visitor_until
                         .store(now_unix() + KEEP_VISITOR_SECS, Ordering::Relaxed);
                     return None;
@@ -519,7 +537,7 @@ impl InnerTube {
             .is_cut_short(&picked.url, &picked.user_agent, picked.content_length)
             .await
         {
-            return Answer::Refused;
+            return Answer::CutShort;
         }
         Answer::Stream(picked)
     }
@@ -741,6 +759,48 @@ mod tests {
         let found = innertube.ask_for_stream(&spec, "song").await.unwrap();
         assert!(found.url.ends_with("/whole"));
         assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v1");
+    }
+
+    #[tokio::test]
+    async fn bad_visitors_in_a_row_leave_no_song_silent() {
+        let next = visitors();
+        let spec = fake_youtube(move |path, visitor, _| {
+            if path.contains("visitor_id") {
+                (200, next())
+            } else if path.contains("player") {
+                (200, song(if visitor == "v3" { "/whole" } else { "/cut" }))
+            } else {
+                (if path == "/cut" { 403 } else { 206 }, "x".into())
+            }
+        })
+        .await;
+        let innertube = InnerTube::new(Client::new());
+        // Also while a song that nobody gets has the visitor ID kept
+        innertube
+            .keep_visitor_until
+            .store(now_unix() + 60, Ordering::Relaxed);
+        let found = innertube.ask_for_stream(&spec, "song").await.unwrap();
+        assert!(found.url.ends_with("/whole"));
+        assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v3");
+    }
+
+    #[tokio::test]
+    async fn a_song_cut_short_for_everyone_is_given_up_without_keeping_a_bad_visitor() {
+        let next = visitors();
+        let spec = fake_youtube(move |path, _, _| {
+            if path.contains("visitor_id") {
+                (200, next())
+            } else if path.contains("player") {
+                (200, song("/cut"))
+            } else {
+                (403, String::new())
+            }
+        })
+        .await;
+        let innertube = InnerTube::new(Client::new());
+        assert!(innertube.ask_for_stream(&spec, "song").await.is_none());
+        assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v4");
+        assert!(!innertube.is_blocked(&spec).await);
     }
 
     #[tokio::test(flavor = "multi_thread")]
