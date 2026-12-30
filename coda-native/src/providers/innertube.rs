@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::Client;
+use reqwest::{Client, Response};
 use serde_json::{Value, json};
 use tokio::sync::RwLock;
 
@@ -19,6 +19,8 @@ const REST_AFTER_TIMEOUT_SECS: i64 = 2 * 60;
 /// How long a song waits for the check that its stream is whole. A refusal comes at once; the end
 /// of a good one that YouTube has to fetch first can take seconds.
 const WHOLE_CHECK_TIMEOUT: Duration = Duration::from_millis(500);
+/// How long the visitor ID is kept after another one did not help either: it is the song then.
+const KEEP_VISITOR_SECS: i64 = 5 * 60;
 
 #[derive(Clone)]
 pub struct InnerTube {
@@ -31,6 +33,15 @@ pub struct InnerTube {
     blocked_until: Arc<RwLock<HashMap<&'static str, i64>>>,
     rests_until: Arc<AtomicI64>,
     slow_until: Arc<AtomicI64>,
+    keep_visitor_until: Arc<AtomicI64>,
+}
+
+/// What came of asking for a song's stream.
+enum Answer {
+    Stream(PickedAudio),
+    /// Turned down, or cut short: another visitor ID may well get it.
+    Refused,
+    Nothing,
 }
 
 #[derive(Clone)]
@@ -189,6 +200,7 @@ impl InnerTube {
             blocked_until: Arc::new(RwLock::new(HashMap::new())),
             rests_until: Arc::new(AtomicI64::new(0)),
             slow_until: Arc::new(AtomicI64::new(0)),
+            keep_visitor_until: Arc::new(AtomicI64::new(0)),
         }
     }
 
@@ -260,16 +272,51 @@ impl InnerTube {
         Some(visitor)
     }
 
+    /// Has the next request ask for a new visitor ID, unless `refused` was replaced already.
+    async fn forget_visitor(&self, spec: &ClientSpec, refused: Option<&str>) {
+        let mut visitors = self.own_visitors.write().await;
+        if visitors.get(spec.name).map(String::as_str) == refused {
+            visitors.remove(spec.name);
+        }
+    }
+
     async fn post_inner(
         &self,
         endpoint: &str,
         spec: &ClientSpec,
-        mut body: Value,
+        body: Value,
         visitor: Option<&str>,
     ) -> Result<Value, String> {
         if self.is_blocked(spec).await {
             return Err("refused lately".to_string());
         }
+        let resp = self.send(endpoint, spec, body, visitor).await?;
+        if matches!(resp.status().as_u16(), 403 | 429) {
+            self.note_refusal(spec).await;
+        }
+        if !resp.status().is_success() {
+            return Err(format!("HTTP {}", resp.status().as_u16()));
+        }
+        resp.json::<Value>().await.map_err(|e| e.to_string())
+    }
+
+    async fn note_refusal(&self, spec: &ClientSpec) {
+        let now = now_unix();
+        self.rests_until
+            .store(now + REST_AFTER_REFUSAL_SECS, Ordering::Relaxed);
+        self.blocked_until
+            .write()
+            .await
+            .insert(spec.name, now + BLOCK_AFTER_REFUSAL_SECS);
+    }
+
+    async fn send(
+        &self,
+        endpoint: &str,
+        spec: &ClientSpec,
+        mut body: Value,
+        visitor: Option<&str>,
+    ) -> Result<Response, String> {
         let url = format!(
             "{}/youtubei/v1/{endpoint}?prettyPrint=false",
             spec.api_origin
@@ -299,26 +346,13 @@ impl InnerTube {
             req = req.header("X-Goog-Visitor-Id", v);
         }
 
-        let resp = req.json(&body).send().await.map_err(|e| {
+        req.json(&body).send().await.map_err(|e| {
             if e.is_timeout() {
                 self.slow_until
                     .store(now_unix() + REST_AFTER_TIMEOUT_SECS, Ordering::Relaxed);
             }
             e.to_string()
-        })?;
-        if matches!(resp.status().as_u16(), 403 | 429) {
-            let now = now_unix();
-            self.rests_until
-                .store(now + REST_AFTER_REFUSAL_SECS, Ordering::Relaxed);
-            self.blocked_until
-                .write()
-                .await
-                .insert(spec.name, now + BLOCK_AFTER_REFUSAL_SECS);
-        }
-        if !resp.status().is_success() {
-            return Err(format!("HTTP {}", resp.status().as_u16()));
-        }
-        resp.json::<Value>().await.map_err(|e| e.to_string())
+        })
     }
 
     pub async fn search_songs(&self, query: &str, limit: usize) -> Vec<TrackDto> {
@@ -382,36 +416,15 @@ impl InnerTube {
             Some(_) => 0,
             None => self.preferred_client.load(Ordering::Relaxed).min(1),
         };
+        // It played no further than its first part, which is what a refused visitor ID gets
+        if failed && pref == 1 {
+            let visitor = self.own_visitors.read().await.get(clients[0].name).cloned();
+            self.forget_visitor(&clients[0], visitor.as_deref()).await;
+        }
         for idx in [pref, 1 - pref] {
-            let spec = clients[idx];
-            let visitor = self.visitor_for(&spec).await;
-            let body = json!({
-                "videoId": video_id,
-                "contentCheckOk": true,
-                "racyCheckOk": true,
-            });
-            let Ok(resp) = self
-                .post_inner("player", &spec, body, visitor.as_deref())
-                .await
-            else {
+            let Some(picked) = self.ask_for_stream(&clients[idx], video_id).await else {
                 continue;
             };
-            let status = resp
-                .pointer("/playabilityStatus/status")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            if status != "OK" {
-                continue;
-            }
-            let Some(picked) = pick_best_audio(&resp, &spec) else {
-                continue;
-            };
-            if self
-                .is_cut_short(&picked.url, &picked.user_agent, picked.content_length)
-                .await
-            {
-                continue;
-            }
             self.preferred_client.store(idx, Ordering::Relaxed);
             let mut cache = self.stream_cache.write().await;
             cache.retain(|_, v| v.expires_at > now);
@@ -419,6 +432,84 @@ impl InnerTube {
             return Some(picked.stream);
         }
         None
+    }
+
+    /// Asks as one client. YouTube serves some visitor IDs badly for as long as they are used, so
+    /// a refusal is tried once more with a new one, where the client has its own.
+    async fn ask_for_stream(&self, spec: &ClientSpec, video_id: &str) -> Option<PickedAudio> {
+        if self.is_blocked(spec).await {
+            return None;
+        }
+        let tries =
+            spec.own_visitor_id && now_unix() >= self.keep_visitor_until.load(Ordering::Relaxed);
+        for again in [false, true] {
+            let visitor = self.visitor_for(spec).await;
+            let last = again || !tries;
+            match self
+                .ask_once(spec, video_id, visitor.as_deref(), last)
+                .await
+            {
+                Answer::Stream(picked) => return Some(picked),
+                Answer::Refused if !last => self.forget_visitor(spec, visitor.as_deref()).await,
+                Answer::Refused if again => {
+                    self.keep_visitor_until
+                        .store(now_unix() + KEEP_VISITOR_SECS, Ordering::Relaxed);
+                    return None;
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    async fn ask_once(
+        &self,
+        spec: &ClientSpec,
+        video_id: &str,
+        visitor: Option<&str>,
+        last: bool,
+    ) -> Answer {
+        let body = json!({
+            "videoId": video_id,
+            "contentCheckOk": true,
+            "racyCheckOk": true,
+        });
+        let Ok(resp) = self.send("player", spec, body, visitor).await else {
+            return Answer::Nothing;
+        };
+        match resp.status().as_u16() {
+            200 => {}
+            403 | 429 => {
+                if last {
+                    self.note_refusal(spec).await;
+                }
+                return Answer::Refused;
+            }
+            400 => return Answer::Refused,
+            _ => return Answer::Nothing,
+        }
+        let Ok(resp) = resp.json::<Value>().await else {
+            return Answer::Nothing;
+        };
+        match resp
+            .pointer("/playabilityStatus/status")
+            .and_then(|v| v.as_str())
+        {
+            Some("OK") => {}
+            // The video is gone
+            Some("ERROR") => return Answer::Nothing,
+            _ => return Answer::Refused,
+        }
+        let Some(picked) = pick_best_audio(&resp, spec) else {
+            return Answer::Nothing;
+        };
+        if self
+            .is_cut_short(&picked.url, &picked.user_agent, picked.content_length)
+            .await
+        {
+            return Answer::Refused;
+        }
+        Answer::Stream(picked)
     }
 
     /// Whether a stream is refused, or stops before the song does. No answer in time is no reason
@@ -529,5 +620,123 @@ mod tests {
         assert!(innertube.is_blocked(&WEB_REMIX).await);
         assert!(!innertube.is_blocked(&VISION_OS).await);
         assert!(!innertube.is_blocked(&IPAD_OS).await);
+    }
+
+    /// A stand-in for YouTube. `answer` gets the visitor ID (or the path of a stream) and how many
+    /// requests came before on the connection, and gives a status and a body.
+    async fn fake_youtube(
+        answer: impl Fn(&str, &str, usize) -> (u16, String) + Send + Sync + 'static,
+    ) -> ClientSpec {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin: &'static str =
+            Box::leak(format!("http://{}", listener.local_addr().unwrap()).into_boxed_str());
+        let answer = Arc::new(answer);
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let answer = answer.clone();
+                tokio::spawn(async move {
+                    let mut served = 0;
+                    let mut got = Vec::new();
+                    let mut part = [0; 4096];
+                    while let Ok(n) = socket.read(&mut part).await {
+                        if n == 0 {
+                            break;
+                        }
+                        got.extend_from_slice(&part[..n]);
+                        let text = String::from_utf8_lossy(&got).to_string();
+                        let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                            continue;
+                        };
+                        let header = |name: &str| {
+                            head.lines()
+                                .filter_map(|l| l.split_once(": "))
+                                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                                .map(|(_, value)| value.to_string())
+                        };
+                        let size = header("content-length").and_then(|v| v.parse().ok());
+                        if body.len() < size.unwrap_or(0) {
+                            continue;
+                        }
+                        let path = head.split(' ').nth(1).unwrap_or_default();
+                        let visitor = header("x-goog-visitor-id").unwrap_or_default();
+                        let (status, reply) = answer(path, &visitor, served);
+                        let reply = reply.replace("ORIGIN", origin);
+                        let reply = format!(
+                            "HTTP/1.1 {status} X\r\nContent-Length: {}\r\n\r\n{reply}",
+                            reply.len(),
+                        );
+                        let _ = socket.write_all(reply.as_bytes()).await;
+                        served += 1;
+                        got.clear();
+                    }
+                });
+            }
+        });
+        ClientSpec {
+            api_origin: origin,
+            ..VISION_OS
+        }
+    }
+
+    fn song(path: &str) -> String {
+        json!({
+            "playabilityStatus": { "status": "OK" },
+            "streamingData": { "adaptiveFormats": [{
+                "url": format!("ORIGIN{path}"),
+                "mimeType": "audio/mp4",
+                "bitrate": 128000,
+                "contentLength": "3000000",
+            }] },
+        })
+        .to_string()
+    }
+
+    /// Gives out the visitor IDs v0, v1, ...
+    fn visitors() -> impl Fn() -> String {
+        let given = AtomicUsize::new(0);
+        move || {
+            let id = format!("v{}", given.fetch_add(1, Ordering::Relaxed));
+            json!({ "responseContext": { "visitorData": id } }).to_string()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_visitor_whose_songs_are_cut_short_is_replaced() {
+        let next = visitors();
+        let spec = fake_youtube(move |path, visitor, _| {
+            if path.contains("visitor_id") {
+                (200, next())
+            } else if path.contains("player") {
+                (200, song(if visitor == "v0" { "/cut" } else { "/whole" }))
+            } else {
+                (if path == "/cut" { 403 } else { 206 }, "x".into())
+            }
+        })
+        .await;
+        let innertube = InnerTube::new(Client::new());
+        let found = innertube.ask_for_stream(&spec, "song").await.unwrap();
+        assert!(found.url.ends_with("/whole"));
+        assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v1");
+    }
+
+    #[tokio::test]
+    async fn a_song_nobody_gets_does_not_use_up_visitors() {
+        let next = visitors();
+        let spec = fake_youtube(move |path, _, _| {
+            if path.contains("visitor_id") {
+                (200, next())
+            } else {
+                let no = json!({ "playabilityStatus": { "status": "UNPLAYABLE" } });
+                (200, no.to_string())
+            }
+        })
+        .await;
+        let innertube = InnerTube::new(Client::new());
+        for _ in 0..3 {
+            assert!(innertube.ask_for_stream(&spec, "song").await.is_none());
+        }
+        assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v1");
+        assert!(!innertube.is_blocked(&spec).await);
     }
 }
