@@ -310,24 +310,51 @@ function startSimClock() {
   }, 250);
 }
 
-function attachAudioPlayer(trackId: string, url: string, startAt: number, runId: number) {
+/** Stops at a song that cannot be played, and says so. */
+function giveUp(track: Track, reason: string) {
   stopSimTimer();
   disposePlayer();
+  batch(() => {
+    isPlaying.set(false);
+    audioStatus.set("error");
+    audioError.set(reason);
+  });
+  showToast(`Couldn't play “${track.title}” right now. Try again in a bit.`);
+}
+
+/** `onFail` is called once, and not after another song took over. */
+function attachAudioPlayer(
+  trackId: string,
+  url: string,
+  startAt: number,
+  onFail: (reason: string) => void,
+) {
+  stopSimTimer();
+  disposePlayer();
+  let failed = false;
+  // Not by the run: pausing ends that, and the player plays on after it
+  const isCurrent = () => !failed && activeAudioPlayer === player && currentTrackId() === trackId;
+  const fail = (reason: string) => {
+    if (!isCurrent()) return;
+    failed = true;
+    onFail(reason);
+  };
+  let player: AudioPlayer | null = null;
   try {
-    const player = new AudioPlayer(url, { volume: muted() ? 0 : volume() });
+    player = new AudioPlayer(url, { volume: muted() ? 0 : volume() });
     activeAudioPlayer = player;
     audioStatus.set("buffering");
     audioError.set(null);
 
     player.on("load", (info) => {
-      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      if (!isCurrent()) return;
       if (Number.isFinite(info.duration) && info.duration > 0) {
         duration.set(info.duration);
         patchTrack(trackId, { duration: info.duration });
       }
     });
     player.on("buffer", (buf) => {
-      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      if (!isCurrent()) return;
       if (buf.buffering) {
         audioStatus.set("buffering");
         stopLyricClock();
@@ -337,7 +364,7 @@ function attachAudioPlayer(trackId: string, url: string, startAt: number, runId:
       }
     });
     player.on("progress", (prog) => {
-      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      if (!isCurrent()) return;
       setClockAnchor(prog.currentTime, isPlaying(), false);
       if (Number.isFinite(prog.duration) && prog.duration > 0) {
         duration.set(prog.duration);
@@ -350,37 +377,22 @@ function attachAudioPlayer(trackId: string, url: string, startAt: number, runId:
       }
     });
     player.on("end", () => {
-      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+      if (!isCurrent()) return;
       handleTrackEnd();
     });
-    player.on("error", (err) => {
-      if (runId !== playbackRunId || currentTrackId() !== trackId) return;
-      const msg = err.message || err.code || "Stream failed";
-      audioError.set(msg);
-      showToast(`Audio unavailable (${msg})`);
-      disposePlayer();
-      startSimClock();
-    });
+    player.on("error", (err) => fail(err.message || err.code || "Stream failed"));
 
     if (startAt > 0) player.seek(startAt);
     player
       .play()
       .then(() => {
-        if (runId !== playbackRunId || currentTrackId() !== trackId) return;
+        if (!isCurrent()) return;
         if (isPlaying()) audioStatus.set("playing");
         preloadStream(getTrack(nextTrackId() ?? ""));
       })
-      .catch((err) => {
-        if (runId !== playbackRunId || currentTrackId() !== trackId) return;
-        const msg = err instanceof Error ? err.message : "Playback blocked";
-        audioError.set(msg);
-        disposePlayer();
-        startSimClock();
-      });
+      .catch((err) => fail(err instanceof Error ? err.message : "Playback blocked"));
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "AudioPlayer unavailable";
-    audioError.set(msg);
-    startSimClock();
+    fail(err instanceof Error ? err.message : "AudioPlayer unavailable");
   }
 }
 
@@ -413,8 +425,11 @@ async function hydrateLyricsInBackground(track: Track, refetch = false) {
   else if (lyricsRuns.get(track.id) === run) patchTrack(track.id, { lyricsLoaded: false });
 }
 
-/** Finds and plays a song from `currentTime`, which a seek may still move while it connects. */
-async function startTrackAudio(track: Track) {
+/**
+ * Finds and plays a song from `currentTime`, which a seek may still move while it connects.
+ * `again`: the stream found last did not play, so another gets one try.
+ */
+async function startTrackAudio(track: Track, again = false) {
   const runId = ++playbackRunId;
   stopSimTimer();
   disposePlayer();
@@ -445,7 +460,12 @@ async function startTrackAudio(track: Track) {
         return true;
       }
     }
-    attachAudioPlayer(track.id, url, currentTime(), runId);
+    attachAudioPlayer(track.id, url, currentTime(), (reason) => {
+      // Paused, it is looked up again once it plays on
+      if (!isPlaying()) disposePlayer();
+      else if (again || track.isLocal) giveUp(track, reason);
+      else startTrackAudio(track, true).catch(() => giveUp(track, reason));
+    });
     return true;
   };
 
@@ -456,7 +476,7 @@ async function startTrackAudio(track: Track) {
   }
 
   audioStatus.set("resolving");
-  const resolved = await resolveStream(track);
+  const resolved = await resolveStream(track, again);
   if (runId !== playbackRunId || currentTrackId() !== track.id || !isPlaying()) {
     return;
   }
@@ -486,14 +506,11 @@ async function startTrackAudio(track: Track) {
     return;
   }
 
-  if (backendHealth()?.audio) {
-    isPlaying.set(false);
-    audioStatus.set("error");
-    audioError.set("Song not found");
-    showToast(`Couldn't find “${track.title}” right now. Try again in a bit.`);
+  if (backendServerOnline()) {
+    giveUp(track, "Song not found");
     return;
   }
-  // Without an audio engine, only the clock runs
+  // Without the native side there is nothing to find songs with: only the clock runs
   startSimClock();
 }
 
@@ -568,9 +585,10 @@ export function togglePlayPause() {
   if (activeAudioPlayer && track.audioUrl) {
     try {
       audioStatus.set("playing");
-      activeAudioPlayer.play().catch(() => startSimClock());
+      // What goes wrong comes as its `error`
+      activeAudioPlayer.play().catch(() => {});
     } catch {
-      startSimClock();
+      startTrackAudio(track).catch(() => giveUp(track, "Playback failed"));
     }
   } else {
     startTrackAudio(track).catch(() => startSimClock());

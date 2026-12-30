@@ -141,3 +141,78 @@ test("lyrics neither run ahead nor jump back while a seek waits for its sound", 
   Object.assign(player, { buffering: false, currentTime: 19 });
   await app.waitUntil(() => app.texts().includes("0:19"));
 });
+
+/** The app on a phone, whose own player plays what the native side finds. */
+const openPhone = async (resolve: (failed: boolean) => string | null) => {
+  const lookups: boolean[] = [];
+  const app = await open("./App.tsx", {
+    width: 390,
+    height: 844,
+    platform: "android",
+    colorScheme: "dark",
+    modules: {
+      "coda-native": {
+        "AudioEngine.health": () => JSON.stringify({ ok: true, engine: "builtin", audio: false }),
+        "AudioEngine.setPaused": () => "{}",
+        "MusicCatalog.lyrics": () => null,
+        "MusicCatalog.trending": () => "[]",
+        "MusicCatalog.resting": () => true,
+        "MusicCatalog.resolve": (
+          _source: string | null,
+          _id: string | null,
+          title: string,
+          _artist: string,
+          failed: boolean,
+        ) => {
+          if (title === "Waste Of Time") lookups.push(failed);
+          const url = resolve(failed);
+          return url && JSON.stringify({ audioUrl: url, directUrl: url, sourceLabel: "Full" });
+        },
+      },
+    },
+  });
+  const opened = () =>
+    app
+      .audio()
+      .filter((call) => call.command === "open")
+      .map((call) => call.src);
+  return { app, lookups, opened };
+};
+
+test("on a phone a song that is not found stops and says so", async () => {
+  const { app, opened } = await openPhone(() => null);
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(500);
+  expect(app.texts().join(" ")).toContain("Couldn't play “Waste Of Time”");
+  expect(app.shows("label:Play")).toBe(true);
+  expect(opened()).toEqual([]);
+});
+
+test("on a phone a song goes on to the next one, also after a pause", async () => {
+  const { app, opened } = await openPhone(() => URL);
+  await app.press("id:card-recent-waste-of-time");
+  await app.wait(500);
+  expect(opened()).toEqual([URL]);
+  await app.press("id:mini-play-pause");
+  await app.wait(200);
+  await app.press("id:mini-play-pause");
+  await app.wait(300);
+  await app.endAudio();
+  await app.wait(500);
+  expect(opened().length).toBe(2);
+});
+
+test("on a phone a stream that does not play gets one other try", async () => {
+  const good = await openPhone((failed) => (failed ? URL : "ftp://stream.test/song"));
+  await good.app.press("id:card-recent-waste-of-time");
+  await good.app.wait(500);
+  expect(good.lookups).toEqual([false, true]);
+  expect(good.opened()).toEqual([URL]);
+  expect(good.app.shows("label:Pause")).toBe(true);
+
+  const bad = await openPhone(() => "ftp://stream.test/song");
+  await bad.app.press("id:card-recent-waste-of-time");
+  await bad.app.wait(500);
+  expect(bad.lookups).toEqual([false, true]);
+  expect(bad.app.texts().join(" ")).toContain("Couldn't play “Waste Of Time”");
+});

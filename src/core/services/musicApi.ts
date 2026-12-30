@@ -135,7 +135,10 @@ export async function searchCatalog(query: string, kind: SearchKind): Promise<Se
   return { songs, videos: [], albums: [], artists: [], playlists: [] };
 }
 
-export async function resolveTrackStream(track: Track): Promise<{
+export async function resolveTrackStream(
+  track: Track,
+  failed = false,
+): Promise<{
   audioUrl?: string;
   directUrl?: string;
   userAgent?: string;
@@ -150,7 +153,7 @@ export async function resolveTrackStream(track: Track): Promise<{
   }
 
   if (backendServerOnline()) {
-    const viaBackend = await backendResolve(track);
+    const viaBackend = await backendResolve(track, failed);
     if (viaBackend?.audioUrl) {
       return {
         audioUrl: viaBackend.audioUrl,

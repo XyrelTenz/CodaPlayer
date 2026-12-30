@@ -100,7 +100,11 @@ export async function backendResting(): Promise<boolean> {
   }
 }
 
-export async function backendResolve(track: Track): Promise<{
+/** `failed`: what this said last did not play. */
+export async function backendResolve(
+  track: Track,
+  failed = false,
+): Promise<{
   audioUrl: string;
   directUrl: string;
   userAgent?: string | null;
@@ -114,6 +118,7 @@ export async function backendResolve(track: Track): Promise<{
       track.sourceId ?? null,
       track.title,
       track.artist,
+      failed,
     );
     return parseJson(raw);
   } catch {

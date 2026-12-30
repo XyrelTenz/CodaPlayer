@@ -196,12 +196,14 @@ impl MusicProviders {
         res
     }
 
+    /// Where a song streams from. `failed`: what this said last did not play.
     pub async fn resolve(
         &self,
         source: Option<&str>,
         source_id: Option<&str>,
         title: &str,
         artist: &str,
+        failed: bool,
     ) -> Option<ResolveResponse> {
         let clean_artist = artist.split('·').next().unwrap_or(artist).trim();
         let cache_key = format!(
@@ -211,7 +213,7 @@ impl MusicProviders {
             clean_artist.to_lowercase(),
             title.to_lowercase(),
         );
-        {
+        if !failed {
             let now = Instant::now();
             if let Some((exp, cached)) = self.resolve_cache.read().await.get(&cache_key)
                 && *exp > now
@@ -222,7 +224,7 @@ impl MusicProviders {
 
         if source == Some("youtube")
             && let Some(vid) = source_id.filter(|v| v.len() == 11)
-            && let Some(stream) = self.innertube.resolve_stream(vid).await
+            && let Some(stream) = self.innertube.resolve_stream(vid, failed).await
         {
             return Some(
                 self.cache_resolved(
@@ -283,7 +285,7 @@ impl MusicProviders {
             .await;
         if let Some(best) = pick_best_track_match(&yt_hits, title, clean_artist)
             && let Some(vid) = best.source_id.as_deref().filter(|v| v.len() == 11)
-            && let Some(stream) = self.innertube.resolve_stream(vid).await
+            && let Some(stream) = self.innertube.resolve_stream(vid, failed).await
         {
             return Some(
                 self.cache_resolved(
@@ -306,7 +308,7 @@ impl MusicProviders {
         if let Some(first) = pick_by_artist(&audius_hits, title, clean_artist)
             && let Some(sid) = first.source_id.as_deref()
             && let Some(res) =
-                Box::pin(self.resolve(Some("audius"), Some(sid), title, artist)).await
+                Box::pin(self.resolve(Some("audius"), Some(sid), title, artist, failed)).await
         {
             return Some(self.cache_resolved(cache_key, res, CACHE_TTL).await);
         }

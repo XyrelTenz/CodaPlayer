@@ -12,7 +12,13 @@ use tokio::sync::RwLock;
 use crate::models::TrackDto;
 
 const REST_AFTER_REFUSAL_SECS: i64 = 15 * 60;
+/// How long a client that was refused is left alone, even for what the user waits for. Often only
+/// the one request was turned down, so songs must not stay silent for long because of it.
+const BLOCK_AFTER_REFUSAL_SECS: i64 = 60;
 const REST_AFTER_TIMEOUT_SECS: i64 = 2 * 60;
+/// How long a song waits for the check that its stream is whole. A refusal comes at once; the end
+/// of a good one that YouTube has to fetch first can take seconds.
+const WHOLE_CHECK_TIMEOUT: Duration = Duration::from_millis(500);
 
 #[derive(Clone)]
 pub struct InnerTube {
@@ -21,7 +27,9 @@ pub struct InnerTube {
     own_visitors: Arc<RwLock<HashMap<&'static str, String>>>,
     stream_cache: Arc<RwLock<HashMap<String, CachedStream>>>,
     preferred_client: Arc<AtomicUsize>,
-    refused_until: Arc<AtomicI64>,
+    /// By client: until when it is not used, after a refusal.
+    blocked_until: Arc<RwLock<HashMap<&'static str, i64>>>,
+    rests_until: Arc<AtomicI64>,
     slow_until: Arc<AtomicI64>,
 }
 
@@ -178,19 +186,23 @@ impl InnerTube {
             own_visitors: Arc::new(RwLock::new(HashMap::new())),
             stream_cache: Arc::new(RwLock::new(HashMap::new())),
             preferred_client: Arc::new(AtomicUsize::new(0)),
-            refused_until: Arc::new(AtomicI64::new(0)),
+            blocked_until: Arc::new(RwLock::new(HashMap::new())),
+            rests_until: Arc::new(AtomicI64::new(0)),
             slow_until: Arc::new(AtomicI64::new(0)),
         }
     }
 
-    /// Whether YouTube Music turned requests down lately, so that none are sent for a while.
-    fn refused(&self) -> bool {
-        now_unix() < self.refused_until.load(Ordering::Relaxed)
+    /// Whether requests as this client were turned down a moment ago, so that none are sent.
+    async fn is_blocked(&self, spec: &ClientSpec) -> bool {
+        let until = self.blocked_until.read().await.get(spec.name).copied();
+        until.is_some_and(|at| now_unix() < at)
     }
 
     /// Whether to send only what the user is waiting for: it refused or was too slow lately.
     pub fn resting(&self) -> bool {
-        self.refused() || now_unix() < self.slow_until.load(Ordering::Relaxed)
+        let now = now_unix();
+        now < self.rests_until.load(Ordering::Relaxed)
+            || now < self.slow_until.load(Ordering::Relaxed)
     }
 
     pub fn warm_up(&self) {
@@ -255,7 +267,7 @@ impl InnerTube {
         mut body: Value,
         visitor: Option<&str>,
     ) -> Result<Value, String> {
-        if self.refused() {
+        if self.is_blocked(spec).await {
             return Err("refused lately".to_string());
         }
         let url = format!(
@@ -295,8 +307,13 @@ impl InnerTube {
             e.to_string()
         })?;
         if matches!(resp.status().as_u16(), 403 | 429) {
-            self.refused_until
-                .store(now_unix() + REST_AFTER_REFUSAL_SECS, Ordering::Relaxed);
+            let now = now_unix();
+            self.rests_until
+                .store(now + REST_AFTER_REFUSAL_SECS, Ordering::Relaxed);
+            self.blocked_until
+                .write()
+                .await
+                .insert(spec.name, now + BLOCK_AFTER_REFUSAL_SECS);
         }
         if !resp.status().is_success() {
             return Err(format!("HTTP {}", resp.status().as_u16()));
@@ -347,16 +364,24 @@ impl InnerTube {
         out
     }
 
-    pub async fn resolve_stream(&self, video_id: &str) -> Option<CachedStream> {
+    /// Where a video's sound streams from. `failed`: what was found last did not play, so another
+    /// is looked for, from the other client first.
+    pub async fn resolve_stream(&self, video_id: &str, failed: bool) -> Option<CachedStream> {
         let now = now_unix();
-        if let Some(cached) = self.stream_cache.read().await.get(video_id).cloned()
+        let known = self.stream_cache.read().await.get(video_id).cloned();
+        if let Some(cached) = &known
             && cached.expires_at > now
+            && !failed
         {
-            return Some(cached);
+            return known;
         }
 
         let clients = [VISION_OS, IPAD_OS];
-        let pref = self.preferred_client.load(Ordering::Relaxed).min(1);
+        let pref = match known.filter(|_| failed) {
+            Some(cached) if cached.user_agent == clients[0].user_agent => 1,
+            Some(_) => 0,
+            None => self.preferred_client.load(Ordering::Relaxed).min(1),
+        };
         for idx in [pref, 1 - pref] {
             let spec = clients[idx];
             let visitor = self.visitor_for(&spec).await;
@@ -381,8 +406,8 @@ impl InnerTube {
             let Some(picked) = pick_best_audio(&resp, &spec) else {
                 continue;
             };
-            if !self
-                .serves_whole_song(&picked.url, &picked.user_agent, picked.content_length)
+            if self
+                .is_cut_short(&picked.url, &picked.user_agent, picked.content_length)
                 .await
             {
                 continue;
@@ -396,7 +421,9 @@ impl InnerTube {
         None
     }
 
-    async fn serves_whole_song(&self, url: &str, ua: &str, size: Option<u64>) -> bool {
+    /// Whether a stream is refused, or stops before the song does. No answer in time is no reason
+    /// to leave it.
+    async fn is_cut_short(&self, url: &str, ua: &str, size: Option<u64>) -> bool {
         let byte = size
             .map(|s| (s * 4 / 5).max(1_048_576).min(s.saturating_sub(1)))
             .unwrap_or(1_572_864);
@@ -405,11 +432,11 @@ impl InnerTube {
             .get(url)
             .header("User-Agent", ua)
             .header("Range", format!("bytes={byte}-{byte}"))
-            .timeout(Duration::from_millis(2500))
+            .timeout(WHOLE_CHECK_TIMEOUT)
             .send()
             .await;
         match res {
-            Ok(r) => r.status().is_success() || (size.is_none() && r.status().as_u16() == 416),
+            Ok(r) => !r.status().is_success() && (size.is_some() || r.status().as_u16() != 416),
             Err(_) => false,
         }
     }
@@ -486,4 +513,21 @@ fn pick_best_audio(resp: &Value, spec: &ClientSpec) -> Option<PickedAudio> {
             expires_at: now_unix() + lifetime - 60,
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_refusal_blocks_only_the_client_that_was_refused() {
+        let innertube = InnerTube::new(Client::new());
+        let mut blocked = innertube.blocked_until.write().await;
+        blocked.insert(WEB_REMIX.name, now_unix() + BLOCK_AFTER_REFUSAL_SECS);
+        blocked.insert(IPAD_OS.name, now_unix() - 1);
+        drop(blocked);
+        assert!(innertube.is_blocked(&WEB_REMIX).await);
+        assert!(!innertube.is_blocked(&VISION_OS).await);
+        assert!(!innertube.is_blocked(&IPAD_OS).await);
+    }
 }

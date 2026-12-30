@@ -12,15 +12,18 @@ const HOVER_MS = 180;
 const streams = new Map<string, { at: number; found: Promise<ResolvedStream | null> }>();
 let hoverTimer: number | undefined;
 
-/** Finds where a song streams from, sharing one lookup between preloading and playing it. */
-export function resolveStream(track: Track): Promise<ResolvedStream | null> {
+/**
+ * Finds where a song streams from, sharing one lookup between preloading and playing it.
+ * `failed`: what it found last did not play, so it looks for another.
+ */
+export function resolveStream(track: Track, failed = false): Promise<ResolvedStream | null> {
   const known = streams.get(track.id);
-  if (known && Date.now() - known.at < FRESH_MS) return known.found;
+  if (!failed && known && Date.now() - known.at < FRESH_MS) return known.found;
 
   const entry = {
     at: Date.now(),
     found: probeBackendServer()
-      .then(() => resolveTrackStream(track))
+      .then(() => resolveTrackStream(track, failed))
       .catch(() => null),
   };
   streams.set(track.id, entry);

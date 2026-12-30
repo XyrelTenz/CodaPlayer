@@ -178,17 +178,25 @@ impl MusicCatalog {
         serde_json::to_string(&s.providers.page(&id).await?).ok()
     }
 
-    /// Resolves a playable stream URL and optional request user-agent as JSON.
+    /// Resolves a playable stream URL and optional request user-agent as JSON. `failed`: what it
+    /// resolved to last did not play.
     pub async fn resolve(
         source: Option<String>,
         source_id: Option<String>,
         title: String,
         artist: String,
+        failed: bool,
     ) -> Option<String> {
         let s = get_state().await;
         let res = s
             .providers
-            .resolve(source.as_deref(), source_id.as_deref(), &title, &artist)
+            .resolve(
+                source.as_deref(),
+                source_id.as_deref(),
+                &title,
+                &artist,
+                failed,
+            )
             .await?;
         serde_json::to_string(&res).ok()
     }
