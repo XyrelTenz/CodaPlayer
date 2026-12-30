@@ -1,16 +1,10 @@
-## Faster
+## New on Android
 
-- On Android, songs start sooner
+- Music keeps playing when you leave the app or swipe it away, and goes on to the next song
+- The notification and the lock screen show the song, with its cover, a seek bar and previous, pause and next
+- New versions install from within the app. To get this one, phones still go through the browser a last time
 
 ## Fixed
 
-- Songs no longer seem to play without sound: one that fails is tried again, and if it can't be played, the app says so
-- One request YouTube refuses no longer keeps every song silent for 15 minutes
-- When YouTube cuts songs short or refuses them, the app notices and asks again in another way
-- On Android, the time and the next song carry on after a pause
-
-## Changed
-
-- Phones stay in portrait
-- The mobile view is for phones only: on desktop, small windows keep the desktop view
-- Search shows two moods in a row on narrow phones too
+- Fewer songs without sound: when YouTube cuts a song short, the app asks again until it gets a whole one
+- A new install no longer shows songs as played that never were. Where they were already there, they are removed, and what you really played stays
