@@ -368,6 +368,7 @@ function attachAudioPlayer(trackId: string, url: string, startAt: number, runId:
       .then(() => {
         if (runId !== playbackRunId || currentTrackId() !== trackId) return;
         if (isPlaying()) audioStatus.set("playing");
+        preloadStream(getTrack(nextTrackId() ?? ""));
       })
       .catch((err) => {
         if (runId !== playbackRunId || currentTrackId() !== trackId) return;

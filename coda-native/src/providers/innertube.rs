@@ -422,6 +422,17 @@ struct PickedAudio {
     content_length: Option<u64>,
 }
 
+/// The address to give the player. Without a range YouTube sends a song at about twice the speed
+/// it plays at, so it takes seconds to start; Android's player asks for none, and has it here.
+fn playable_url(url: &str, content_length: Option<u64>) -> String {
+    match content_length {
+        Some(size) if cfg!(target_os = "android") && size > 0 => {
+            format!("{url}&range=0-{}", size - 1)
+        }
+        _ => url.to_string(),
+    }
+}
+
 fn pick_best_audio(resp: &Value, spec: &ClientSpec) -> Option<PickedAudio> {
     let streaming = resp.get("streamingData")?;
     let lifetime = streaming
@@ -469,7 +480,7 @@ fn pick_best_audio(resp: &Value, spec: &ClientSpec) -> Option<PickedAudio> {
         user_agent: spec.user_agent.to_string(),
         content_length,
         stream: CachedStream {
-            url,
+            url: playable_url(&url, content_length),
             user_agent: spec.user_agent.to_string(),
             duration: dur,
             expires_at: now_unix() + lifetime - 60,
