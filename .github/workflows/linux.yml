@@ -21,7 +21,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
       - env:
-          NSH_VERSION: v0.10.1
+          NSH_VERSION: v0.11.1
         run: |
           curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

@@ -177,3 +177,33 @@ test("adapts cleanly across compact (480px) and tablet (760px) viewports", async
   expect(tMini!.x + tMini!.width).toBeLessThan(tWc!.x);
   expect(tMini!.x).toBeGreaterThan(80);
 });
+
+test("adding a folder brings in the songs in it and in the folders within", async () => {
+  const folders: Record<string, string[]> = {
+    "/music/Coda": [".hidden.mp3", "Live #1", "cover.jpg", "Nickelback - Far Away.mp3"],
+    "/music/Coda/Live #1": ["Encore.flac"],
+  };
+  const app = await open("./App.tsx", {
+    width: 1280,
+    height: 760,
+    platform: "linux",
+    colorScheme: "dark",
+    modules: {
+      "nsh/desktop": { "FileDialog.openFolder": () => "/music/Coda" },
+      "fs/promises": {
+        readdir: (path: string) => {
+          if (!folders[path]) throw new Error("ENOTDIR");
+          return folders[path];
+        },
+        stat: () => ({ size: 1000 }),
+      },
+    },
+  });
+  await app.press("id:sidebar-toggle");
+  await app.waitFor("id:sidebar-rail");
+  await app.press("id:nav-folders");
+  await app.press("id:add-folder-btn");
+  await app.waitUntil(() => app.texts().includes("Imported 2 local tracks"));
+  expect(app.texts()).toContain("Encore");
+  expect(app.texts()).not.toContain("cover");
+});

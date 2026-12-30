@@ -1,6 +1,7 @@
-import { Picker, Storage, batch, computed, signal } from "nsh";
+import { Storage, batch, computed, signal } from "nsh";
 import { INITIAL_SEARCH_HISTORY, INITIAL_TRACKS, RECENT_PLAYED_IDS } from "../data/catalog";
 import { backendResting } from "../services/audioBackend";
+import { pickSongs } from "../services/localFiles";
 import { fetchAudiusTrending, searchCatalog } from "../services/musicApi";
 import type { SearchKind, SearchResults } from "../types/media";
 import type { ArtVariant, Playlist, Track } from "../types/music";
@@ -271,26 +272,11 @@ function stripExt(name: string): string {
 
 export async function importLocalAudioFiles(mode: "files" | "folder") {
   try {
-    const picked =
-      mode === "folder"
-        ? await Picker.pickFolder({ limit: 50 })
-        : await Picker.pickFiles({
-            multiple: true,
-            limit: 50,
-            filters: [
-              {
-                name: "Audio files",
-                extensions: ["mp3", "m4a", "wav", "aac", "flac", "ogg"],
-              },
-            ],
-          });
+    const picked = await pickSongs(mode);
+    if (!picked) return;
 
-    if (!picked || picked.length === 0) return;
-
-    const audioExts = /\.(mp3|m4a|wav|aac|flac|ogg|opus)$/i;
     const added: Track[] = [];
     for (const f of picked) {
-      if (!audioExts.test(f.name)) continue;
       const base = stripExt(f.name);
       const parts = base.split(" - ");
       const artist = parts.length > 1 ? parts[0].trim() : "Local File";
@@ -306,7 +292,7 @@ export async function importLocalAudioFiles(mode: "files" | "folder") {
         plays: 0,
         artVariant: LOCAL_VARIANTS[added.length % LOCAL_VARIANTS.length],
         accentColors: ["#38bdf8", "#1e293b", "#172536"],
-        audioUrl: f.file ? URL.createObjectURL(f.file) : undefined,
+        audioUrl: f.url,
         source: "local",
         streamResolved: true,
         isLocal: true,
