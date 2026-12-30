@@ -174,7 +174,7 @@ export function LibraryScreen() {
   const winW = () => windowSize().width || 1280;
   const isTwoByTwo = () => winW() < 920;
   const isStackedStats = () => winW() < 640;
-  const showFanCovers = () => winW() >= 760 || winW() < 640;
+  const showFanCovers = () => fanTracks().length > 0 && (winW() >= 760 || winW() < 640);
 
   const tabMotion = createKeyedEntrance(libraryTab, 240);
 
@@ -269,7 +269,7 @@ export function LibraryScreen() {
           >
             <View style={{ gap: 16, flex: isStackedStats() ? undefined : 1, minWidth: 0 }}>
               <Text style={{ color: GLASS.cream, fontSize: 13, fontWeight: "600" }}>
-                YOUR LISTENING so far
+                Your listening so far
               </Text>
               <View style={{ flexDirection: "row", alignItems: "flex-end", gap: isMobile() ? 26 : 32 }}>
                 <Stat value={String(totalPlays())} label="plays" />

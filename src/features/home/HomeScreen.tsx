@@ -297,7 +297,7 @@ export function HomeScreen() {
               paddingBottom: isSmallWidth() ? 0 : 8,
             }}
           >
-            <Each of={heroTracks()} key={(t) => t.id}>
+            <Each of={heroTracks().length > 1 ? heroTracks() : []} key={(t) => t.id}>
               {(t, idx) => {
                 const active = () => heroIndex() === idx();
                 return (

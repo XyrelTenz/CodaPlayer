@@ -40,7 +40,7 @@ test("expands and collapses sidebar rail and navigates Library, Search, and Fold
 
   await app.press("id:nav-library");
   expect(app.shows("id:library-screen")).toBe(true);
-  expect(app.texts()).toContain("YOUR LISTENING so far");
+  expect(app.texts()).toContain("Your listening so far");
   expect(app.texts()).toContain("6 songs");
 
   await app.press("id:nav-search");
