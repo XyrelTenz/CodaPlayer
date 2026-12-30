@@ -25,6 +25,8 @@ const KEEP_VISITOR_SECS: i64 = 5 * 60;
 #[derive(Clone)]
 pub struct InnerTube {
     http: Client,
+    /// Opens a connection for each request. Slower, so only for what was refused on one in use.
+    http_anew: Client,
     visitor_data: Arc<RwLock<Option<String>>>,
     own_visitors: Arc<RwLock<HashMap<&'static str, String>>>,
     stream_cache: Arc<RwLock<HashMap<String, CachedStream>>>,
@@ -191,8 +193,13 @@ fn runs_text(val: &Value) -> String {
 
 impl InnerTube {
     pub fn new(http: Client) -> Self {
+        let http_anew = Client::builder()
+            .pool_max_idle_per_host(0)
+            .build()
+            .unwrap_or_else(|_| http.clone());
         Self {
             http,
+            http_anew,
             visitor_data: Arc::new(RwLock::new(None)),
             own_visitors: Arc::new(RwLock::new(HashMap::new())),
             stream_cache: Arc::new(RwLock::new(HashMap::new())),
@@ -290,7 +297,7 @@ impl InnerTube {
         if self.is_blocked(spec).await {
             return Err("refused lately".to_string());
         }
-        let resp = self.send(endpoint, spec, body, visitor).await?;
+        let resp = self.send(&self.http, endpoint, spec, body, visitor).await?;
         if matches!(resp.status().as_u16(), 403 | 429) {
             self.note_refusal(spec).await;
         }
@@ -312,6 +319,7 @@ impl InnerTube {
 
     async fn send(
         &self,
+        http: &Client,
         endpoint: &str,
         spec: &ClientSpec,
         mut body: Value,
@@ -325,8 +333,7 @@ impl InnerTube {
             obj.insert("context".into(), build_context(spec, visitor));
         }
 
-        let mut req = self
-            .http
+        let mut req = http
             .post(&url)
             .header("Content-Type", "application/json")
             .header("User-Agent", spec.user_agent)
@@ -435,7 +442,8 @@ impl InnerTube {
     }
 
     /// Asks as one client. YouTube serves some visitor IDs badly for as long as they are used, so
-    /// a refusal is tried once more with a new one, where the client has its own.
+    /// a refusal is tried once more with a new one, where the client has its own. That goes over a new
+    /// connection, since at times it is the connection that is refused.
     async fn ask_for_stream(&self, spec: &ClientSpec, video_id: &str) -> Option<PickedAudio> {
         if self.is_blocked(spec).await {
             return None;
@@ -445,8 +453,9 @@ impl InnerTube {
         for again in [false, true] {
             let visitor = self.visitor_for(spec).await;
             let last = again || !tries;
+            let http = if again { &self.http_anew } else { &self.http };
             match self
-                .ask_once(spec, video_id, visitor.as_deref(), last)
+                .ask_once(http, spec, video_id, visitor.as_deref(), last)
                 .await
             {
                 Answer::Stream(picked) => return Some(picked),
@@ -464,6 +473,7 @@ impl InnerTube {
 
     async fn ask_once(
         &self,
+        http: &Client,
         spec: &ClientSpec,
         video_id: &str,
         visitor: Option<&str>,
@@ -474,7 +484,7 @@ impl InnerTube {
             "contentCheckOk": true,
             "racyCheckOk": true,
         });
-        let Ok(resp) = self.send("player", spec, body, visitor).await else {
+        let Ok(resp) = self.send(http, "player", spec, body, visitor).await else {
             return Answer::Nothing;
         };
         match resp.status().as_u16() {
@@ -738,5 +748,24 @@ mod tests {
         }
         assert_eq!(innertube.visitor_for(&spec).await.unwrap(), "v1");
         assert!(!innertube.is_blocked(&spec).await);
+    }
+
+    #[tokio::test]
+    async fn a_refusal_on_a_connection_in_use_is_tried_on_a_new_one() {
+        let next = visitors();
+        let spec = fake_youtube(move |path, _, served| {
+            if path.contains("visitor_id") {
+                (200, next())
+            } else if path.contains("player") {
+                (if served > 0 { 403 } else { 200 }, song("/whole"))
+            } else {
+                (206, "x".into())
+            }
+        })
+        .await;
+        let innertube = InnerTube::new(Client::new());
+        assert!(innertube.ask_for_stream(&spec, "song").await.is_some());
+        assert!(!innertube.is_blocked(&spec).await);
+        assert!(!innertube.resting());
     }
 }
